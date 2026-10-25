@@ -1,6 +1,6 @@
 # 聆境 · Auralis
 
-<img src="design/logo.svg" width="72" height="72" alt="聆境 Auralis 黑白字符印章图标">
+<img src="design/logo.svg" width="72" height="72" alt="Auralis 黑白拉丁字符印章图标">
 
 > 让每一段声音，都有它的位置。
 
@@ -23,7 +23,7 @@
 - **收编其他应用的声音**：在 Windows 11 22H2+ 上按应用树采集播放流，再选择输出端；不依赖录音回放或声卡“立体声混音”。
 - **看清设备占用**：通过 Windows Core Audio 音频会话，列出其他应用正在使用的**扬声器/麦克风设备**；不读取音频内容。
 - **把素材管明白**：层级分区、标签、播放列表、智能收藏、搜索、批量编辑、去重、波形与视频缩略图。
-- **轻快而好看**：Tauri + 原生 Rust 音频引擎，WebView2 只负责界面；暗色优先、键盘友好、动效克制。纯黑白字符印章图标。
+- **轻快而好看**：Tauri + 原生 Rust 音频引擎，WebView2 只负责界面；暗色优先、键盘友好、动效克制。纯黑白拉丁字符印章图标。
 
 ## 平台与能力边界
 
@@ -55,7 +55,7 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 | [里程碑规划](docs/04-roadmap.md) | M0–M5 计划、验收门槛、风险与发布策略 |
 | [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 支持矩阵、版本门控、文案与测试清单 |
 | [可视化 UI 概念稿](design/ui-concept.html) | 可交互的桌面端高保真概念界面（浏览器打开） |
-| [黑白字符图标](design/icon-showcase.html) | 主图标、反白版、单字标记与尺寸展示（[SVG](design/logo.svg) / [PNG](design/logo.png)） |
+| [黑白拉丁字符图标](design/icon-showcase.html) | 拉丁 `a.` 主图标、反白版、单字标记与尺寸展示（[SVG](design/logo.svg) / [PNG](design/logo.png)） |
 | [架构决策记录](docs/adr/) | 关键技术取舍的上下文与后果 |
 
 ## 技术一览
@@ -109,4 +109,4 @@ auralis/
 
 许可证尚未确定（TBD）。在许可证确定前，仓库内容默认保留所有权利，请勿直接再分发。第三方依赖与可选编解码包的许可证将单独归档。
 
-图标字形轮廓基于 Noto Serif SC Black，遵循 SIL Open Font License 1.1；许可证见 [design/licenses/OFL-NotoSerifSC.txt](design/licenses/OFL-NotoSerifSC.txt)。
+图标字形轮廓基于 Noto Serif SC 的拉丁小写 `a` 与句点（不含中文字形），遵循 SIL Open Font License 1.1；许可证见 [design/licenses/OFL-NotoSerifSC.txt](design/licenses/OFL-NotoSerifSC.txt)。
