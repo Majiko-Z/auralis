@@ -97,12 +97,10 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 Note for this repository: the icon in logo.svg / icon-inverse.svg /
-icon-mark.svg contains outlined Latin letterforms derived from Noto
-Sans SC (the multiplication sign, labels and microtype at wght
-500/600). No Chinese glyph is used in the icon. The logo is a static
+icon-mark.svg contains outlined Latin multiplication and microtype
+glyphs derived from Noto Sans SC (at wght 500/600). The central Greek
+psi is from Noto Serif SC; see OFL-NotoSerifSC.txt. The icon contains
+no Chinese glyph and no visible Latin A/a. The logo is a static
 graphic; no font file is distributed with the application. The
 outlines remain subject to the SIL Open Font License 1.1. The app's
 UI uses system fonts and does not bundle these fonts.
-
-See OFL-NotoSerifSC.txt for the companion attribution of the central
-A glyph.

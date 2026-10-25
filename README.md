@@ -1,6 +1,6 @@
 # 聆境 · Auralis
 
-<img src="design/logo.svg" width="72" height="72" alt="Auralis 黑白工业印花 A× 图标">
+<img src="design/logo.svg" width="72" height="72" alt="Auralis 黑白工业印花 Ψ× 图标">
 
 > 让每一段声音，都有它的位置。
 
@@ -55,7 +55,7 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 | [里程碑规划](docs/04-roadmap.md) | M0–M5 计划、验收门槛、风险与发布策略 |
 | [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 支持矩阵、版本门控、文案与测试清单 |
 | [可视化 UI 概念稿](design/ui-concept.html) | 可交互的桌面端高保真概念界面（浏览器打开） |
-| [黑白工业印花图标](design/icon-showcase.html) | `A×` 印刷徽记、反白版、套准线、条码与尺寸展示（[SVG](design/logo.svg) / [PNG](design/logo.png)） |
+| [黑白工业印花图标](design/icon-showcase.html) | `Ψ×` 印刷徽记、反白版、套准线、条码与尺寸展示（[SVG](design/logo.svg) / [PNG](design/logo.png)） |
 | [架构决策记录](docs/adr/) | 关键技术取舍的上下文与后果 |
 
 ## 技术一览
@@ -109,4 +109,4 @@ auralis/
 
 许可证尚未确定（TBD）。在许可证确定前，仓库内容默认保留所有权利，请勿直接再分发。第三方依赖与可选编解码包的许可证将单独归档。
 
-图标字形轮廓基于 Noto Serif SC（拉丁 `A`）与 Noto Sans SC（拉丁 `×` 与微排版，不含中文字形），遵循 SIL Open Font License 1.1；许可证见 [Noto Serif SC](design/licenses/OFL-NotoSerifSC.txt) 与 [Noto Sans SC](design/licenses/OFL-NotoSansSC.txt)。
+图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版，不含中文字形，也不含字母 `A/a`），遵循 SIL Open Font License 1.1；许可证见 [Noto Serif SC](design/licenses/OFL-NotoSerifSC.txt) 与 [Noto Sans SC](design/licenses/OFL-NotoSansSC.txt)。
