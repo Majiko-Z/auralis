@@ -1,47 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
-  <title id="title">聆境 Auralis logo</title>
-  <desc id="desc">深色圆角方块内，一道渐变声波环环抱三根均衡器柱。</desc>
-  <defs>
-    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#171C2A"/>
-      <stop offset="1" stop-color="#090C12"/>
-    </linearGradient>
-    <linearGradient id="aurora" x1="30" y1="24" x2="99" y2="105" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#A18FFF"/>
-      <stop offset="0.52" stop-color="#7B8DFF"/>
-      <stop offset="1" stop-color="#43E6C8"/>
-    </linearGradient>
-    <linearGradient id="bars" x1="46" y1="42" x2="83" y2="87" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#B9FFF3"/>
-    </linearGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="5" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-
-  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)"/>
-  <rect x="2.75" y="2.75" width="122.5" height="122.5" rx="29.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>
-
-  <!-- Ambient glow -->
-  <circle cx="64" cy="64" r="39" fill="#8B7CFF" fill-opacity="0.08"/>
-  <circle cx="78" cy="43" r="18" fill="#43E6C8" fill-opacity="0.06"/>
-
-  <!-- Wave ring with a quiet opening at the bottom right -->
-  <path d="M99.5 76.8A38 38 0 1 1 89.6 33.5" fill="none" stroke="url(#aurora)" stroke-width="7" stroke-linecap="round" opacity="0.95"/>
-  <path d="M38 87.5A31 31 0 0 0 85 91" fill="none" stroke="url(#aurora)" stroke-width="2" stroke-linecap="round" opacity="0.28"/>
-
-  <!-- Equalizer bars inside the ring -->
-  <g filter="url(#glow)">
-    <rect x="45" y="57" width="8" height="25" rx="4" fill="url(#bars)" opacity="0.78"/>
-    <rect x="60" y="42" width="8" height="40" rx="4" fill="url(#bars)"/>
-    <rect x="75" y="50" width="8" height="32" rx="4" fill="url(#bars)" opacity="0.88"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">聆境 Auralis</title>
+  <desc id="desc">纯黑白字符印章：黑底、白圆印面与宋体「音」字。</desc>
+  <rect width="256" height="256" rx="54" fill="#000000"/>
+  <circle cx="128" cy="128" r="91" fill="#FFFFFF"/>
+  <g transform="translate(47.651 189.144) scale(0.159740 -0.159740)">
+    <path d="M401 858Q475 861 516.0 847.5Q557 834 571.5 811.5Q586 789 580.5 766.5Q575 744 555.0 728.0Q535 712 506.5 710.5Q478 709 447 730Q443 765 427.5 798.0Q412 831 395 853ZM804 638Q801 629 792.0 624.0Q783 619 766 620Q742 598 708.0 570.5Q674 543 637.0 516.0Q600 489 564 467H553Q566 499 578.5 539.5Q591 580 602.0 620.5Q613 661 620 694ZM261 692Q337 676 377.5 648.5Q418 621 431.5 591.0Q445 561 438.0 534.0Q431 507 409.5 491.5Q388 476 359.0 477.5Q330 479 301 505Q301 538 294.0 570.0Q287 602 276.5 632.5Q266 663 253 688ZM831 573Q831 573 845.0 562.0Q859 551 880.5 534.0Q902 517 925.5 498.0Q949 479 968 462Q966 454 958.0 450.0Q950 446 939 446H46L38 474H756ZM798 808Q798 808 811.5 797.5Q825 787 845.5 770.5Q866 754 889.0 735.5Q912 717 930 701Q926 685 901 685H90L82 713H725ZM638 345 707 420 844 314Q839 308 829.0 301.5Q819 295 802 291V-41Q802 -46 781.5 -57.5Q761 -69 732.0 -78.5Q703 -88 675 -88H649V345ZM350 -47Q350 -54 331.5 -65.0Q313 -76 285.0 -84.5Q257 -93 226 -93H205V345V404L358 345H749V317H350ZM728 13V-15H258V13ZM728 181V153H258V181Z" fill="#000000" fill-rule="nonzero"/>
   </g>
-
-  <!-- Signal dot -->
-  <circle cx="94" cy="94" r="4" fill="#43E6C8"/>
 </svg>

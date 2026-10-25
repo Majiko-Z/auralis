@@ -9,6 +9,7 @@
 | [ADR-0003](0003-decoder-strategy.md) | Symphonia 核心 + 可选 FFmpeg 隔离解码宿主 | Accepted | 2026-10-25 |
 | [ADR-0004](0004-local-first-storage.md) | SQLite + 单写 Actor + FTS5 | Accepted | 2026-10-25 |
 | [ADR-0005](0005-virtual-microphone-strategy.md) | 首版兼容第三方虚拟音频设备，自研驱动后置 | Accepted | 2026-10-25 |
+| [ADR-0006](0006-audio-session-inventory.md) | Core Audio 双端会话检测应用占用的扬声器/麦克风 | Accepted | 2026-10-25 |
 
 ## 何时新增 ADR
 

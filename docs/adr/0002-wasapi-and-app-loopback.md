@@ -30,6 +30,7 @@ Windows 的 WASAPI 提供共享/独占模式、事件驱动、回环捕获、设
   - **按应用回环**：调用 `AudioClient::new_application_loopback_client(pid, include_tree)`，依赖 `ActivateAudioInterfaceAsync` + process loopback；
   - 启动时检测系统 build，运行时兜底错误；Windows 10 不展示该能力，提供系统采集替代。
 - **官方最低版本说明**：Microsoft 文档标注 process loopback 最低客户端为 **Windows 10 build 20348**。Windows 10 22H2 为 build 19045，不满足该要求；因此产品将“按应用采集”定位为 **Windows 11 能力**，而不是承诺所有 Windows 10。
+- **产品支持门槛**：仅 Windows 11 22H2（Build 22621）及以上开放；Windows 10 上保留入口并显示精确最低版本、当前版本和系统采集替代。详见 [Windows 兼容性](../05-windows-compatibility.md) 与 [ADR-0006](0006-audio-session-inventory.md)。
 - 不使用 cpal/rodio 作为主后端，因为它们不能直接覆盖按应用回环、会话与端点控制；也不使用 NAudio 以避免第三语言栈。
 
 ## 后果
@@ -39,6 +40,7 @@ Windows 的 WASAPI 提供共享/独占模式、事件驱动、回环捕获、设
 - 直接控制共享/独占模式、事件驱动、设备通知与回环；能力与 Soundpad 类工具匹配。
 - `wasapi` 0.26 已提供 application loopback 与示例，降低自写 COM 激活的风险。
 - Rust 侧可封装 `unsafe` 边界，便于对实时线程做纪律约束与单元测试。
+- 同一套 Core Audio 基础设施可复用于渲染/捕获会话枚举，支持 Windows 10/11 的设备占用检测。
 
 **负面 / 成本**
 

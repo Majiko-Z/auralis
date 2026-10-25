@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聆境 Auralis — 黑白字符图标</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    overflow: hidden;
+    padding: 56px;
+  }
+  .top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    border-bottom: 1px solid #fff;
+    padding-bottom: 20px;
+  }
+  .brandline { display: flex; align-items: center; gap: 16px; }
+  .brandline img { width: 44px; height: 44px; border-radius: 11px; }
+  .zh { font-size: 20px; font-weight: 600; letter-spacing: .12em; }
+  .en { margin-top: 4px; font-size: 9px; letter-spacing: .32em; }
+  .meta { text-align: right; font-size: 10px; line-height: 1.8; letter-spacing: .08em; }
+  .main {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 72px;
+    padding-top: 54px;
+    align-items: center;
+  }
+  .hero { display: flex; align-items: center; gap: 36px; }
+  .hero > img { width: 390px; height: 390px; border-radius: 84px; }
+  .hero-small { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .hero-small img { border-radius: 9px; }
+  .hero-small .caption { margin-top: 6px; font-size: 9px; letter-spacing: .14em; }
+  .details h1 {
+    margin: 0;
+    font-size: 36px;
+    line-height: 1.25;
+    font-weight: 500;
+    letter-spacing: .18em;
+  }
+  .details h2 {
+    margin: 12px 0 0;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: .34em;
+    text-transform: uppercase;
+  }
+  .rule { height: 1px; background: #fff; margin: 26px 0 24px; opacity: 1; }
+  .desc { font-size: 13px; line-height: 2; letter-spacing: .03em; max-width: 440px; }
+  .parts { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 30px; }
+  .part-label { font-size: 9px; letter-spacing: .16em; margin-bottom: 9px; }
+  .part p { margin: 0; font-size: 11px; line-height: 1.8; }
+  .sizes {
+    display: flex; align-items: flex-end; gap: 22px;
+    margin-top: 34px;
+    border-top: 1px solid #fff;
+    padding-top: 24px;
+  }
+  .size { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+  .size span { font-size: 8px; letter-spacing: .1em; font-family: "Cascadia Mono", Consolas, monospace; }
+  .bottom {
+    position: absolute; left: 56px; right: 56px; bottom: 40px;
+    display: flex; justify-content: space-between;
+    border-top: 1px solid #fff; padding-top: 16px;
+    font-size: 9px; letter-spacing: .1em;
+  }
+  .inverse { display: flex; align-items: center; gap: 16px; margin-top: 26px; }
+  .inverse img { width: 64px; height: 64px; border-radius: 15px; }
+  .inverse span { font-size: 10px; line-height: 1.8; letter-spacing: .04em; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brandline">
+      <img src="logo.svg" alt="">
+      <div><div class="zh">聆境</div><div class="en">AURALIS</div></div>
+    </div>
+    <div class="meta">BLACK &amp; WHITE<br>CHARACTER SEAL / 2026</div>
+  </div>
+
+  <div class="main">
+    <div class="hero">
+      <img src="logo.svg" alt="聆境 Auralis 主图标">
+      <div class="hero-small">
+        <img src="icon-inverse.svg" width="118" height="118" alt="浅色背景反白图标">
+        <div class="caption">INVERSE</div>
+      </div>
+    </div>
+    <div class="details">
+      <h1>字符，<br>即图形。</h1>
+      <h2>One glyph. One seal. No color.</h2>
+      <div class="rule"></div>
+      <div class="desc">
+        宋体「音」字的骨架被收进一枚白色圆印。<br>
+        没有扬声器、没有波形装饰，也没有渐变；只留下字符本身的结构。
+      </div>
+      <div class="parts">
+        <div class="part"><div class="part-label">01 / 字形</div><p>高对比宋体骨架，笔画与留白形成节奏。字符即品牌。</p></div>
+        <div class="part"><div class="part-label">02 / 印面</div><p>白色圆形如印章，黑底将注意力收束到字腔与笔画之间。</p></div>
+      </div>
+      <div class="inverse">
+        <img src="logo.svg" alt="">
+        <span>APP ICON / 黑底主图标<br>INVERSE / 浅色背景使用反白版</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="sizes">
+    <div class="size"><img src="logo.svg" width="96" height="96" alt=""><span>96</span></div>
+    <div class="size"><img src="logo.svg" width="64" height="64" alt=""><span>64</span></div>
+    <div class="size"><img src="logo.svg" width="48" height="48" alt=""><span>48</span></div>
+    <div class="size"><img src="logo.svg" width="32" height="32" alt=""><span>32</span></div>
+    <div class="size"><img src="logo.svg" width="24" height="24" alt=""><span>24</span></div>
+    <div class="size"><img src="logo.svg" width="16" height="16" alt=""><span>16</span></div>
+  </div>
+
+  <div class="bottom">
+    <span>聆境 / AURALIS · VISUAL IDENTITY</span>
+    <span>PURE #000000 / #FFFFFF</span>
+  </div>
+</body>
+</html>

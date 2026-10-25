@@ -2,10 +2,10 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.1（规划基线） |
+| 文档版本 | v0.2（规划基线） |
 | 日期 | 2026-10-25 |
 | 状态 | 可实施草案；M0 真机原型后更新 |
-| 关联 | [PRD](00-product-brief.md) · [技术选型](01-technology-selection.md) · [UI 设计](03-ui-design.md) · [里程碑](04-roadmap.md) |
+| 关联 | [PRD](00-product-brief.md) · [技术选型](01-technology-selection.md) · [UI 设计](03-ui-design.md) · [里程碑](04-roadmap.md) · [Windows 兼容性](05-windows-compatibility.md) |
 
 ---
 
@@ -16,6 +16,7 @@
 3. **模块边界可测试**：音频图不依赖 Tauri；媒体库不依赖 UI；采集源与输出端可替换。
 4. **为多输出和采集留出正确抽象**：首版可以只实现一个物理输出 + 一个虚拟输出，但底层不写死“单设备”。
 5. **安全默认**：最小 Tauri 权限、不执行任意命令行、不采集未选择的来源、不默认联网。
+6. **Windows 10/11 同一核心**：核心能力不依赖 Win11 专属 API；确需 Win11 的功能集中登记、统一门控，并精确提示最低版本与替代方案。
 
 ### 质量属性排序
 
@@ -72,6 +73,7 @@ flowchart TB
         RenderMain[主输出渲染线程<br/>MMCSS Pro Audio]
         RenderAux[副输出渲染线程<br/>时钟漂移补偿]
         Capture[采集线程<br/>系统 / 应用 / 麦克风]
+        Usage[设备占用观察线程<br/>端点 / 会话枚举]
         Watch[文件监视线程]
         Waveform[波形 / 缩略图工作线程]
     end
@@ -92,6 +94,7 @@ flowchart TB
     AudioControl --> RenderMain
     AudioControl --> RenderAux
     Capture --> RenderMain
+    Usage --> Tokio
     Watch --> Tokio
     RenderMain --> Speaker[物理端点]
     RenderAux --> Virtual[虚拟端点]
@@ -107,6 +110,7 @@ flowchart TB
 | 主输出线程 | 最高（MMCSS） | 拉取/渲染音频、写 WASAPI | 分配内存、加锁、日志、IPC、文件 I/O |
 | 副输出线程 | 最高（MMCSS） | 消费副输出环形缓冲、漂移补偿 | 改变主图状态 |
 | 采集线程 | 高 | 读取 WASAPI 捕获、格式转换、推入环形缓冲 | 阻塞 UI、重解码 |
+| 设备占用观察线程 | 低 | 枚举渲染/捕获端点与会话、做进程映射、推送变化 | 读取音频、修改其他应用会话、在 UI 线程做枚举 |
 | 文件监视线程 | 低 | 接收 OS 事件、去抖 | 直接写数据库 |
 | 解码宿主 | 低 | 解码不可信文件 | 访问用户库、网络、任意文件 |
 
@@ -138,6 +142,7 @@ auralis/
 │  │  ├─ library/
 │  │  ├─ routing/
 │  │  ├─ capture/
+│  │  ├─ device-usage/              # 应用 → 麦克风/扬声器占用
 │  │  ├─ settings/
 │  │  └─ onboarding/
 │  ├─ components/                   # 设计系统组件
@@ -156,6 +161,7 @@ auralis/
 │  ├─ auralis-audio/                # 音频图、WASAPI 后端、时钟、限幅
 │  ├─ auralis-media/                # 探测、解码、转码缓存、波形
 │  ├─ auralis-library/              # SQLite、扫描、标签、FTS
+│  ├─ auralis-platform/             # OS 版本、能力注册表、版本门控
 │  ├─ auralis-ipc/                  # DTO、错误、事件 schema
 │  └─ auralis-codec-host/           # 可选解码宿主（后续）
 ├─ codec-pack/                      # FFmpeg 最小 LGPL 构建资源（后续）
@@ -171,13 +177,14 @@ auralis/
 **依赖方向**
 
 ```text
-auralis-ipc  ←  auralis-library
-     ↑        ←  auralis-media
-     ↑        ←  auralis-audio（只依赖基础类型，不依赖 Tauri）
-     ↑        ←  src-tauri / UI
+auralis-platform  ←  auralis-audio（能力判断）
+       ↑          ←  auralis-library
+       ↑          ←  auralis-media
+auralis-ipc       ←  auralis-library / auralis-media / auralis-audio
+       ↑          ←  src-tauri / UI
 ```
 
-`auralis-audio` 不依赖 Tauri、WinRT UI 或数据库，可用离线测试完全驱动。
+`auralis-audio` 不依赖 Tauri、WinRT UI 或数据库，可用离线测试完全驱动；`auralis-platform` 只提供 OS/能力事实，不依赖 UI 文案。
 
 ---
 
@@ -317,9 +324,175 @@ sequenceDiagram
 
 ---
 
-## 7. 媒体流水线
+## 7. 设备占用与系统能力
 
-### 7.1 导入
+### 7.1 能力目标
+
+Auralis 需要回答两类问题：
+
+1. **设备占用**：现在有哪些应用正在使用哪个扬声器/耳机、哪个麦克风？
+2. **能力可用性**：当前 Windows 版本/运行时是否支持某个功能？如果不支持，最低要求是什么？
+
+前者基于 Windows Core Audio 音频会话，属于本地元数据观察；后者是统一的能力门控，所有 Win11-only 功能必须走同一套判断与文案。
+
+### 7.2 音频会话清单（Audio Session Inventory）
+
+```mermaid
+flowchart LR
+    Enum[枚举活动端点<br/>eRender / eCapture] --> Manager[激活 IAudioSessionManager2]
+    Manager --> Sessions[枚举音频会话]
+    Sessions --> Meta[状态 / PID / 会话标识 / 显示名]
+    Meta --> Map[进程 → 应用映射]
+    Map --> Model[DeviceUsageSnapshot]
+    Model --> UI[设备占用页]
+    Notify[会话/设备通知] --> Sessions
+    Poll[页面可见时 1.5s 兜底重扫] --> Sessions
+```
+
+**使用的公开 API**
+
+| 步骤 | API |
+| --- | --- |
+| 枚举端点 | `IMMDeviceEnumerator::EnumAudioEndpoints(eRender / eCapture, DEVICE_STATE_ACTIVE)` |
+| 端点属性 | `IMMDevice::OpenPropertyStore` → `PKEY_Device_FriendlyName` 等 |
+| 会话管理器 | `IMMDevice::Activate(IAudioSessionManager2)` |
+| 会话列表 | `IAudioSessionManager2::GetSessionEnumerator` |
+| 会话状态 | `IAudioSessionControl::GetState` |
+| 进程归属 | `IAudioSessionControl2::GetProcessId` |
+| 会话标识 | `GetSessionIdentifier` / `GetSessionInstanceIdentifier` |
+| 系统声音识别 | `IAudioSessionControl2::IsSystemSoundsSession` |
+| 变化通知 | `IAudioSessionManager2::RegisterSessionNotification`、设备通知 |
+
+> Windows 音频会话可以包含捕获流；官方文档说明一个会话不能同时包含渲染与捕获流，且每个会话关联一个端点。因此分别枚举渲染端点和捕获端点，就能得到“应用 → 扬声器/麦克风”的映射。参考 [Microsoft: Audio Sessions](https://learn.microsoft.com/en-us/windows/win32/coreaudio/audio-sessions) 与 [Microsoft Q&A 的捕获端示例](https://learn.microsoft.com/en-us/answers/questions/214055/is-it-possible-to-get-status-or-event-when-device)。Windows 10/11 均适用。
+
+**数据结构**
+
+```rust
+pub enum EndpointDirection { Render, Capture }
+
+pub struct EndpointRef {
+    pub id: String,             // IMMDevice ID，和路由配置使用同一格式
+    pub name: String,
+    pub direction: EndpointDirection,
+    pub is_default: bool,
+}
+
+pub struct AppRef {
+    pub pid: u32,
+    pub process_name: String,
+    pub process_path: Option<String>,
+    pub display_name: Option<String>,
+}
+
+pub struct DeviceUsageEntry {
+    pub session_id: String,
+    pub app: Option<AppRef>,     // 无法映射时为 None
+    pub endpoint: EndpointRef,
+    pub state: SessionState,     // Active / Inactive / Expired / Unknown
+    pub is_system_sounds: bool,
+    pub is_cross_process: bool,  // 根据会话标识与进程信息尽力判断
+    pub observed_at_ms: i64,
+}
+
+pub struct DeviceUsageSnapshot {
+    pub entries: Vec<DeviceUsageEntry>,
+    pub scanned_at_ms: i64,
+    pub partial: bool,           // 某些端点枚举失败/权限受限
+    pub warnings: Vec<UsageWarning>,
+}
+```
+
+**聚合规则**
+
+- 默认只显示 `Active` 会话；可切换“显示最近使用/非活动”。
+- 同一应用在同一端点上的多个会话聚合为一行，但保留会话数量；高级视图可展开明细。
+- Auralis 自身的渲染/捕获会话默认隐藏，并提供“显示 Auralis”开关。
+- 系统通知声音标记 `系统声音`，不与普通应用混淆。
+- 无法取得进程信息但会话有显示名时，使用“显示名（未知进程）”；完全没有信息时显示“未知应用”，不猜测。
+- 设备可能同时有多个应用；按设备视图分组，按应用视图合并多端点。
+
+**刷新策略**
+
+- 会话通知负责低延迟更新；设备通知处理热插拔。
+- 设备占用页可见时，每 1.5 s 做一次轻量兜底重扫，防止漏通知；页面隐藏后停止轮询（或降到 10 s），避免无意义开销。
+- 扫描在专用低优先级线程/任务中执行，不进入音频线程或 UI 线程；单次快照目标 < 60 ms。
+- IPC 只在快照内容变化时推送，或最多 2 Hz；单次载荷应聚合，不做逐会话事件。
+- 错误（端点数、权限、HRESULT）写入 `warnings`，UI 仍展示已成功获取的部分。
+
+**语义限制（必须写进 UI/帮助）**
+
+- “占用”指会话/流处于活动状态或设备被打开，不等于“正在录制有效声音”。
+- 独占模式、ASIO、内核流可能完全绕过 Windows 音频会话，无法看见。
+- 跨进程会话、受保护进程、UWP/浏览器音频代理可能导致 PID 与任务管理器里看到的应用不同；展示层以会话名/进程树兜底并标注“未知”。
+- Auralis 只读元数据，不读取音频，不修改其他应用的会话音量或状态。
+
+### 7.3 能力门控（Capability Gate）
+
+**单一来源**：新增 `auralis-platform` crate，音频、Tauri 命令与 UI 都从同一个能力注册表读取判断，不允许各模块自行比较 build。
+
+```rust
+pub struct OsInfo {
+    pub major: u32,
+    pub minor: u32,
+    pub build: u32,
+    pub product_name: String,
+    pub display_version: Option<String>,
+}
+
+pub enum FeatureId {
+    PerApplicationCapture,
+    // 未来 Windows 版本相关能力必须登记于此
+}
+
+pub struct Capability {
+    pub feature: FeatureId,
+    pub available: bool,
+    pub minimum: Option<OsRequirement>,
+    pub current: OsInfo,
+    pub reason: CapabilityReason,
+    pub alternative: Option<AlternativeAction>,
+}
+```
+
+**判断顺序**
+
+1. 读取 OS build（`RtlGetVersion`，不受 manifest 影响）。
+2. 对照能力注册表：`PerApplicationCapture` 要求 Windows 11 22H2 / build 22621。
+3. 版本满足后做运行时探测（能否创建 process loopback 客户端/关键 API 是否成功）。
+4. 返回 `Available`、`OsTooOld` 或 `RuntimeProbeFailed`，三者不混淆。
+5. UI 对 `OsTooOld` 显示最低版本、当前版本和系统采集替代；对运行时失败显示诊断与重试。
+
+**展示契约**
+
+- 不隐藏入口：Windows 10 上仍显示“应用采集”，带 `Win11` 标识。
+- 页面/操作处显示 `CapabilityNotice`，文案至少包含最低版本与当前版本。
+- 使用系统采集作为替代操作时，必须实际跳转并预选可用端点。
+- 设置页“关于/能力”展示全部 `Capability` 与 build，支持复制诊断信息。
+- 详细文案与测试见 [Windows 兼容性](05-windows-compatibility.md)。
+
+### 7.4 隐私与安全
+
+- 设备占用只读取会话/端点元数据，**不读取音频内容**，不写入文件，不上传；默认完全本地。
+- 不要求管理员权限；不访问其他用户会话；不通过 ETW、句柄枚举或提权绕过系统限制。
+- 进程路径/名称只在本机内存与受限诊断中使用；导出诊断包时脱敏。
+- 应用采集与设备占用都需在首个使用场景中向用户解释；麦克风/采集活动有可见指示。
+- 不允许通过设备占用页静默修改其他应用的音量/设备；1.0 只读观察。
+
+### 7.5 失败与边界
+
+| 场景 | 行为 |
+| --- | --- |
+| 某个端点枚举失败 | 返回部分快照，标记 `partial` 与端点警告，其他端点继续 |
+| 会话进程 ID 为 0 / 无法映射 | 使用显示名或“未知应用”；不阻塞列表 |
+| 会话状态变化通知丢失 | 兜底轮询重新同步；UI 不出现永久残留 |
+| Windows 10 请求应用采集 | 返回 `FEATURE_OS_TOO_OLD`，附 `minimum` / `current` / `alternative`；UI 展示版本提示 |
+| 版本满足但 process loopback 失败 | 返回 `FEATURE_RUNTIME_UNAVAILABLE`，记录 HRESULT，提供诊断与系统采集替代 |
+| 设备占用页打开但无会话 | 显示“当前没有应用在使用音频设备”，附刷新与说明；不是错误 |
+| 用户切换用户/锁屏 | 停止扫描并清空敏感会话信息；解锁后重建 |
+
+## 8. 媒体流水线
+
+### 8.1 导入
 
 ```mermaid
 flowchart LR
@@ -342,7 +515,7 @@ flowchart LR
 - 视频：读取封面/帧缩略图，提取音轨；默认不把视频复制进库。
 - 扫描进度通过节流事件推送（例如每 100 ms 一次），避免 IPC 泛滥。
 
-### 7.2 缓存与文件状态
+### 8.2 缓存与文件状态
 
 - 原始文件是唯一真实来源，只读访问。所有裁剪、增益、淡入淡出只存在数据库/配置中。
 - 波形峰值：按“文件内容哈希 + 声道数 + 目标分辨率”缓存，避免同名不同内容混用。
@@ -350,7 +523,7 @@ flowchart LR
 - 缺失文件：启动/扫描时标记 `missing`；保留用户元数据。用户重新定位后，按哈希或路径恢复关联，不重复创建。
 - 文件被外部修改：MTime/大小变化时重新探测；内容变化但路径相同，提示“素材内容已变化”，避免静默播放错误版本。
 
-### 7.3 搜索
+### 8.3 搜索
 
 - SQLite FTS5 `trigram` 处理中英文子串搜索；拼音首字母在内存索引中维护。
 - 组合过滤在 SQL 中完成，结果分页返回；排序支持最近导入、最近播放、名称、时长、使用次数。
@@ -358,9 +531,9 @@ flowchart LR
 
 ---
 
-## 8. 数据模型
+## 9. 数据模型
 
-### 8.1 数据库位置
+### 9.1 数据库位置
 
 ```text
 %LOCALAPPDATA%\Auralis\
@@ -374,7 +547,7 @@ flowchart LR
 
 > 安装目录只读；用户数据与缓存分离，卸载时可选择保留数据。
 
-### 8.2 核心表（示意 SQL）
+### 9.2 核心表（示意 SQL）
 
 ```sql
 -- 分区：层级树，一个素材一个主分区
@@ -500,7 +673,7 @@ CREATE TABLE schema_migrations (
 - 迁移只向前；破坏性迁移先备份数据库，失败时回滚并保留备份。
 - 完整表结构、触发器与 FTS 索引在 M0 迁移文件中落地，本文只定义领域模型。
 
-### 8.3 路由配置
+### 9.3 路由配置
 
 路由是运行时对象，但必须持久化：
 
@@ -523,9 +696,9 @@ CREATE TABLE schema_migrations (
 
 ---
 
-## 9. IPC 契约
+## 10. IPC 契约
 
-### 9.1 原则
+### 10.1 原则
 
 - 命令层薄：只做权限、范围、参数校验，然后转给领域服务。
 - 全部 DTO 通过 serde + tauri-specta 生成 TypeScript 类型；前端不得手写镜像类型。
@@ -533,7 +706,7 @@ CREATE TABLE schema_migrations (
 - 大块数据（波形、封面）走二进制/缓存 URL，不塞进 IPC JSON。
 - 高频事件（电平）限频至 20 Hz 并合并；不要为每个采样发事件。
 
-### 9.2 命令示例
+### 10.2 命令示例
 
 ```rust
 #[tauri::command]
@@ -568,9 +741,21 @@ async fn update_route(
     state: State<'_, AppState>,
     route: RoutePatch,
 ) -> Result<RouteState, AppError>;
+
+#[tauri::command]
+async fn device_usage_list(
+    state: State<'_, AppState>,
+    include_inactive: bool,
+    include_self: bool,
+) -> Result<DeviceUsageSnapshot, AppError>;
+
+#[tauri::command]
+async fn capabilities_get(
+    state: State<'_, AppState>,
+) -> Result<Vec<Capability>, AppError>;
 ```
 
-### 9.3 事件示例
+### 10.3 事件示例
 
 | 事件 | 频率 | 载荷 |
 | --- | --- | --- |
@@ -578,10 +763,12 @@ async fn update_route(
 | `engine://meters` | 20 Hz | 每路 peak/RMS（f32 数组） |
 | `engine://transport` | 10–20 Hz | 当前播放的 Voice、位置、时长 |
 | `library://scan` | 节流 100 ms | 进度、成功/失败计数、当前文件 |
-| `devices://changed` | 事件驱动 | 新增强/移除/默认设备变化 |
+| `devices://changed` | 事件驱动 | 新增/移除/默认设备变化 |
+| `usage://changed` | 变化时推送，最多 2 Hz | 设备占用快照（按应用/端点聚合） |
+| `capabilities://changed` | 系统版本/运行时探测变化 | 能力可用性与原因 |
 | `app://toast` | 事件驱动 | 用户可读的提示/错误 |
 
-### 9.4 错误模型
+### 10.4 错误模型
 
 ```json
 {
@@ -598,13 +785,27 @@ async fn update_route(
 - `AUDIO_DEVICE_LOST` / `AUDIO_DEVICE_BUSY` / `AUDIO_FORMAT_UNSUPPORTED`
 - `MEDIA_DECODE_FAILED` / `MEDIA_CODEC_PACK_REQUIRED` / `MEDIA_NOT_FOUND`
 - `CAPTURE_UNSUPPORTED_OS` / `CAPTURE_TARGET_EXITED` / `CAPTURE_PROTECTED_CONTENT`
+- `FEATURE_OS_TOO_OLD` / `FEATURE_RUNTIME_UNAVAILABLE` / `DEVICE_USAGE_PARTIAL`
 - `LIBRARY_DB_BUSY` / `LIBRARY_MIGRATION_FAILED`
 - `ROUTE_VIRTUAL_ENDPOINT_MISSING`
 - `PERMISSION_DENIED` / `INVALID_ARGUMENT`
 
+能力错误必须携带结构化字段，而不是只有字符串：
+
+```json
+{
+  "code": "FEATURE_OS_TOO_OLD",
+  "message": "应用级采集需要 Windows 11 22H2（Build 22621）或更高版本",
+  "minimum": { "product": "Windows 11 22H2", "build": 22621 },
+  "current": { "product": "Windows 10 22H2", "build": 19045 },
+  "alternative": { "action": "open_system_capture", "label": "改用系统声音采集" },
+  "retryable": false
+}
+```
+
 ---
 
-## 10. 失败与恢复
+## 11. 失败与恢复
 
 | 场景 | 检测 | 行为 | 用户提示 |
 | --- | --- | --- | --- |
@@ -618,8 +819,11 @@ async fn update_route(
 | 扩展解码宿主崩溃 | 进程退出码/超时 | 杀死并记录，标记该文件失败 | “此格式解码失败”，可重试 |
 | UI/WebView 崩溃 | 窗口进程退出 | 主进程保留音频引擎与托盘；重建窗口 | 恢复上次页面 |
 | 音频线程 panic | `catch_unwind` | 停止相关输出，保留 UI；允许重启引擎 | 提供诊断包导出 |
+| 设备占用枚举部分失败 | 端点/会话 HRESULT | 返回部分快照，标记 `partial`，其他端点继续 | 页面提示“部分设备信息不可用” |
+| Windows 10 请求按应用采集 | 能力检查 | 不调用 process loopback；返回精确版本错误 | 最低 Win11 22H2、当前系统、系统采集替代 |
+| 版本足够但回环 API 失败 | 运行时探测 | 标记运行时不可用并记录 HRESULT | 诊断与重试/系统采集替代 |
 
-### 10.1 恢复原则
+### 11.1 恢复原则
 
 - 音频设备重绑使用指数退避（1 s、2 s、4 s，上限 30 s），并响应设备通知立即重试。
 - 不因单文件失败阻塞整个扫描。
@@ -628,9 +832,9 @@ async fn update_route(
 
 ---
 
-## 11. 安全与隐私
+## 12. 安全与隐私
 
-### 11.1 Tauri 权限
+### 12.1 Tauri 权限
 
 - 仅启用必要的插件：dialog、global-shortcut、single-instance、updater、opener（受限）、window-state、autostart（可选）。
 - 不启用 `shell`/`process` 的任意执行能力；解码宿主由主进程用固定参数启动，路径和参数不经前端。
@@ -638,15 +842,16 @@ async fn update_route(
 - 设置严格 CSP；生产环境仅加载本地资源。
 - 前端不可关闭安全边界；所有敏感操作在主进程再次校验。
 
-### 11.2 数据与隐私
+### 12.2 数据与隐私
 
 - 默认无网络请求；更新检查可关闭。
 - 不采集、不录制、不上传音频；应用采集仅在本机混音，且需用户显式添加来源。
 - 麦克风仅在用户启用后打开；UI 持续显示活动指示。
+- 设备占用只读取会话/端点元数据，不读取音频；不通过 ETW/句柄枚举/提权来补全应用身份。
 - 诊断包由用户主动导出，展示内容清单；默认脱敏用户名与路径。
 - 日志不记录音频数据；崩溃转储如启用需征得同意。
 
-### 11.3 解码宿主隔离
+### 12.3 解码宿主隔离
 
 - 只接受主进程生成的输入路径与输出临时文件路径，不接受任意参数。
 - 设置 CPU/内存/超时上限；失败即终止。
@@ -654,7 +859,7 @@ async fn update_route(
 - 禁用网络协议与外部库搜索路径；具体限制在 M2 安全评审中落地。
 - LGPL 合规：动态链接、许可证与源码获取方式随包附带。
 
-### 11.4 更新完整性
+### 12.4 更新完整性
 
 - Tauri updater 使用签名 manifest；客户端内置公钥，拒绝未签名/降级包。
 - 更新在独立进程/下次启动时应用，不替换正在使用的 DLL。
@@ -662,9 +867,9 @@ async fn update_route(
 
 ---
 
-## 12. 性能与可观测性
+## 13. 性能与可观测性
 
-### 12.1 关键指标
+### 13.1 关键指标
 
 | 指标 | 目标 | 落地方式 |
 | --- | --- | --- |
@@ -674,45 +879,50 @@ async fn update_route(
 | 启动 | 冷启 ≤ 2 s | 启动阶段 tracing |
 | 空闲 RSS | ≤ 150 MB | 任务管理器/ETW 采样 |
 | 搜索 | P95 ≤ 50 ms | SQL 查询耗时直方图 |
+| 设备占用快照 | < 60 ms，页面打开时约 1.5 s 刷新 | 枚举耗时直方图/警告计数 |
+| 版本门控 | 100% 精确提示最低 build 与当前 build | 自动化 UI 测试 + 真机验收 |
 | 崩溃自由会话 | ≥ 99.5% | 本地崩溃日志/可选统计 |
 
-### 12.2 日志
+### 13.2 日志
 
 - `tracing` 结构化日志，按天滚动，默认保留 7 天，单文件上限 10 MB。
 - 日志级别：生产 `info`，可切换 `debug`；音频线程不直接写日志，通过无锁环形缓冲交给后台线程。
 - 关键事件：设备打开/丢失/重建、图变更、路由变更、导出/导入、数据库迁移、解码宿主失败。
 - 诊断包包含：版本、OS/驱动、设备列表、设置（脱敏）、日志、性能计数器；**不含音频与原始文件**。
 
-### 12.3 无网络与隐私默认
+### 13.3 无网络与隐私默认
 
 - 不引入埋点 SDK 作为默认依赖。
 - 若后续加入匿名统计，必须 opt-in、可关闭、文档说明字段，且不包含文件路径/标题/音频。
 
 ---
 
-## 13. 测试策略
+## 14. 测试策略
 
-### 13.1 分层
+### 14.1 分层
 
 | 层 | 测试 |
 | --- | --- |
 | DSP/图 | 纯 Rust 单元测试；正弦/脉冲信号；增益、混音、淡入淡出、限幅的黄金样本 |
 | 媒体 | 500+ 文件格式语料；损坏/超大/无音轨/中文路径；探测、波形、转码 |
 | 数据 | 迁移、事务、FTS 搜索、批量操作、缺失文件恢复 |
+| 设备占用 | 渲染/捕获端会话枚举；PID 映射；系统声音；多端点；部分失败；Windows 10/11 真机 |
+| 能力门控 | build 边界（19045/22000/22621）；版本足够但运行时失败；文案与替代路径；Win10 UI 快照 |
 | 音频端到端 | 真机回环录音；延迟测量；设备热插拔；2 小时双输出漂移 |
 | UI | Vitest/RTL；虚拟列表、键盘、可访问性；Playwright/Tauri WebDriver 冒烟 |
 | 稳定性 | 32 路并发、循环 8 小时、随机导入中断、数据库写满、解码宿主 kill |
 | 安全 | Tauri 权限审计、路径穿越、恶意媒体样本、更新签名验证 |
 
-### 13.2 CI 与真机
+### 14.2 CI 与真机
 
 - CI（Windows runner）跑格式、Clippy、单元、前端测试与构建体积门禁；没有音频设备的测试用离线图与模拟端点。
 - 音频硬件测试在本机/专用测试机执行，结果与配置记录在 `tests/audio/README`。
 - 每次发布前跑一次“真实设备矩阵”：板载声卡、USB 耳机、蓝牙（延迟仅记录，不作为低延迟承诺）、VB-CABLE、VoiceMeeter。
+- 每次发布前在 Windows 10 22H2 与 Windows 11 22H2+ 各跑一次：版本门控、系统采集、设备占用、安装/卸载、WebView2 缺失路径。
 
 ---
 
-## 14. 部署与数据目录
+## 15. 部署与数据目录
 
 ```text
 安装目录（只读）:
@@ -735,7 +945,7 @@ async fn update_route(
 
 ---
 
-## 15. 架构决策摘要
+## 16. 架构决策摘要
 
 | 决策 | 结论 | ADR |
 | --- | --- | --- |
@@ -744,8 +954,9 @@ async fn update_route(
 | 解码策略 | Symphonia 核心 + 可选 FFmpeg LGPL 隔离宿主 | [ADR-0003](adr/0003-decoder-strategy.md) |
 | 本地数据 | SQLite + 单写 actor + FTS5 | [ADR-0004](adr/0004-local-first-storage.md) |
 | 虚拟麦克风 | 首版检测第三方虚拟音频线；自研驱动后置 | [ADR-0005](adr/0005-virtual-microphone-strategy.md) |
+| 设备占用与版本门控 | Core Audio 双端会话枚举 + 统一能力服务 | [ADR-0006](adr/0006-audio-session-inventory.md) |
 
-## 16. 待验证与开放问题
+## 17. 待验证与开放问题
 
 1. 副输出异步重采样在 VB-CABLE/VoiceMeeter 上的实际漂移曲线与听感。
 2. Windows 11 不同 build 上 process loopback 的兼容性，尤其是 Electron 应用、游戏反作弊、浏览器多进程音频。
@@ -754,3 +965,6 @@ async fn update_route(
 5. 扩展解码宿主用“整段转码”还是“分段流式”；长视频的内存/磁盘权衡。
 6. 数据库搜索是否需要在 FTS5 之外引入专门拼音索引，取决于真实素材集测试。
 7. 是否支持拖动素材到其他应用（拖放导出）作为后续效率功能。
+8. 捕获端会话枚举在浏览器多进程、UWP、Electron、会议软件中的 PID/显示名准确性；需要 M0 PoC 与 M3 兼容矩阵确认。
+9. 设备占用页的轮询与通知组合在实际桌面上的 CPU 占用；页面隐藏时是否完全停扫。
+10. Windows 10 与 Windows 11 的 WebView2 版本差异对 CSS/JS 特性的影响；是否建立最低 WebView2 版本门禁。
