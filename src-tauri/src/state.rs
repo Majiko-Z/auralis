@@ -1,0 +1,169 @@
+use std::io::Write;
+use std::path::Path;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::paths::AppPaths;
+use crate::platform::{self, CapabilityGate, OsInfo};
+use crate::storage::{is_valid_theme, unix_seconds, SettingsStore, StorageError};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct InstallMeta {
+    pub schema_version: u32,
+    pub install_id: String,
+    pub first_installed_at_unix: i64,
+    pub last_started_at_unix: i64,
+    pub last_version: String,
+}
+
+impl Default for InstallMeta {
+    fn default() -> Self {
+        let now = unix_seconds();
+        Self {
+            schema_version: 1,
+            install_id: Uuid::new_v4().to_string(),
+            first_installed_at_unix: now,
+            last_started_at_unix: now,
+            last_version: env!("CARGO_PKG_VERSION").to_string(),
+        }
+    }
+}
+
+pub struct AppState {
+    pub paths: AppPaths,
+    pub os: OsInfo,
+    pub capabilities: Vec<CapabilityGate>,
+    pub install_meta: InstallMeta,
+    pub storage: Mutex<Option<SettingsStore>>,
+    pub storage_error: Option<String>,
+    pub warnings: Vec<String>,
+}
+
+impl AppState {
+    pub fn initialize(paths: AppPaths) -> Self {
+        let mut warnings = Vec::new();
+        if let Err(error) = paths.ensure_dirs() {
+            warnings.push(format!("无法创建应用数据目录：{error}"));
+        }
+
+        let mut install_meta = load_install_meta(&paths.install_meta, &mut warnings);
+        install_meta.last_started_at_unix = unix_seconds();
+        install_meta.last_version = env!("CARGO_PKG_VERSION").to_string();
+        if let Err(error) = write_install_meta(&paths.install_meta, &install_meta) {
+            warnings.push(format!("无法写入安装元信息：{error}"));
+        }
+
+        // A previous uninstall marker is stale once the app starts again.
+        if paths.uninstall_meta.exists() {
+            if let Err(error) = std::fs::remove_file(&paths.uninstall_meta) {
+                warnings.push(format!("无法清理旧的卸载元信息：{error}"));
+            }
+        }
+
+        let (storage, storage_error) = match SettingsStore::open(&paths.db_path) {
+            Ok(store) => (Some(store), None),
+            Err(error) => {
+                let message = storage_error_message(&error);
+                warnings.push(message.clone());
+                (None, Some(message))
+            }
+        };
+
+        let os = platform::os_info();
+        let capabilities = platform::capabilities(&os);
+
+        Self {
+            paths,
+            os,
+            capabilities,
+            install_meta,
+            storage: Mutex::new(storage),
+            storage_error,
+            warnings,
+        }
+    }
+
+    pub fn theme(&self) -> String {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().and_then(|store| store.theme().ok()))
+            .unwrap_or_else(|| "system".to_string())
+    }
+
+    pub fn schema_version(&self) -> Option<i64> {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().and_then(|store| store.schema_version().ok()))
+    }
+
+    pub fn set_theme(&self, theme: &str) -> Result<(), String> {
+        if !is_valid_theme(theme) {
+            return Err(format!("不支持的主题：{theme}"));
+        }
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .set_theme(theme)
+            .map_err(|error| storage_error_message(&error))
+    }
+}
+
+fn storage_error_message(error: &StorageError) -> String {
+    match error {
+        StorageError::SchemaNewer { found, supported } => {
+            format!("数据库版本 {found} 高于当前应用支持的版本 {supported}。请升级 Auralis。")
+        }
+        other => format!("设置存储不可用：{other}"),
+    }
+}
+
+fn load_install_meta(path: &Path, warnings: &mut Vec<String>) -> InstallMeta {
+    match std::fs::read_to_string(path) {
+        Ok(raw) => match serde_json::from_str::<InstallMeta>(&raw) {
+            Ok(meta) if !meta.install_id.trim().is_empty() => meta,
+            Ok(_) => {
+                warnings.push("安装元信息缺少 installId，已重建。".to_string());
+                InstallMeta::default()
+            }
+            Err(error) => {
+                warnings.push(format!("安装元信息无法解析，已重建：{error}"));
+                InstallMeta::default()
+            }
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => InstallMeta::default(),
+        Err(error) => {
+            warnings.push(format!("无法读取安装元信息：{error}"));
+            InstallMeta::default()
+        }
+    }
+}
+
+fn write_install_meta(path: &Path, meta: &InstallMeta) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let json = serde_json::to_vec_pretty(meta).map_err(std::io::Error::other)?;
+    let temp = path.with_extension("json.tmp");
+    let result = (|| -> std::io::Result<()> {
+        let mut file = std::fs::File::create(&temp)?;
+        file.write_all(&json)?;
+        file.sync_all()?;
+        std::fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    result
+}

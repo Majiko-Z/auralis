@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { BootstrapPayload, PageId } from "./types";
+import { loadBootstrap } from "./api";
+import { pageMeta } from "./lib/pages";
+import { useTheme } from "./hooks/useTheme";
+import { Sidebar } from "./components/Sidebar";
+import { Topbar } from "./components/Topbar";
+import { OverviewPage } from "./pages/OverviewPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { Icon } from "./components/Icon";
+
+type LoadState =
+  | { status: "loading" }
+  | { status: "ready"; data: BootstrapPayload }
+  | { status: "error"; message: string };
+
+export default function App() {
+  const [state, setState] = useState<LoadState>({ status: "loading" });
+
+  const load = useCallback(async () => {
+    setState({ status: "loading" });
+    try {
+      const data = await loadBootstrap();
+      setState({ status: "ready", data });
+    } catch (error) {
+      setState({
+        status: "error",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (state.status === "loading") {
+    return <LoadingScreen />;
+  }
+
+  if (state.status === "error") {
+    return (
+      <main className="boot-screen">
+        <div className="boot-card">
+          <img src="/auralis-mark.svg" width={76} height={76} alt="" className="boot-mark" />
+          <span className="eyebrow">BOOTSTRAP ERROR</span>
+          <h1>无法载入桌面基座</h1>
+          <p>应用未能读取本地启动信息。数据不会被删除；可以先重试，或检查安装是否完整。</p>
+          <pre>{state.message}</pre>
+          <button type="button" className="button button-primary" onClick={() => void load()}>
+            <Icon name="refresh" size={15} />
+            重新载入
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  return <Workspace data={state.data} />;
+}
+
+function Workspace({ data }: { data: BootstrapPayload }) {
+  const [page, setPage] = useState<PageId>("overview");
+  const theme = useTheme(data.theme);
+  const scrollRef = useRef<HTMLElement | null>(null);
+
+  const navigate = useCallback((next: PageId) => {
+    setPage(next);
+  }, []);
+
+  const changeTheme = useCallback(
+    (mode: Parameters<typeof theme.setMode>[0]) => {
+      void theme.setMode(mode);
+    },
+    [theme],
+  );
+
+  useEffect(() => {
+    const title = page === "settings" ? "设置" : pageMeta(page)?.title ?? "概览";
+    document.title = `${title} · 聆境 Auralis`;
+    scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
+  }, [page]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+        event.preventDefault();
+        setPage("settings");
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const meta = pageMeta(page);
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        跳到主要内容
+      </a>
+      <Sidebar page={page} theme={theme.resolved} data={data} onNavigate={navigate} />
+      <div className="main-column">
+        <Topbar
+          page={page}
+          data={data}
+          themeMode={theme.mode}
+          onThemeChange={changeTheme}
+        />
+        <main className="main-scroll" id="main-content" ref={scrollRef} tabIndex={-1}>
+          {page === "overview" ? (
+            <OverviewPage
+              data={data}
+              themeMode={theme.mode}
+              resolvedTheme={theme.resolved}
+              themeError={theme.error}
+              onThemeChange={changeTheme}
+              onNavigate={navigate}
+            />
+          ) : page === "settings" ? (
+            <SettingsPage
+              data={data}
+              themeMode={theme.mode}
+              resolvedTheme={theme.resolved}
+              themeError={theme.error}
+              onThemeChange={changeTheme}
+            />
+          ) : meta ? (
+            <PlaceholderPage meta={meta} data={data} onNavigate={navigate} />
+          ) : (
+            <OverviewPage
+              data={data}
+              themeMode={theme.mode}
+              resolvedTheme={theme.resolved}
+              themeError={theme.error}
+              onThemeChange={changeTheme}
+              onNavigate={navigate}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function LoadingScreen() {
+  return (
+    <main className="boot-screen">
+      <div className="boot-card boot-loading">
+        <img src="/auralis-mark.svg" width={72} height={72} alt="" className="boot-mark" />
+        <span className="eyebrow">AURALIS / LOCAL WORKSPACE</span>
+        <h1>正在准备本地基座</h1>
+        <p>读取系统能力、安装信息与本地设置。</p>
+        <span className="boot-progress" aria-label="正在载入" />
+      </div>
+    </main>
+  );
+}

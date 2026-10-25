@@ -1,0 +1,34 @@
+[package]
+name = "auralis"
+version = "0.1.0"
+description = "Auralis — local-first soundboard and audio routing workspace"
+authors = ["Auralis Contributors"]
+edition = "2021"
+rust-version = "1.85"
+
+[lib]
+name = "auralis_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2.12.4", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-version = "0.1.7"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+strip = true
+
+

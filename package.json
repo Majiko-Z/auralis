@@ -1,0 +1,41 @@
+{
+  "name": "auralis",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Auralis — local-first soundboard and audio routing workspace for Windows",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run version:check && npm run test && npm run build",
+    "version:set": "node scripts/version.mjs",
+    "version:check": "node scripts/version.mjs --check",
+    "ui:check": "node scripts/ui-check.mjs",
+    "desktop:check": "node scripts/desktop-check.mjs",
+    "install:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-smoke.ps1",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "playwright-core": "1.64.1",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}
+
+
