@@ -1,0 +1,165 @@
+/*
+ * 聆境 · Auralis — design tokens v0.1
+ * 单一来源：颜色、字体、间距、圆角、层级与动效。
+ * 实现时通过 Tailwind theme.extend 或 CSS var() 引用，不在组件里写死色值。
+ */
+
+:root {
+  /* Typography — system stack keeps the installer light and Windows-native. */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
+    "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --text-display-size: 30px;
+  --text-display-line: 36px;
+  --text-display-tracking: -0.045em;
+  --text-title-size: 19px;
+  --text-title-line: 24px;
+  --text-card-size: 15px;
+  --text-card-line: 20px;
+  --text-body-size: 13px;
+  --text-body-line: 20px;
+  --text-secondary-size: 11.5px;
+  --text-secondary-line: 17px;
+  --text-caption-size: 10px;
+  --text-caption-line: 14px;
+  --text-micro-size: 9px;
+  --text-micro-line: 12px;
+
+  /* Spacing — 4px base. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radii. */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+
+  /* Layout. */
+  --sidebar-width: 244px;
+  --sidebar-min-width: 226px;
+  --sidebar-rail-width: 76px;
+  --inspector-width: 330px;
+  --topbar-height: 64px;
+  --transport-height: 77px;
+  --window-min-width: 1100px;
+  --window-min-height: 720px;
+
+  /* Motion. */
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --ease-out: ease-out;
+  --duration-hover: 140ms;
+  --duration-control: 180ms;
+  --duration-panel: 240ms;
+  --duration-toast: 200ms;
+
+  /* Accent palette is theme-independent; specific tokens below. */
+  --color-iris: #8d7cff;
+  --color-iris-bright: #a99bff;
+  --color-mint: #43e6c8;
+  --color-coral: #ff8b7b;
+  --color-amber: #ffc857;
+  --color-sky: #6fc8ff;
+  --color-pink: #ff92c2;
+  --color-danger: #ff5c7a;
+  --gradient-signature: linear-gradient(118deg, #9c8bff 0%, #7b8dff 46%, #43e6c8 100%);
+}
+
+/* ───────────────────────── Dark (default) ───────────────────────── */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas: #07090d;
+  --bg-app: #0a0d13;
+  --bg-sidebar: #0b0f16;
+  --surface: #111620;
+  --surface-hover: #151b26;
+  --surface-raised: #1a2230;
+  --surface-overlay: rgba(17, 22, 31, .97);
+
+  --border: rgba(163, 183, 213, .09);
+  --border-strong: rgba(163, 183, 213, .16);
+  --border-focus: rgba(141, 124, 255, .55);
+
+  --text-primary: #f2f5fa;
+  --text-secondary: #a7b1c2;
+  --text-muted: #6b7689;
+  --text-inverse: #0b0e14;
+
+  --accent: var(--color-iris);
+  --accent-soft: rgba(141, 124, 255, .13);
+  --success: var(--color-mint);
+  --success-soft: rgba(67, 230, 200, .10);
+  --warning: var(--color-amber);
+  --warning-soft: rgba(255, 200, 87, .10);
+  --danger: var(--color-danger);
+  --danger-soft: rgba(255, 92, 122, .08);
+
+  --primary-output: var(--color-iris);
+  --voice-output: var(--color-mint);
+
+  --shadow-window: 0 40px 120px rgba(0, 0, 0, .72), 0 0 0 1px rgba(255, 255, 255, .055);
+  --shadow-float: 0 18px 48px rgba(0, 0, 0, .38);
+  --shadow-card-hover: 0 14px 34px rgba(0, 0, 0, .24);
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px rgba(141, 124, 255, .62);
+}
+
+/* ───────────────────────── Light ───────────────────────── */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg-canvas: #f2f4f8;
+  --bg-app: #f7f8fb;
+  --bg-sidebar: #fbfcfe;
+  --surface: #ffffff;
+  --surface-hover: #f4f6fb;
+  --surface-raised: #f0f3f9;
+  --surface-overlay: rgba(255, 255, 255, .98);
+
+  --border: #dfe5ef;
+  --border-strong: #c9d3e2;
+  --border-focus: rgba(101, 87, 232, .55);
+
+  --text-primary: #111722;
+  --text-secondary: #596476;
+  --text-muted: #8792a4;
+  --text-inverse: #ffffff;
+
+  --accent: #6557e8;
+  --accent-soft: rgba(101, 87, 232, .09);
+  --success: #0faf95;
+  --success-soft: rgba(15, 175, 149, .09);
+  --warning: #b57b00;
+  --warning-soft: rgba(181, 123, 0, .09);
+  --danger: #d9365a;
+  --danger-soft: rgba(217, 54, 90, .07);
+
+  --primary-output: #6557e8;
+  --voice-output: #0faf95;
+
+  --shadow-window: 0 30px 80px rgba(35, 45, 65, .18), 0 0 0 1px rgba(17, 23, 34, .05);
+  --shadow-float: 0 18px 42px rgba(35, 45, 65, .15);
+  --shadow-card-hover: 0 14px 34px rgba(35, 45, 65, .10);
+  --focus-ring: 0 0 0 2px var(--bg-app), 0 0 0 4px rgba(101, 87, 232, .5);
+}
+
+/* Utility: route-chip color mapping (theme independent). */
+[data-route="main"] {
+  --route-color: var(--primary-output);
+  --route-soft: color-mix(in srgb, var(--primary-output) 11%, transparent);
+}
+
+[data-route="voice"] {
+  --route-color: var(--voice-output);
+  --route-soft: color-mix(in srgb, var(--voice-output) 11%, transparent);
+}

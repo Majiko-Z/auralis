@@ -1,0 +1,41 @@
+# Node / frontend
+node_modules/
+dist/
+.vite/
+.pnpm-store/
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/
+
+# Rust / Tauri
+target/
+**/*.rs.bk
+src-tauri/gen/schemas/
+src-tauri/target/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+
+# Runtime data, caches, logs
+*.db
+*.db-shm
+*.db-wal
+/cache/
+/logs/
+*.log
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary design rendering profile
+design/.edge-tmp/

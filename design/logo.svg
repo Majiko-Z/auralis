@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">聆境 Auralis logo</title>
+  <desc id="desc">深色圆角方块内，一道渐变声波环环抱三根均衡器柱。</desc>
+  <defs>
+    <linearGradient id="bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#171C2A"/>
+      <stop offset="1" stop-color="#090C12"/>
+    </linearGradient>
+    <linearGradient id="aurora" x1="30" y1="24" x2="99" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A18FFF"/>
+      <stop offset="0.52" stop-color="#7B8DFF"/>
+      <stop offset="1" stop-color="#43E6C8"/>
+    </linearGradient>
+    <linearGradient id="bars" x1="46" y1="42" x2="83" y2="87" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#B9FFF3"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#bg)"/>
+  <rect x="2.75" y="2.75" width="122.5" height="122.5" rx="29.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1.5"/>
+
+  <!-- Ambient glow -->
+  <circle cx="64" cy="64" r="39" fill="#8B7CFF" fill-opacity="0.08"/>
+  <circle cx="78" cy="43" r="18" fill="#43E6C8" fill-opacity="0.06"/>
+
+  <!-- Wave ring with a quiet opening at the bottom right -->
+  <path d="M99.5 76.8A38 38 0 1 1 89.6 33.5" fill="none" stroke="url(#aurora)" stroke-width="7" stroke-linecap="round" opacity="0.95"/>
+  <path d="M38 87.5A31 31 0 0 0 85 91" fill="none" stroke="url(#aurora)" stroke-width="2" stroke-linecap="round" opacity="0.28"/>
+
+  <!-- Equalizer bars inside the ring -->
+  <g filter="url(#glow)">
+    <rect x="45" y="57" width="8" height="25" rx="4" fill="url(#bars)" opacity="0.78"/>
+    <rect x="60" y="42" width="8" height="40" rx="4" fill="url(#bars)"/>
+    <rect x="75" y="50" width="8" height="32" rx="4" fill="url(#bars)" opacity="0.88"/>
+  </g>
+
+  <!-- Signal dot -->
+  <circle cx="94" cy="94" r="4" fill="#43E6C8"/>
+</svg>
