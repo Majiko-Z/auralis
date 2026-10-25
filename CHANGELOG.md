@@ -8,6 +8,23 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-26
+
+### Added
+
+- M1 soundboard vertical slice: 16 persistent pads, native audio import, click and page-local keyboard triggering.
+- Symphonia decoding for WAV, MP3, FLAC, OGG/Vorbis, M4A/AAC; files are referenced by path and never copied.
+- Default cpal/WASAPI output with a non-blocking 32-voice mixer, master volume, soft-clipped output, and per-sound progress state.
+- SQLite schema v2: `sounds` and `soundboard_slots`, with an automatic v1 upgrade path.
+- Peak waveforms, duration, missing-file state, audio device status, and lazy decode/cache with short-effect prewarm.
+- Desktop audio smoke check that imports a generated WAV, plays it through the real Tauri command bridge, and screenshots the filled board.
+
+### Changed
+
+- M1 navigation and overview now reflect a working local playback workspace.
+- Settings shows the active output device and schema v2.
+
+
 ### Added
 
 - Windows 10/11 compatibility and capability gate design.

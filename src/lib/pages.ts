@@ -27,8 +27,8 @@ export const NAV_ITEMS: MilestonePage[] = [
     title: "音效板",
     shortTitle: "音效板",
     milestone: "M1",
-    description: "低延迟触发、音效槽位与全局快捷键将在这里汇合。",
-    items: ["音效槽位与分页", "多音效并发播放", "全局快捷键与预热缓存"],
+    description: "导入本地音频，点击或按键触发；素材只被路径引用。",
+    items: ["16 槽位与本地导入", "多音效并发播放", "主音量与页面快捷键"],
     icon: "soundboard",
   },
   {

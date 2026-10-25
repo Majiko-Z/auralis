@@ -14,12 +14,12 @@ interface OverviewProps {
 }
 
 const milestones = [
-  { id: "M0", title: "工程基座", note: "安装 / 卸载 / 主题 / 版本" },
-  { id: "M1", title: "音效板", note: "低延迟播放与热键" },
-  { id: "M2", title: "媒体库", note: "分区、搜索与格式" },
-  { id: "M3", title: "路由与采集", note: "双输出、设备占用" },
-  { id: "M4", title: "Beta", note: "兼容性与体验打磨" },
-  { id: "M5", title: "1.0", note: "发布与硬化" },
+  { id: "M0", title: "工程基座", note: "安装 / 卸载 / 主题 / 版本", state: "已完成" },
+  { id: "M1", title: "音效板", note: "导入 / 播放 / 音量 / 快捷键", state: "进行中" },
+  { id: "M2", title: "媒体库", note: "分区、搜索与格式", state: "下一步" },
+  { id: "M3", title: "路由与采集", note: "双输出、设备占用", state: "计划" },
+  { id: "M4", title: "Beta", note: "兼容性与体验打磨", state: "计划" },
+  { id: "M5", title: "1.0", note: "发布与硬化", state: "计划" },
 ];
 
 export function OverviewPage({
@@ -45,15 +45,15 @@ export function OverviewPage({
     <div className="page overview-page">
       <header className="page-header">
         <div className="page-header-copy">
-          <span className="eyebrow">M0 · DESKTOP FOUNDATION</span>
-          <h1>桌面基座</h1>
-          <p>先让安装、卸载、版本与双主题成为可靠的地基，再让声音进来。</p>
+          <span className="eyebrow">M1 · LOCAL PLAYBACK</span>
+          <h1>本地工作台</h1>
+          <p>基座已验证；现在音效板可以用本地文件和默认输出真正发声。</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">v{data.appVersion}</span>
           <span className="status-stamp">
             <span className="status-dot" />
-            M0 IN PROGRESS
+            M1 ACTIVE
           </span>
         </div>
       </header>
@@ -85,13 +85,13 @@ export function OverviewPage({
             <span>{data.runtime === "desktop" ? "DESKTOP" : "PREVIEW"}</span>
           </div>
           <h2>
-            可安装、可清理、
+            可安装、可播放、
             <br />
-            可回退的桌面基座。
+            可清理的本地工作台。
           </h2>
           <p>
-            M0 不假装已经能播放声音。它先把真正影响长期维护的部分做扎实：MSI / NSIS
-            安装、单文件卸载元信息、明暗双主题、版本同步和 Windows 能力门控。
+            M0 把安装、卸载、主题与版本做成了可靠地基；M1 接入 Symphonia 解码、默认
+            WASAPI 输出与 16 槽音效板。音频文件只被路径引用，原始文件不会被修改。
           </p>
           <div className="hero-actions">
             <button type="button" className="button button-primary" onClick={() => onNavigate("settings")}>
@@ -104,13 +104,13 @@ export function OverviewPage({
           </div>
           <div className="hero-tags" aria-label="M0 能力标签">
             <span>MSI + NSIS</span>
-            <span>DUAL THEME</span>
+            <span>SYMPHONIA</span>
+            <span>WASAPI</span>
             <span>SQLITE</span>
-            <span>SEMVER</span>
           </div>
         </div>
         <div className="hero-mark" aria-hidden="true">
-          <span className="hero-index">M0</span>
+          <span className="hero-index">M1</span>
           <img
             src={resolvedTheme === "light" ? "/auralis-mark-inverse.svg" : "/auralis-mark.svg"}
             alt=""
@@ -224,8 +224,8 @@ export function OverviewPage({
             <span className="panel-meta">6 PHASES</span>
           </div>
           <ol className="milestone-list">
-            {milestones.map((item, index) => (
-              <li className={item.id === "M0" ? "is-current" : ""} key={item.id}>
+            {milestones.map((item) => (
+              <li className={item.id === "M1" ? "is-current" : item.id === "M0" ? "is-done" : ""} key={item.id}>
                 <span className="milestone-node" aria-hidden="true">
                   {item.id === "M0" ? <Icon name="check" size={11} /> : <span />}
                 </span>
@@ -235,7 +235,7 @@ export function OverviewPage({
                   <small>{item.note}</small>
                 </span>
                 <span className="milestone-state">
-                  {item.id === "M0" ? "进行中" : index === 1 ? "下一步" : "计划"}
+                  {item.state}
                 </span>
               </li>
             ))}
@@ -274,7 +274,7 @@ export function OverviewPage({
       </section>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · M0 基础工程</span>
+        <span>聆境 Auralis · M0 基座 / M1 本地播放</span>
         <span>LOCAL-FIRST / NO CLOUD / NO DRIVERS</span>
       </footer>
     </div>

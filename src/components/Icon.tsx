@@ -21,6 +21,10 @@ export type IconName =
   | "hash"
   | "alert"
   | "refresh"
+  | "plus"
+  | "stop"
+  | "volume"
+  | "folder"
   | "close";
 
 const paths: Record<IconName, ReactNode> = {
@@ -132,6 +136,20 @@ const paths: Record<IconName, ReactNode> = {
   refresh: (
     <>
       <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="1.5" />,
+  volume: (
+    <>
+      <path d="M4 9v6h4l5 4V5L8 9H4Z" />
+      <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+    </>
+  ),
+  folder: (
+    <>
+      <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z" />
+      <path d="M3 10h18" />
     </>
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,

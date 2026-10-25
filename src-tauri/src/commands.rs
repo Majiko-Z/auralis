@@ -1,8 +1,13 @@
+use std::path::{Path, PathBuf};
+
 use serde::Serialize;
 use tauri::State;
+use uuid::Uuid;
 
+use crate::audio::{decode_file, supported_extension, AudioInfo, PlaybackState};
 use crate::platform::{CapabilityGate, OsInfo};
 use crate::state::{AppState, InstallMeta};
+use crate::storage::{SoundRecord, SOUNDBOARD_SLOTS};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -10,6 +15,42 @@ pub struct PathsView {
     pub data_root: String,
     pub database: String,
     pub uninstall_meta: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundView {
+    pub id: String,
+    pub path: String,
+    pub title: String,
+    pub duration_ms: i64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub peaks: Vec<f32>,
+    pub missing: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PadView {
+    pub slot: i64,
+    pub sound: Option<SoundView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundboardView {
+    pub slots: Vec<PadView>,
+    pub sound_count: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    pub board: SoundboardView,
+    pub imported: usize,
+    pub unassigned: usize,
+    pub errors: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -27,10 +68,14 @@ pub struct BootstrapPayload {
     pub storage_ready: bool,
     pub storage_error: Option<String>,
     pub warnings: Vec<String>,
+    pub audio: AudioInfo,
+    pub soundboard: SoundboardView,
+    pub master_volume: f32,
 }
 
 #[tauri::command]
 pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
+    let soundboard = board(&state);
     BootstrapPayload {
         runtime: "desktop",
         app_version: env!("CARGO_PKG_VERSION").to_string(),
@@ -52,10 +97,236 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         storage_ready: state.storage_error.is_none(),
         storage_error: state.storage_error.clone(),
         warnings: state.warnings.clone(),
+        audio: state.audio.info(),
+        soundboard,
+        master_volume: state.audio.state().master_volume,
     }
 }
 
 #[tauri::command]
 pub fn set_theme(state: State<'_, AppState>, theme: String) -> Result<(), String> {
     state.set_theme(&theme)
+}
+
+#[tauri::command]
+pub fn get_soundboard(state: State<'_, AppState>) -> SoundboardView {
+    board(&state)
+}
+
+#[tauri::command]
+pub fn import_audio_dialog() -> Result<Vec<String>, String> {
+    let files = rfd::FileDialog::new()
+        .set_title("导入音频到音效板")
+        .add_filter(
+            "音频文件",
+            &["wav", "mp3", "flac", "ogg", "oga", "m4a", "aac"],
+        )
+        .pick_files()
+        .unwrap_or_default();
+    Ok(files
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect())
+}
+
+#[tauri::command]
+pub async fn import_audio(
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<ImportResult, String> {
+    if paths.is_empty() {
+        return Ok(ImportResult {
+            board: board(&state),
+            imported: 0,
+            unassigned: 0,
+            errors: Vec::new(),
+        });
+    }
+    if paths.len() > 64 {
+        return Err("一次最多导入 64 个音频文件".to_string());
+    }
+
+    let mut imported = 0usize;
+    let mut unassigned = 0usize;
+    let mut errors = Vec::new();
+
+    for raw_path in paths {
+        let path = PathBuf::from(&raw_path);
+        let display_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(&raw_path)
+            .to_string();
+        if !path.is_file() {
+            errors.push(format!("{display_name}：文件不存在"));
+            continue;
+        }
+        if !supported_extension(&path) {
+            errors.push(format!("{display_name}：不支持的扩展名"));
+            continue;
+        }
+        if let Some(existing) = state
+            .find_sound_by_path(&raw_path)
+            .map_err(|error| format!("读取媒体库失败：{error}"))?
+        {
+            // A cleared pad keeps its media record. Re-importing that same file
+            // should restore it to an empty slot instead of dead-ending.
+            if state
+                .slot_for_sound(&existing.id)
+                .map_err(|error| format!("读取槽位失败：{error}"))?
+                .is_none()
+            {
+                if let Some(slot) = state
+                    .first_empty_slot()
+                    .map_err(|error| format!("查找空槽位失败：{error}"))?
+                {
+                    state
+                        .assign_slot(slot, &existing.id)
+                        .map_err(|error| format!("恢复槽位失败：{error}"))?;
+                    imported += 1;
+                    continue;
+                }
+            }
+            errors.push(format!("{display_name}：已经在媒体库中"));
+            continue;
+        }
+
+        let decode_path = path.clone();
+        let decoded =
+            match tauri::async_runtime::spawn_blocking(move || decode_file(&decode_path)).await {
+                Ok(Ok(decoded)) => decoded,
+                Ok(Err(error)) => {
+                    errors.push(format!("{display_name}：{error}"));
+                    continue;
+                }
+                Err(error) => {
+                    errors.push(format!("{display_name}：解码线程失败（{error}）"));
+                    continue;
+                }
+            };
+
+        let id = Uuid::new_v4().to_string();
+        let title = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or(&display_name)
+            .to_string();
+        let record = SoundRecord {
+            id: id.clone(),
+            path: raw_path.clone(),
+            title,
+            duration_ms: decoded.duration_ms,
+            sample_rate: decoded.sound.sample_rate,
+            channels: decoded.sound.channels,
+            peaks: decoded.peaks,
+        };
+        if let Err(error) = state.add_sound(&record) {
+            errors.push(format!("{display_name}：写入媒体库失败（{error}）"));
+            continue;
+        }
+        // Short effects are prewarmed for low-latency triggering. Long files
+        // wait until first play so importing a folder cannot balloon memory.
+        if decoded.duration_ms <= 60_000 {
+            if let Err(error) = state.audio.cache_sound(&id, decoded.sound) {
+                errors.push(format!("{display_name}：预热音频失败（{error}）"));
+            }
+        }
+
+        imported += 1;
+        match state.first_empty_slot() {
+            Ok(Some(slot)) => {
+                if let Err(error) = state.assign_slot(slot, &id) {
+                    errors.push(format!("{display_name}：绑定槽位失败（{error}）"));
+                }
+            }
+            Ok(None) => {
+                unassigned += 1;
+            }
+            Err(error) => {
+                unassigned += 1;
+                errors.push(format!("{display_name}：查找空槽位失败（{error}）"));
+            }
+        }
+    }
+
+    Ok(ImportResult {
+        board: board(&state),
+        imported,
+        unassigned,
+        errors,
+    })
+}
+
+#[tauri::command]
+pub async fn play_sound(state: State<'_, AppState>, id: String) -> Result<PlaybackState, String> {
+    let record = state
+        .find_sound(&id)?
+        .ok_or_else(|| "音效不在媒体库中".to_string())?;
+    if !Path::new(&record.path).is_file() {
+        return Err("音频文件已移动或缺失，请重新导入".to_string());
+    }
+    let path = PathBuf::from(record.path);
+    let audio = state.audio.clone();
+    let volume = state.audio.state().master_volume;
+    tauri::async_runtime::spawn_blocking(move || audio.play_sound(&id, &path, volume))
+        .await
+        .map_err(|error| format!("播放线程失败：{error}"))?
+}
+
+#[tauri::command]
+pub fn stop_sound(state: State<'_, AppState>, id: String) -> Result<PlaybackState, String> {
+    state.audio.stop_sound(&id)
+}
+
+#[tauri::command]
+pub fn stop_all(state: State<'_, AppState>) -> Result<PlaybackState, String> {
+    state.audio.stop_all()
+}
+
+#[tauri::command]
+pub fn get_playback_state(state: State<'_, AppState>) -> PlaybackState {
+    state.audio.state()
+}
+
+#[tauri::command]
+pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<PlaybackState, String> {
+    state.set_master_volume(volume)?;
+    Ok(state.audio.state())
+}
+
+#[tauri::command]
+pub fn clear_slot(state: State<'_, AppState>, slot: i64) -> Result<SoundboardView, String> {
+    state.clear_slot(slot)?;
+    Ok(board(&state))
+}
+
+fn board(state: &AppState) -> SoundboardView {
+    let slots = state.soundboard_slots().unwrap_or_else(|_| {
+        (0..SOUNDBOARD_SLOTS)
+            .map(|slot| crate::storage::SlotRecord { slot, sound: None })
+            .collect()
+    });
+    SoundboardView {
+        slots: slots
+            .into_iter()
+            .map(|slot| PadView {
+                slot: slot.slot,
+                sound: slot.sound.map(|sound| sound_view(&sound)),
+            })
+            .collect(),
+        sound_count: state.sound_count(),
+    }
+}
+
+fn sound_view(sound: &SoundRecord) -> SoundView {
+    SoundView {
+        id: sound.id.clone(),
+        path: sound.path.clone(),
+        title: sound.title.clone(),
+        duration_ms: sound.duration_ms,
+        sample_rate: sound.sample_rate,
+        channels: sound.channels,
+        peaks: sound.peaks.clone(),
+        missing: !Path::new(&sound.path).is_file(),
+    }
 }

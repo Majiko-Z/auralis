@@ -1,0 +1,465 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ActiveVoice, BootstrapPayload, PadView, PlaybackState, SoundboardView, SoundView } from "../types";
+import {
+  clearSlot,
+  getPlaybackState,
+  getSoundboard,
+  importAudio,
+  isDesktopRuntime,
+  pickAudioFiles,
+  playSound,
+  setMasterVolume,
+  stopAll,
+  stopSound,
+} from "../api";
+import { Icon } from "../components/Icon";
+
+const HOTKEYS = ["1", "2", "3", "4", "Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V"];
+
+function emptyPlayback(volume = 1): PlaybackState {
+  return { audioAvailable: false, masterVolume: volume, voices: [] };
+}
+
+function formatDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "0:00";
+  const total = Math.round(ms / 1000);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function formatRate(rate: number): string {
+  if (!rate) return "—";
+  return `${(rate / 1000).toFixed(1)} kHz`;
+}
+
+function formatChannels(channels: number): string {
+  if (!channels) return "—";
+  return channels === 1 ? "单声道" : channels === 2 ? "立体声" : `${channels} 声道`;
+}
+
+function activeMap(voices: ActiveVoice[]): Map<string, ActiveVoice> {
+  const result = new Map<string, ActiveVoice>();
+  for (const voice of voices) {
+    const current = result.get(voice.soundId);
+    const ratio = voice.durationSeconds > 0 ? voice.positionSeconds / voice.durationSeconds : 0;
+    const currentRatio = current && current.durationSeconds > 0
+      ? current.positionSeconds / current.durationSeconds
+      : -1;
+    if (!current || ratio > currentRatio) result.set(voice.soundId, voice);
+  }
+  return result;
+}
+
+export function SoundboardPage({ data }: { data: BootstrapPayload }) {
+  const desktop = isDesktopRuntime();
+  const [board, setBoard] = useState<SoundboardView>(data.soundboard);
+  const [playback, setPlayback] = useState<PlaybackState>(
+    emptyPlayback(data.masterVolume),
+  );
+  const [volume, setVolume] = useState(Math.round(data.masterVolume * 100));
+  const volumeTouched = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [preparingId, setPreparingId] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const active = useMemo(() => activeMap(playback.voices), [playback.voices]);
+  const activeCount = playback.voices.length;
+  const canImport = desktop && data.storageReady && !busy;
+
+  useEffect(() => {
+    if (!desktop) return;
+    let mounted = true;
+    void getSoundboard()
+      .then((next) => {
+        if (mounted) setBoard(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [desktop]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let mounted = true;
+    const poll = async () => {
+      try {
+        const next = await getPlaybackState();
+        if (mounted) setPlayback(next);
+      } catch {
+        // A transient poll failure must not tear down the soundboard UI.
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), 150);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, [desktop]);
+
+  useEffect(() => {
+    if (!desktop || volumeTouched.current) return;
+    const next = Math.round(playback.masterVolume * 100);
+    setVolume((current) => (current === next ? current : next));
+  }, [desktop, playback.masterVolume]);
+
+  useEffect(() => {
+    if (!desktop || !volumeTouched.current) return;
+    const timer = window.setTimeout(() => {
+      void setMasterVolume(volume / 100)
+        .then(setPlayback)
+        .catch(() => undefined);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [desktop, volume]);
+
+  const handleImport = useCallback(async () => {
+    if (!canImport) {
+      setMessage(
+        !desktop
+          ? "浏览器预览不打开音频设备，请在桌面应用中导入。"
+          : !data.storageReady
+            ? data.storageError ?? "媒体库存储不可用。"
+            : "正在处理上一个操作，请稍候。",
+      );
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    setErrors([]);
+    try {
+      const paths = await pickAudioFiles();
+      if (paths.length === 0) return;
+      setMessage("正在解码音频…");
+      const result = await importAudio(paths);
+      setBoard(result.board);
+      setErrors(result.errors);
+      if (result.imported > 0) {
+        const suffix = result.unassigned > 0
+          ? `，${result.unassigned} 个已入库但槽位已满`
+          : "";
+        setMessage(`已导入 ${result.imported} 个音频${suffix}。`);
+      } else {
+        setMessage("没有导入新的音频。");
+      }
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }, [canImport, desktop, data.storageError, data.storageReady]);
+
+  const handlePlay = useCallback(
+    async (sound: SoundView) => {
+      if (!desktop || sound.missing) return;
+      if (preparingId === sound.id) return;
+      setPreparingId(sound.id);
+      setMessage(null);
+      try {
+        const next = await playSound(sound.id);
+        setPlayback(next);
+      } catch (reason) {
+        setMessage(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        setPreparingId((current) => (current === sound.id ? null : current));
+      }
+    },
+    [desktop, preparingId],
+  );
+
+  const handleStopAll = useCallback(async () => {
+    if (!desktop) return;
+    try {
+      setPlayback(await stopAll());
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [desktop]);
+
+  const handleClear = useCallback(
+    async (pad: PadView) => {
+      if (!desktop || !pad.sound) return;
+      try {
+        if (active.has(pad.sound.id)) {
+          await stopSound(pad.sound.id);
+        }
+        setBoard(await clearSlot(pad.slot));
+      } catch (reason) {
+        setMessage(reason instanceof Error ? reason.message : String(reason));
+      }
+    },
+    [active, desktop],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      const slot = HOTKEYS.indexOf(event.key.toUpperCase());
+      if (slot < 0) return;
+      const pad = board.slots[slot];
+      if (!pad?.sound || pad.sound.missing) return;
+      event.preventDefault();
+      void handlePlay(pad.sound);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [board.slots, handlePlay]);
+
+  const audio = data.audio;
+  const outputAvailable = audio.available;
+
+  return (
+    <div className="page soundboard-page">
+      <header className="page-header">
+        <div className="page-header-copy">
+          <span className="eyebrow">M1 · LOCAL PLAYBACK</span>
+          <h1>音效板</h1>
+          <p>导入本地音频，点击或按键立即触发。素材只被路径引用，原始文件不会被修改。</p>
+        </div>
+        <div className="page-header-aside">
+          <span className="version-stamp">16 PADS</span>
+          <span className="status-stamp">
+            <span className={`status-dot ${outputAvailable ? "" : "is-off"}`} />
+            {outputAvailable ? "OUTPUT READY" : "OUTPUT OFFLINE"}
+          </span>
+        </div>
+      </header>
+
+      {!desktop ? (
+        <div className="notice-banner is-quiet" role="status">
+          <Icon name="info" size={16} />
+          <div>
+            <strong>浏览器预览不打开音频设备</strong>
+            <p>这里可以检查布局；请在真实桌面应用中导入和播放。</p>
+          </div>
+        </div>
+      ) : null}
+
+      {!outputAvailable && desktop ? (
+        <div className="notice-banner" role="status">
+          <Icon name="alert" size={16} />
+          <div>
+            <strong>默认输出设备不可用</strong>
+            <p>{audio.error ?? "请检查 Windows 音频输出设备。"}</p>
+          </div>
+        </div>
+      ) : null}
+
+      {!data.storageReady && data.storageError ? (
+        <div className="notice-banner" role="status">
+          <Icon name="alert" size={16} />
+          <div>
+            <strong>媒体库存储不可用</strong>
+            <p>{data.storageError}</p>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="transport-bar">
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => void handleImport()}
+          disabled={!canImport}
+        >
+          <Icon name="plus" size={15} />
+          {busy ? "处理中…" : "导入音频"}
+        </button>
+        <button type="button" className="button button-ghost" onClick={() => void handleStopAll()} disabled={!desktop}>
+          <Icon name="stop" size={14} />
+          全部停止
+        </button>
+        <div className="volume-control">
+          <Icon name="volume" size={15} />
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            value={volume}
+            onChange={(event) => {
+              volumeTouched.current = true;
+              setVolume(Number(event.target.value));
+            }}
+            aria-label="主音量"
+          />
+          <span>{volume}%</span>
+        </div>
+        <div className="transport-stat">
+          <span className={activeCount > 0 ? "live-dot is-active" : "live-dot"} />
+          {activeCount > 0 ? `${activeCount} 路播放中` : "空闲"}
+        </div>
+        <span className="transport-count">{board.soundCount} 个音效</span>
+      </div>
+
+      {message ? (
+        <div className="soundboard-message" role="status">
+          <Icon name={errors.length ? "alert" : "info"} size={15} />
+          <span>{message}</span>
+        </div>
+      ) : null}
+
+      {errors.length > 0 ? (
+        <div className="soundboard-errors" role="status">
+          {errors.map((error, index) => (
+            <p key={`${index}-${error}`}>{error}</p>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="soundboard-layout">
+        <section className="pad-grid" aria-label="音效板槽位">
+          {board.slots.map((pad, index) => (
+            <PadCard
+              key={pad.slot}
+              pad={pad}
+              hotkey={HOTKEYS[index] ?? String(index + 1)}
+              activeVoice={pad.sound ? active.get(pad.sound.id) : undefined}
+              preparing={Boolean(pad.sound && preparingId === pad.sound.id)}
+              disabled={!desktop || !data.storageReady || busy}
+              onPlay={() => pad.sound && void handlePlay(pad.sound)}
+              onClear={() => void handleClear(pad)}
+              onImport={() => void handleImport()}
+            />
+          ))}
+        </section>
+
+        <aside className="soundboard-side">
+          <section className="panel output-card">
+            <div className="panel-head">
+              <div>
+                <span className="card-index">OUTPUT / DEFAULT</span>
+                <h2>默认输出</h2>
+              </div>
+              <Icon name="volume" size={18} />
+            </div>
+            <div className={`audio-status ${outputAvailable ? "is-available" : "is-offline"}`}>
+              <span className="audio-dot" />
+              {outputAvailable ? "设备已就绪" : "设备不可用"}
+            </div>
+            <dl className="data-list audio-details">
+              <div>
+                <dt>设备</dt>
+                <dd title={audio.deviceName}>{audio.deviceName}</dd>
+              </div>
+              <div>
+                <dt>格式</dt>
+                <dd>{formatRate(audio.sampleRate)} · {formatChannels(audio.channels)}</dd>
+              </div>
+            </dl>
+            <p className="panel-note">
+              M1 先使用系统默认输出；M3 再接入双输出与虚拟音频线路由。
+            </p>
+          </section>
+
+          <section className="panel pad-help-card">
+            <div className="panel-head">
+              <div>
+                <span className="card-index">QUICK START</span>
+                <h2>怎么用</h2>
+              </div>
+              <Icon name="folder" size={18} />
+            </div>
+            <ol className="pad-help-list">
+              <li>点击空槽位或“导入音频”选择文件。</li>
+              <li>点击音效卡片播放；再次点击可叠加播放。</li>
+              <li>使用 <kbd>1</kbd>–<kbd>4</kbd>、<kbd>Q</kbd>–<kbd>R</kbd>、<kbd>A</kbd>–<kbd>F</kbd>、<kbd>Z</kbd>–<kbd>V</kbd> 触发。</li>
+            </ol>
+            <p className="format-note">支持 WAV / MP3 / FLAC / OGG / M4A(AAC)。视频音轨与扩展格式在 M2。</p>
+          </section>
+        </aside>
+      </div>
+
+      <footer className="page-foot">
+        <span>聆境 Auralis · M1 本地播放</span>
+        <span>LOCAL FILE / NO CLOUD / NO DRIVER</span>
+      </footer>
+    </div>
+  );
+}
+
+interface PadCardProps {
+  pad: PadView;
+  hotkey: string;
+  activeVoice?: ActiveVoice;
+  preparing: boolean;
+  disabled: boolean;
+  onPlay: () => void;
+  onClear: () => void;
+  onImport: () => void;
+}
+
+function PadCard({ pad, hotkey, activeVoice, preparing, disabled, onPlay, onClear, onImport }: PadCardProps) {
+  const sound = pad.sound;
+  if (!sound) {
+    return (
+      <article className="pad-card is-empty">
+        <div className="pad-head">
+          <span className="pad-hotkey">{hotkey}</span>
+          <span className="pad-index">{String(pad.slot + 1).padStart(2, "0")}</span>
+        </div>
+        <button
+          type="button"
+          className="pad-empty-button"
+          onClick={onImport}
+          disabled={disabled}
+          aria-label={`导入音频到槽位 ${pad.slot + 1}`}
+        >
+          <span className="pad-plus"><Icon name="plus" size={18} /></span>
+          <span>空槽位</span>
+          <small>点击导入</small>
+        </button>
+      </article>
+    );
+  }
+
+  const progress = activeVoice && activeVoice.durationSeconds > 0
+    ? Math.min(1, Math.max(0, activeVoice.positionSeconds / activeVoice.durationSeconds))
+    : 0;
+  const peaks = sound.peaks.length > 0
+    ? Array.from({ length: 48 }, (_, index) => sound.peaks[Math.floor((index * sound.peaks.length) / 48)] ?? 0)
+    : Array.from({ length: 48 }, () => 0);
+
+  return (
+    <article className={`pad-card ${activeVoice ? "is-active" : ""} ${sound.missing ? "is-missing" : ""}`}>
+      <div className="pad-head">
+        <span className="pad-hotkey">{hotkey}</span>
+        <span className="pad-duration">{formatDuration(sound.durationMs)}</span>
+        <button
+          type="button"
+          className="pad-clear"
+          onClick={onClear}
+          aria-label={`清空槽位 ${pad.slot + 1}`}
+          title="清空槽位（保留媒体库记录）"
+        >
+          <Icon name="close" size={12} />
+        </button>
+      </div>
+      <button
+        type="button"
+        className="pad-trigger"
+        onClick={onPlay}
+        disabled={sound.missing}
+        title={sound.missing ? `文件缺失：${sound.path}` : `播放 ${sound.title}`}
+      >
+        <span className="pad-wave" aria-hidden="true">
+          {peaks.map((peak, index) => (
+            <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />
+          ))}
+        </span>
+        <span className="pad-title">{sound.title}</span>
+        <span className={`pad-state ${sound.missing ? "is-missing" : ""}`}>
+          {sound.missing ? "文件缺失" : preparing ? "准备中…" : activeVoice ? "播放中" : "点击播放"}
+        </span>
+      </button>
+      {activeVoice ? (
+        <span className="pad-progress" aria-hidden="true">
+          <span style={{ width: `${progress * 100}%` }} />
+        </span>
+      ) : null}
+    </article>
+  );
+}

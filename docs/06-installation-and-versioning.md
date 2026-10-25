@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.1（M0 实现基线） |
+| 文档版本 | v0.2（M1 实现基线） |
 | 日期 | 2026-10-26 |
 | 状态 | 已验证（MSI/NSIS 各两轮） |
 | 关联 | [Windows 兼容性](05-windows-compatibility.md) · [架构](02-architecture.md) · [里程碑](04-roadmap.md) |
@@ -27,7 +27,7 @@
 
 ```text
 %LOCALAPPDATA%\Auralis\
-├─ data\auralis.db          # 媒体索引、设置（SQLite）
+├─ data\auralis.db          # 设置、媒体索引、音效槽位（SQLite schema v2）
 ├─ meta\install.json        # 安装 ID、首次安装时间、最后版本
 ├─ cache\                   # 波形、封面、解码缓存
 ├─ logs\                    # 本地日志
@@ -39,7 +39,7 @@
 约束：
 
 - **不复制原始音视频**：媒体库只保存路径与索引；用户素材的增删不由 Auralis 自动执行。
-- **不写系统音频设置**：M0 不打开音频设备、不修改默认设备、不安装驱动/服务。
+- **不写系统音频设置**：M1 只打开系统默认输出设备；不修改默认设备、不安装驱动/服务。
 - **不安装后台服务**：托盘/自启动属于后续功能，且必须是可关闭的用户级选项。
 - **WebView2 profile 自管**：启动前设置 `WEBVIEW2_USER_DATA_FOLDER` 到应用数据目录，避免把浏览数据留在其他位置。
 
@@ -93,7 +93,7 @@ sequenceDiagram
   "schemaVersion": 1,
   "product": "Auralis",
   "installId": "…",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "uninstalledAtUnix": 0,
   "retained": "uninstall-meta.json"
 }
@@ -129,7 +129,7 @@ sequenceDiagram
 
 ### 4.2 规则
 
-- 当前阶段：`0.1.0`（M0 基础工程）。
+- 当前阶段：`0.2.0`（M1 本地音效板）。
 - **PATCH**：bug 修复、UI 溢出修复、兼容性修补，不改变数据 schema 与主要行为。
 - **MINOR**：新增向后兼容功能或里程碑能力；数据库 schema 可增加，但必须提供迁移。
 - **MAJOR**：不兼容的数据/配置变化；1.0 前尽可能避免。
@@ -139,11 +139,12 @@ sequenceDiagram
 
 ### 4.3 数据库兼容
 
-- SQLite `PRAGMA user_version` 记录 schema；当前为 1。
+- SQLite `PRAGMA user_version` 记录 schema；当前为 2（0.2.0 起；v1 自动迁移并创建 16 个槽位）。
 - 只做向前迁移；迁移前自动备份（后续里程碑实现备份写入）。
 - 如果数据库 schema 高于当前应用支持版本，拒绝写入并在 UI 显示“请升级 Auralis”，不降级覆盖。
 - 设置读取具有容错：未知主题值回退 `system`；损坏的安装元信息重建，不阻塞启动。
 - 旧版本应用数据在升级后保留；卸载才清理。
+- M1 新增 `sounds`（媒体路径/时长/采样率/峰值）与 `soundboard_slots`（16 个槽位）表；原始文件不复制。
 
 ---
 
@@ -184,10 +185,11 @@ npm run install:smoke
 
 ## 6. 当前 M0 状态
 
-- 已实现应用数据路径、SQLite schema v1、安装元信息、`--uninstall-cleanup`。
+- 已实现应用数据路径、SQLite schema v2、安装元信息、`--uninstall-cleanup`。
 - 已配置 MSI + NSIS 目标：NSIS currentUser、MSI per-user，均安装到 `%LOCALAPPDATA%\Programs\Auralis`。
 - MSI 使用 per-user WiX 模板，并在真正卸载时（排除升级/修复）运行清理 custom action。
 - 已完成 MSI/NSIS 各两轮真实安装/卸载：安装目录删除，数据根只剩 `uninstall-meta.json`，无服务/驱动/注册项/快捷方式残留。
-- 代码签名、自动更新、真实音频引擎不在 M0 范围。
+- M1 已接入默认输出、Symphonia 解码与音效板；全局热键、设备热插拔、双输出/采集仍属后续里程碑。
+- 代码签名、自动更新不在 M0/M1 范围。
 
 

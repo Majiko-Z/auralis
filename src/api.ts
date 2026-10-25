@@ -1,6 +1,18 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { BootstrapPayload, ThemeMode } from "./types";
+import type {
+  BootstrapPayload,
+  ImportResult,
+  PlaybackState,
+  SoundboardView,
+  ThemeMode,
+} from "./types";
 import { readStoredTheme } from "./lib/theme";
+
+const BROWSER_SLOTS = Array.from({ length: 16 }, (_, slot) => ({ slot, sound: null }));
+
+function emptyBoard(): SoundboardView {
+  return { slots: BROWSER_SLOTS.map((slot) => ({ ...slot })), soundCount: 0 };
+}
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -41,6 +53,15 @@ function browserPreview(): BootstrapPayload {
       },
     ],
     theme: readStoredTheme(),
+    audio: {
+      available: false,
+      deviceName: "浏览器预览",
+      sampleRate: 0,
+      channels: 0,
+      error: "浏览器预览不打开音频设备",
+    },
+    soundboard: emptyBoard(),
+    masterVolume: 1,
     paths: {
       dataRoot: "浏览器预览不写入本地数据",
       database: "—",
@@ -76,5 +97,68 @@ export async function persistTheme(theme: ThemeMode): Promise<void> {
 
 export function isDesktopRuntime(): boolean {
   return isTauriRuntime();
+}
+
+export async function pickAudioFiles(): Promise<string[]> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不支持导入音频");
+  }
+  return invoke<string[]>("import_audio_dialog");
+}
+
+export async function importAudio(paths: string[]): Promise<ImportResult> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不支持导入音频");
+  }
+  return invoke<ImportResult>("import_audio", { paths });
+}
+
+export async function playSound(id: string): Promise<PlaybackState> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不打开音频设备");
+  }
+  return invoke<PlaybackState>("play_sound", { id });
+}
+
+export async function stopSound(id: string): Promise<PlaybackState> {
+  if (!isTauriRuntime()) {
+    return { audioAvailable: false, masterVolume: 1, voices: [] };
+  }
+  return invoke<PlaybackState>("stop_sound", { id });
+}
+
+export async function stopAll(): Promise<PlaybackState> {
+  if (!isTauriRuntime()) {
+    return { audioAvailable: false, masterVolume: 1, voices: [] };
+  }
+  return invoke<PlaybackState>("stop_all");
+}
+
+export async function getPlaybackState(): Promise<PlaybackState> {
+  if (!isTauriRuntime()) {
+    return { audioAvailable: false, masterVolume: 1, voices: [] };
+  }
+  return invoke<PlaybackState>("get_playback_state");
+}
+
+export async function setMasterVolume(volume: number): Promise<PlaybackState> {
+  if (!isTauriRuntime()) {
+    return { audioAvailable: false, masterVolume: volume, voices: [] };
+  }
+  return invoke<PlaybackState>("set_master_volume", { volume });
+}
+
+export async function clearSlot(slot: number): Promise<SoundboardView> {
+  if (!isTauriRuntime()) {
+    return emptyBoard();
+  }
+  return invoke<SoundboardView>("clear_slot", { slot });
+}
+
+export async function getSoundboard(): Promise<SoundboardView> {
+  if (!isTauriRuntime()) {
+    return emptyBoard();
+  }
+  return invoke<SoundboardView>("get_soundboard");
 }
 

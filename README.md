@@ -6,37 +6,42 @@
 
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
-![状态](https://img.shields.io/badge/status-M0%20foundation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.1.0-38E0C0)
+![状态](https://img.shields.io/badge/status-M1%20local%20playback-7C6CFF)
+![版本](https://img.shields.io/badge/version-0.2.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
 
-**M0 基础工程已实现并验证，音频播放从 M1 开始接入。**
+**M0 基座已验证，M1 本地音效板已接入。**
 
 已经具备：
 
 - Tauri 2 + React + TypeScript 桌面工程，Rust 侧系统信息与 SQLite 设置。
 - **白底黑字 / 黑底白字**双主题，可选择跟随系统；主题写入本地 SQLite 并立即生效。
 - Windows 版本检测与能力门控：应用级采集精确提示最低版本、当前版本与替代方案。
-- SQLite schema v1、安装元信息和 `--uninstall-cleanup` 卸载清理。
+- SQLite schema v2（设置、媒体索引与 16 个持久音效槽位）、安装元信息和 `--uninstall-cleanup` 卸载清理。
 - MSI + NSIS 安装配置：NSIS 当前用户安装，MSI 使用独立 per-user WiX 模板；卸载前调用清理。
 - SemVer 版本同步、CHANGELOG、Vitest/Rust 测试与 Playwright UI 溢出检查。
-- 纯黑白工业印花 `Ψ×` 图标与 M0 工作台界面。
+- M1 音效板：原生文件导入、16 槽位、32 路复音、峰值波形、主音量、页面级快捷键与播放进度。
+- Symphonia 解码 WAV / MP3 / FLAC / OGG / M4A(AAC)，默认输出通过 cpal 的 WASAPI 后端播放；文件只引用路径。
+- 纯黑白工业印花 `Ψ×` 图标与真实桌面工作台界面。
 - MSI/NSIS 各完成两轮真实安装/卸载：安装目录删除，数据根仅保留一个 `uninstall-meta.json`，无服务/驱动残留。
 
 尚未实现（不伪造状态）：
 
-- M1：音效板播放、全局快捷键、音效并发与预热缓存。
 - M2：媒体库、分区标签、视频音轨与扩展编解码。
 - M3：双输出路由、设备占用、应用采集。
 
-![Auralis M0 深色界面（真实 Tauri 桌面运行时）](docs/assets/app-dark-desktop.png)
+M1 尚未包含全局热键、设备热插拔恢复和每槽裁剪/淡入淡出；这些在后续批次继续。
+
+![Auralis M1 音效板（真实 Tauri 桌面运行时，已导入 1 个音效）](docs/assets/app-soundboard-desktop.png)
+
+![Auralis M1 深色界面（真实 Tauri 桌面运行时）](docs/assets/app-dark-desktop.png)
 
 <details>
 <summary>浅色主题</summary>
 
-![Auralis M0 浅色界面（真实 Tauri 桌面运行时）](docs/assets/app-light-desktop.png)
+![Auralis M1 浅色界面（真实 Tauri 桌面运行时）](docs/assets/app-light-desktop.png)
 
 </details>
 
@@ -46,7 +51,9 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 
 | 能力 | Windows 10 22H2 | Windows 11 22H2+ |
 | --- | :---: | :---: |
-| 音效板播放、媒体库、全局快捷键 | ✅ M1/M2 | ✅ M1/M2 |
+| 音效板播放 / 16 槽位 / 主音量 | ✅ M1 | ✅ M1 |
+| 媒体库 / 标签 / 搜索 | ✅ M2 | ✅ M2 |
+| 全局热键 / 设备热插拔 | ⏳ M1 后续批次 | ⏳ M1 后续批次 |
 | 系统整体回环采集 | ✅ M3 | ✅ M3 |
 | **按应用/进程树回环采集** | ❌ | ✅ 至少 Windows 11 22H2（Build 22621） |
 | **扬声器 / 麦克风设备占用检测** | ✅ M3 | ✅ M3 |
@@ -104,7 +111,8 @@ npm run install:smoke
 | [里程碑规划](docs/04-roadmap.md) | M0–M5 计划、验收门槛、风险与发布策略 |
 | [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 支持矩阵、版本门控、文案与测试清单 |
 | [安装、卸载与版本](docs/06-installation-and-versioning.md) | MSI/NSIS、数据清理、SemVer、升级兼容与 QA |
-| [M0 QA 报告](docs/07-qa-m0.md) | 自动化结果、UI 溢出检查、安装/卸载验证记录 |
+| [M0 QA 报告](docs/07-qa-m0.md) | M0 自动化、UI 溢出、安装/卸载验证记录 |
+| [M1 QA 报告](docs/08-qa-m1.md) | 音频导入/播放、SQLite v2、音效板真实桌面验证 |
 | [可视化 UI 概念稿](design/ui-concept.html) | 可交互的桌面端高保真概念界面（浏览器打开） |
 | [黑白工业印花图标](design/icon-showcase.html) | `Ψ×` 印刷徽记、反白版、套准线、条码与尺寸展示 |
 | [架构决策记录](docs/adr/) | 关键技术取舍的上下文与后果 |
@@ -114,7 +122,7 @@ npm run install:smoke
 ```text
 桌面壳        Tauri 2.12
 前端          React 19 · TypeScript · Vite 8 · 原生 CSS 设计令牌
-本地音频      Rust · WASAPI（M1 接入）
+本地音频      Rust · cpal/WASAPI（默认输出）· Symphonia
 设置/数据     SQLite（rusqlite）· schema v1
 系统能力      windows-version · 统一能力门控
 设备占用      Core Audio 会话枚举（M3）
@@ -139,7 +147,7 @@ auralis/
 
 ## 下一步
 
-1. M1：WASAPI 播放、音效板垂直切片、全局快捷键、预热缓存。
+1. M1 后续：全局热键、设备热插拔恢复、每槽裁剪/淡入淡出。
 2. M2：媒体库、SQLite 扫描/分区/搜索与扩展编解码包。
 3. M3：双输出路由、设备占用、应用采集与虚拟音频线引导。
 

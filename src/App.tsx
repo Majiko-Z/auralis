@@ -7,6 +7,7 @@ import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SoundboardPage } from "./pages/SoundboardPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { Icon } from "./components/Icon";
 
@@ -126,6 +127,8 @@ function Workspace({ data }: { data: BootstrapPayload }) {
               themeError={theme.error}
               onThemeChange={changeTheme}
             />
+          ) : page === "soundboard" ? (
+            <SoundboardPage data={data} />
           ) : meta ? (
             <PlaceholderPage meta={meta} data={data} onNavigate={navigate} />
           ) : (

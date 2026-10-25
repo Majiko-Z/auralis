@@ -121,6 +121,9 @@ export function SettingsPage({
                   ? "核心功能在支持范围内"
                   : "低于当前版本的最低支持要求"}
             </span>
+            <span className="settings-os-note">
+              音频输出：{data.audio.available ? data.audio.deviceName : "当前不可用"}
+            </span>
           </div>
           <div className="settings-capabilities">
             {data.capabilities.map((gate) => (
@@ -240,7 +243,7 @@ export function SettingsPage({
 
       <footer className="page-foot">
         <span>聆境 Auralis · 本地优先</span>
-        <span>SEMVER {data.appVersion} / SCHEMA 1 / WINDOWS 10–11</span>
+        <span>SEMVER {data.appVersion} / SCHEMA {data.schemaVersion ?? "—"} / WINDOWS 10–11</span>
       </footer>
     </div>
   );

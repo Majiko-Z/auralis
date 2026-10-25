@@ -11,6 +11,7 @@
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
@@ -23,6 +24,44 @@ await mkdir(artifacts, { recursive: true });
 if (!existsSync(exe)) {
   throw new Error(`Release binary not found: ${exe}. Run npm run tauri:build first.`);
 }
+
+function writeTestTone(path) {
+  const sampleRate = 48_000;
+  const channels = 2;
+  const seconds = 2;
+  const frames = sampleRate * seconds;
+  const dataSize = frames * channels * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write("RIFF", 0, "ascii");
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write("WAVE", 8, "ascii");
+  buffer.write("fmt ", 12, "ascii");
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(channels, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * channels * 2, 28);
+  buffer.writeUInt16LE(channels * 2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write("data", 36, "ascii");
+  buffer.writeUInt32LE(dataSize, 40);
+  for (let frame = 0; frame < frames; frame += 1) {
+    const time = frame / sampleRate;
+    const envelope = 0.15 + 0.85 * Math.abs(Math.sin(time * Math.PI * 2.2));
+    const value = Math.round(
+      Math.sin(time * (330 + 180 * time) * Math.PI * 2) * 0.34 * envelope * 32767,
+    );
+    for (let channel = 0; channel < channels; channel += 1) {
+      buffer.writeInt16LE(value, 44 + (frame * channels + channel) * 2);
+    }
+  }
+  writeFileSync(path, buffer);
+}
+
+const fixtureDir = path.join(artifacts, `audio-${Date.now()}`);
+await mkdir(fixtureDir, { recursive: true });
+const testTonePath = path.join(fixtureDir, "音效测试.wav");
+writeTestTone(testTonePath);
 
 const app = spawn(exe, [], {
   cwd: path.dirname(exe),
@@ -64,7 +103,7 @@ try {
     bodyText: document.body.innerText.slice(0, 500),
   }));
 
-  if (!boot.bodyText.includes("桌面基座")) {
+  if (!boot.bodyText.includes("本地工作台")) {
     throw new Error(`Unexpected UI content: ${boot.bodyText}`);
   }
   if (boot.bodyText.includes("浏览器预览")) {
@@ -110,6 +149,59 @@ try {
     throw new Error(`Theme did not persist through reload: ${JSON.stringify(persisted)}`);
   }
 
+  const importResult = await page.evaluate(async (wavPath) => {
+    const internals = window.__TAURI_INTERNALS__;
+    return internals.invoke("import_audio", { paths: [wavPath] });
+  }, testTonePath);
+  if (!importResult || importResult.imported < 1) {
+    throw new Error(`Desktop audio import failed: ${JSON.stringify(importResult)}`);
+  }
+
+  // Reload so the screenshot path also proves the SQLite-backed board survives
+  // a fresh app page bootstrap rather than only the in-memory React state.
+  await page.reload({ waitUntil: "networkidle" });
+  await page.locator(".page-header h1").waitFor({ timeout: 30000 });
+  await page.locator(".nav-item").filter({ hasText: "音效板" }).click();
+  await page.locator(".soundboard-page").waitFor();
+  await page.locator(".pad-card:not(.is-empty) .pad-trigger").first().click();
+  await page.waitForTimeout(250);
+  const playback = await page.evaluate(async () => {
+    return window.__TAURI_INTERNALS__.invoke("get_playback_state");
+  });
+  if (!playback.audioAvailable || playback.voices.length < 1) {
+    throw new Error(`Desktop audio playback did not start: ${JSON.stringify(playback)}`);
+  }
+  await page.evaluate(() => {
+    document.querySelector(".main-scroll")?.scrollTo({ top: 0, behavior: "auto" });
+  });
+  await page.waitForTimeout(150);
+  const boardHeader = await page.evaluate(() => {
+    const main = document.querySelector(".main-scroll");
+    const header = document.querySelector(".soundboard-page .page-header");
+    return {
+      scrollTop: main?.scrollTop ?? null,
+      headerTop: header?.getBoundingClientRect().top ?? null,
+    };
+  });
+  await page.screenshot({ path: path.join(artifacts, "desktop-soundboard.png"), fullPage: false });
+  await page.evaluate(async ({ wavPath }) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    await invoke("stop_all");
+    const board = await invoke("get_soundboard");
+    const pad = board.slots.find((slot) => slot.sound)?.slot;
+    if (pad === undefined) return;
+    await invoke("clear_slot", { slot: pad });
+    await invoke("import_audio", { paths: [wavPath] });
+  }, { wavPath: testTonePath });
+
+  const restored = await page.evaluate(async () => {
+    const board = await window.__TAURI_INTERNALS__.invoke("get_soundboard");
+    return board.slots.some((slot) => slot.sound);
+  });
+  if (!restored) {
+    throw new Error("Cleared media could not be restored to a soundboard slot.");
+  }
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -118,6 +210,12 @@ try {
     initialLayout,
     persistedTheme: persisted.theme,
     desktopFallbackDetected: boot.bodyText.includes("浏览器预览"),
+    audioImported: importResult.imported,
+    audioPlaybackVoices: playback.voices.length,
+    audioDevice: playback.audioAvailable,
+    soundboardScrollTop: boardHeader.scrollTop,
+    soundboardHeaderTop: boardHeader.headerTop,
+    restoredClearedSound: restored,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

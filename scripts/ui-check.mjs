@@ -155,6 +155,40 @@ try {
         path: path.join(artifacts, `${theme}-${size.width}-settings.png`),
         fullPage: false,
       });
+
+      await page.locator(".nav-item").filter({ hasText: "音效板" }).click();
+      await page.locator(".soundboard-page").waitFor();
+      const soundboardLayout = await page.evaluate(() => {
+        const main = document.querySelector(".main-scroll");
+        const pageEl = document.querySelector(".soundboard-page");
+        const grid = document.querySelector(".pad-grid");
+        return {
+          mainOverflow: main ? main.scrollWidth > main.clientWidth + 1 : true,
+          pageOverflow: pageEl ? pageEl.scrollWidth > pageEl.clientWidth + 1 : true,
+          gridOverflow: grid ? grid.scrollWidth > grid.clientWidth + 1 : true,
+          mainRight: main?.getBoundingClientRect().right ?? 0,
+          pageRight: pageEl?.getBoundingClientRect().right ?? 0,
+          viewportWidth: window.innerWidth,
+        };
+      });
+      checks.push({ theme, size, view: "soundboard", layout: soundboardLayout });
+      if (
+        soundboardLayout.mainOverflow ||
+        soundboardLayout.pageOverflow ||
+        soundboardLayout.gridOverflow
+      ) {
+        failures.push(`${theme}/${size.width}/soundboard: horizontal overflow ${JSON.stringify(soundboardLayout)}`);
+      }
+      if (
+        soundboardLayout.pageRight > soundboardLayout.viewportWidth + 1 ||
+        soundboardLayout.mainRight > soundboardLayout.viewportWidth + 1
+      ) {
+        failures.push(`${theme}/${size.width}/soundboard: content extends beyond viewport ${JSON.stringify(soundboardLayout)}`);
+      }
+      await page.screenshot({
+        path: path.join(artifacts, `${theme}-${size.width}-soundboard.png`),
+        fullPage: false,
+      });
     }
   }
 

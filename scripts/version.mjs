@@ -8,7 +8,7 @@
  *   npm run version:set -- patch|minor|major
  *   npm run version:check
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -16,6 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const packagePath = path.join(root, "package.json");
 const tauriPath = path.join(root, "src-tauri", "tauri.conf.json");
 const cargoPath = path.join(root, "src-tauri", "Cargo.toml");
+const lockPath = path.join(root, "package-lock.json");
 
 const semver = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -62,6 +63,14 @@ function updateTauri(version) {
   writeFileSync(tauriPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 }
 
+function updatePackageLock(version) {
+  if (!existsSync(lockPath)) return;
+  const data = readJson(lockPath);
+  data.version = version;
+  if (data.packages && data.packages[""]) data.packages[""].version = version;
+  writeFileSync(lockPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+}
+
 function updateCargo(version) {
   const raw = readFileSync(cargoPath, "utf8");
   const next = raw.replace(/(\[package\][\s\S]*?\nversion\s*=\s*")[^"]+(")/, `$1${version}$2`);
@@ -75,7 +84,8 @@ function versions() {
   const pkg = readJson(packagePath).version;
   const tauri = readJson(tauriPath).version;
   const cargo = readFileSync(cargoPath, "utf8").match(/\[package\][\s\S]*?\nversion\s*=\s*"([^"]+)"/)?.[1];
-  return { package: pkg, tauri, cargo };
+  const lock = existsSync(lockPath) ? readJson(lockPath).version : undefined;
+  return { package: pkg, tauri, cargo, lock };
 }
 
 const check = process.argv.includes("--check");
@@ -98,5 +108,6 @@ const next = desiredVersion(process.argv);
 updatePackage(next);
 updateTauri(next);
 updateCargo(next);
+updatePackageLock(next);
 console.log(`Version set to ${next}`);
 console.log("Remember to add a CHANGELOG entry and rebuild Cargo.lock via a cargo command.");

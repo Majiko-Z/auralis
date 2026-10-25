@@ -5,9 +5,12 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::audio::AudioEngine;
 use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
-use crate::storage::{is_valid_theme, unix_seconds, SettingsStore, StorageError};
+use crate::storage::{
+    is_valid_theme, unix_seconds, SettingsStore, SlotRecord, SoundRecord, StorageError,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -37,6 +40,7 @@ pub struct AppState {
     pub os: OsInfo,
     pub capabilities: Vec<CapabilityGate>,
     pub install_meta: InstallMeta,
+    pub audio: AudioEngine,
     pub storage: Mutex<Option<SettingsStore>>,
     pub storage_error: Option<String>,
     pub warnings: Vec<String>,
@@ -72,6 +76,17 @@ impl AppState {
             }
         };
 
+        let master_volume = storage
+            .as_ref()
+            .and_then(|store| store.master_volume().ok())
+            .unwrap_or(1.0);
+        let audio = AudioEngine::start(master_volume);
+        if !audio.available() {
+            if let Some(error) = audio.info().error {
+                warnings.push(format!("音频输出不可用：{error}"));
+            }
+        }
+
         let os = platform::os_info();
         let capabilities = platform::capabilities(&os);
 
@@ -80,6 +95,7 @@ impl AppState {
             os,
             capabilities,
             install_meta,
+            audio,
             storage: Mutex::new(storage),
             storage_error,
             warnings,
@@ -116,6 +132,152 @@ impl AppState {
         })?;
         store
             .set_theme(theme)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn set_master_volume(&self, volume: f32) -> Result<(), String> {
+        let volume = volume.clamp(0.0, 1.0);
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .set_master_volume(volume)
+            .map_err(|error| storage_error_message(&error))?;
+        self.audio
+            .set_master_volume(volume)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn soundboard_slots(&self) -> Result<Vec<SlotRecord>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store.slots().map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn sound_count(&self) -> i64 {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().and_then(|store| store.sound_count().ok()))
+            .unwrap_or(0)
+    }
+
+    pub fn find_sound(&self, id: &str) -> Result<Option<SoundRecord>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .find_sound(id)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn add_sound(&self, sound: &SoundRecord) -> Result<(), String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .add_sound(sound)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn find_sound_by_path(&self, path: &str) -> Result<Option<SoundRecord>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .find_sound_by_path(path)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn slot_for_sound(&self, sound_id: &str) -> Result<Option<i64>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .slot_for_sound(sound_id)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn first_empty_slot(&self) -> Result<Option<i64>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .first_empty_slot()
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn assign_slot(&self, slot: i64, sound_id: &str) -> Result<(), String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .assign_slot(slot, sound_id)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn clear_slot(&self, slot: i64) -> Result<(), String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .clear_slot(slot)
             .map_err(|error| storage_error_message(&error))
     }
 }

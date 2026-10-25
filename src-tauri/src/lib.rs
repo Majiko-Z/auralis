@@ -1,3 +1,4 @@
+mod audio;
 pub mod cleanup;
 mod commands;
 mod paths;
@@ -27,7 +28,16 @@ pub fn run() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
-            commands::set_theme
+            commands::set_theme,
+            commands::get_soundboard,
+            commands::import_audio_dialog,
+            commands::import_audio,
+            commands::play_sound,
+            commands::stop_sound,
+            commands::stop_all,
+            commands::get_playback_state,
+            commands::set_master_volume,
+            commands::clear_slot
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Auralis");

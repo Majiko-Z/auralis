@@ -1,0 +1,769 @@
+use std::collections::HashMap;
+use std::fs::File;
+use std::path::Path;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{SampleFormat, Stream, StreamConfig};
+use serde::Serialize;
+use symphonia::core::audio::SampleBuffer;
+use symphonia::core::codecs::DecoderOptions;
+use symphonia::core::errors::Error as SymphoniaError;
+use symphonia::core::formats::FormatOptions;
+use symphonia::core::io::MediaSourceStream;
+use symphonia::core::meta::MetadataOptions;
+use symphonia::core::probe::Hint;
+use symphonia::default::{get_codecs, get_probe};
+
+const MAX_VOICES: usize = 32;
+const MAX_CACHED_SOUNDS: usize = 16;
+const PEAK_BARS: usize = 48;
+const MAX_DURATION_SECONDS: f64 = 60.0 * 5.0;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioInfo {
+    pub available: bool,
+    pub device_name: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum AudioError {
+    #[error("不支持的音频文件：{0}")]
+    Unsupported(String),
+    #[error("无法读取音频文件：{0}")]
+    Io(String),
+    #[error("音频解码失败：{0}")]
+    Decode(String),
+    #[error("音频文件超过 5 分钟上限")]
+    TooLong,
+    #[error("音效尚未载入")]
+    NotLoaded,
+}
+
+#[derive(Debug, Clone)]
+pub struct SoundData {
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub frames: usize,
+    pub samples: Arc<Vec<f32>>,
+}
+
+impl SoundData {
+    pub fn duration_seconds(&self) -> f64 {
+        if self.sample_rate == 0 {
+            0.0
+        } else {
+            self.frames as f64 / self.sample_rate as f64
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct DecodedSound {
+    pub sound: SoundData,
+    pub peaks: Vec<f32>,
+    pub duration_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActiveVoice {
+    pub sound_id: String,
+    pub position_seconds: f64,
+    pub duration_seconds: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackState {
+    pub audio_available: bool,
+    pub master_volume: f32,
+    pub voices: Vec<ActiveVoice>,
+}
+
+struct Voice {
+    sound_id: String,
+    position: f64,
+    gain: f32,
+}
+
+struct Mixer {
+    sounds: HashMap<String, Arc<SoundData>>,
+    voices: Vec<Voice>,
+    master_volume: f32,
+    output_rate: f64,
+    output_channels: usize,
+}
+
+impl Mixer {
+    fn new(output_rate: u32, output_channels: u16, master_volume: f32) -> Self {
+        Self {
+            sounds: HashMap::new(),
+            voices: Vec::new(),
+            master_volume: master_volume.clamp(0.0, 1.0),
+            output_rate: output_rate.max(1) as f64,
+            output_channels: output_channels.max(1) as usize,
+        }
+    }
+
+    fn insert_sound(&mut self, id: String, sound: SoundData) {
+        self.sounds.insert(id, Arc::new(sound));
+    }
+
+    fn prune_cache(&mut self) {
+        while self.sounds.len() > MAX_CACHED_SOUNDS {
+            let victim = self
+                .sounds
+                .keys()
+                .find(|id| !self.voices.iter().any(|voice| &voice.sound_id == *id))
+                .cloned();
+            match victim {
+                Some(id) => {
+                    self.sounds.remove(&id);
+                }
+                None => break,
+            }
+        }
+    }
+
+    fn play(&mut self, id: &str) -> Result<(), AudioError> {
+        if !self.sounds.contains_key(id) {
+            return Err(AudioError::NotLoaded);
+        }
+        if self.voices.len() >= MAX_VOICES {
+            self.voices.remove(0);
+        }
+        self.voices.push(Voice {
+            sound_id: id.to_string(),
+            position: 0.0,
+            gain: 1.0,
+        });
+        self.prune_cache();
+        Ok(())
+    }
+
+    fn stop(&mut self, id: &str) {
+        self.voices.retain(|voice| voice.sound_id != id);
+    }
+
+    fn stop_all(&mut self) {
+        self.voices.clear();
+    }
+
+    fn render(&mut self, output: &mut [f32]) {
+        output.fill(0.0);
+        if self.voices.is_empty() {
+            return;
+        }
+        let frames = output.len() / self.output_channels;
+        if frames == 0 {
+            return;
+        }
+
+        for voice in &mut self.voices {
+            let Some(sound) = self.sounds.get(&voice.sound_id) else {
+                continue;
+            };
+            if sound.frames == 0 || sound.channels == 0 {
+                continue;
+            }
+            let step = sound.sample_rate.max(1) as f64 / self.output_rate;
+            let sound_channels = sound.channels as usize;
+            let gain = voice.gain * self.master_volume;
+            let mut position = voice.position;
+
+            for frame in 0..frames {
+                if position >= sound.frames as f64 {
+                    break;
+                }
+                let index = position.floor() as usize;
+                let next = (index + 1).min(sound.frames.saturating_sub(1));
+                let fraction = (position - index as f64) as f32;
+                let base = index * sound_channels;
+                let next_base = next * sound_channels;
+                let left = sound.samples[base];
+                let right = if sound_channels > 1 {
+                    sound.samples[base + 1]
+                } else {
+                    left
+                };
+                let next_left = sound.samples[next_base];
+                let next_right = if sound_channels > 1 {
+                    sound.samples[next_base + 1]
+                } else {
+                    next_left
+                };
+                let left = left + (next_left - left) * fraction;
+                let right = right + (next_right - right) * fraction;
+                let out_base = frame * self.output_channels;
+                if self.output_channels == 1 {
+                    output[out_base] += (left + right) * 0.5 * gain;
+                } else {
+                    output[out_base] += left * gain;
+                    output[out_base + 1] += right * gain;
+                }
+                position += step;
+            }
+            voice.position = position;
+        }
+
+        for sample in output.iter_mut() {
+            *sample = sample.clamp(-1.0, 1.0);
+        }
+        self.voices.retain(|voice| {
+            self.sounds
+                .get(&voice.sound_id)
+                .is_some_and(|sound| voice.position < sound.frames as f64)
+        });
+    }
+}
+
+struct AudioInner {
+    mixer: Arc<Mutex<Mixer>>,
+    info: AudioInfo,
+    shutdown: Mutex<Option<Sender<()>>>,
+}
+
+impl Drop for AudioInner {
+    fn drop(&mut self) {
+        if let Ok(mut sender) = self.shutdown.lock() {
+            if let Some(sender) = sender.take() {
+                let _ = sender.send(());
+            }
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct AudioEngine {
+    inner: Arc<AudioInner>,
+}
+
+impl AudioEngine {
+    pub fn start(master_volume: f32) -> Self {
+        let mixer = Arc::new(Mutex::new(Mixer::new(48_000, 2, master_volume)));
+        match Self::start_stream(mixer.clone(), master_volume) {
+            Ok((info, shutdown)) => Self {
+                inner: Arc::new(AudioInner {
+                    mixer,
+                    info,
+                    shutdown: Mutex::new(Some(shutdown)),
+                }),
+            },
+            Err(error) => Self {
+                inner: Arc::new(AudioInner {
+                    mixer,
+                    info: AudioInfo {
+                        available: false,
+                        device_name: "未找到可用输出设备".to_string(),
+                        sample_rate: 48_000,
+                        channels: 2,
+                        error: Some(error),
+                    },
+                    shutdown: Mutex::new(None),
+                }),
+            },
+        }
+    }
+
+    fn start_stream(
+        mixer: Arc<Mutex<Mixer>>,
+        master_volume: f32,
+    ) -> Result<(AudioInfo, Sender<()>), String> {
+        let (ready_tx, ready_rx) = mpsc::channel::<Result<AudioInfo, String>>();
+        let (shutdown_tx, shutdown_rx) = mpsc::channel::<()>();
+        std::thread::Builder::new()
+            .name("auralis-audio-output".to_string())
+            .spawn(move || {
+                let result = build_output_stream(mixer, master_volume);
+                match result {
+                    Ok((stream, info)) => {
+                        if let Err(error) = stream.play() {
+                            let _ = ready_tx.send(Err(format!("无法启动音频输出：{error}")));
+                            return;
+                        }
+                        let _ = ready_tx.send(Ok(info));
+                        let _ = shutdown_rx.recv();
+                        drop(stream);
+                    }
+                    Err(error) => {
+                        let _ = ready_tx.send(Err(error));
+                    }
+                }
+            })
+            .map_err(|error| format!("无法创建音频线程：{error}"))?;
+
+        match ready_rx.recv_timeout(Duration::from_secs(8)) {
+            Ok(Ok(info)) => Ok((info, shutdown_tx)),
+            Ok(Err(error)) => Err(error),
+            Err(error) => Err(format!("等待音频设备超时：{error}")),
+        }
+    }
+
+    pub fn info(&self) -> AudioInfo {
+        self.inner.info.clone()
+    }
+
+    pub fn available(&self) -> bool {
+        self.inner.info.available
+    }
+
+    pub fn cache_sound(&self, id: &str, sound: SoundData) -> Result<(), String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.insert_sound(id.to_string(), sound);
+        Ok(())
+    }
+
+    pub fn play_sound(
+        &self,
+        id: &str,
+        path: &Path,
+        master_volume: f32,
+    ) -> Result<PlaybackState, String> {
+        if !self.available() {
+            return Err(self
+                .inner
+                .info
+                .error
+                .clone()
+                .unwrap_or_else(|| "没有可用的音频输出设备".to_string()));
+        }
+        let cached = {
+            let mixer = self
+                .inner
+                .mixer
+                .lock()
+                .map_err(|_| "音频混音器不可用".to_string())?;
+            mixer.sounds.get(id).cloned()
+        };
+        if cached.is_none() {
+            let decoded = decode_file(path).map_err(|error| error.to_string())?;
+            let mut mixer = self
+                .inner
+                .mixer
+                .lock()
+                .map_err(|_| "音频混音器不可用".to_string())?;
+            mixer.insert_sound(id.to_string(), decoded.sound);
+        }
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.set_master_volume(master_volume);
+        mixer.play(id).map_err(|error| error.to_string())?;
+        Ok(mixer.snapshot(self.available()))
+    }
+
+    pub fn stop_sound(&self, id: &str) -> Result<PlaybackState, String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.stop(id);
+        Ok(mixer.snapshot(self.available()))
+    }
+
+    pub fn stop_all(&self) -> Result<PlaybackState, String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.stop_all();
+        Ok(mixer.snapshot(self.available()))
+    }
+
+    pub fn set_master_volume(&self, volume: f32) -> Result<PlaybackState, String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.set_master_volume(volume);
+        Ok(mixer.snapshot(self.available()))
+    }
+
+    pub fn state(&self) -> PlaybackState {
+        self.inner
+            .mixer
+            .lock()
+            .map(|mixer| mixer.snapshot(self.available()))
+            .unwrap_or_else(|_| PlaybackState {
+                audio_available: self.available(),
+                master_volume: 1.0,
+                voices: Vec::new(),
+            })
+    }
+}
+
+impl Mixer {
+    fn set_master_volume(&mut self, volume: f32) {
+        self.master_volume = volume.clamp(0.0, 1.0);
+    }
+
+    fn snapshot(&self, audio_available: bool) -> PlaybackState {
+        PlaybackState {
+            audio_available,
+            master_volume: self.master_volume,
+            voices: self
+                .voices
+                .iter()
+                .filter_map(|voice| {
+                    self.sounds.get(&voice.sound_id).map(|sound| ActiveVoice {
+                        sound_id: voice.sound_id.clone(),
+                        position_seconds: voice.position / sound.sample_rate.max(1) as f64,
+                        duration_seconds: sound.duration_seconds(),
+                    })
+                })
+                .collect(),
+        }
+    }
+}
+
+fn build_output_stream(
+    mixer: Arc<Mutex<Mixer>>,
+    master_volume: f32,
+) -> Result<(Stream, AudioInfo), String> {
+    let host = cpal::default_host();
+    let device = host
+        .default_output_device()
+        .ok_or_else(|| "Windows 没有默认音频输出设备".to_string())?;
+    let device_name = device.name().unwrap_or_else(|_| "默认输出设备".to_string());
+    let supported = device
+        .default_output_config()
+        .map_err(|error| format!("无法读取默认输出格式：{error}"))?;
+    let sample_format = supported.sample_format();
+    let config: StreamConfig = supported.into();
+    let output_rate = config.sample_rate.0;
+    let output_channels = config.channels;
+    if let Ok(mut guard) = mixer.lock() {
+        guard.output_rate = output_rate.max(1) as f64;
+        guard.output_channels = output_channels.max(1) as usize;
+        guard.set_master_volume(master_volume);
+    }
+
+    let error_mixer = mixer.clone();
+    let err_fn = move |error| {
+        if let Ok(mut guard) = error_mixer.lock() {
+            guard.voices.clear();
+        }
+        eprintln!("Auralis audio output error: {error}");
+    };
+
+    let stream = match sample_format {
+        SampleFormat::F32 => device.build_output_stream(
+            &config,
+            move |data: &mut [f32], _| {
+                if let Ok(mut mixer) = mixer.try_lock() {
+                    mixer.render(data);
+                } else {
+                    data.fill(0.0);
+                }
+            },
+            err_fn,
+            None,
+        ),
+        SampleFormat::I16 => {
+            let mut scratch = Vec::<f32>::new();
+            device.build_output_stream(
+                &config,
+                move |data: &mut [i16], _| {
+                    scratch.resize(data.len(), 0.0);
+                    if let Ok(mut mixer) = mixer.try_lock() {
+                        mixer.render(&mut scratch);
+                    } else {
+                        scratch.fill(0.0);
+                    }
+                    for (out, sample) in data.iter_mut().zip(scratch.iter()) {
+                        *out = (sample.clamp(-1.0, 1.0) * i16::MAX as f32) as i16;
+                    }
+                },
+                err_fn,
+                None,
+            )
+        }
+        SampleFormat::U16 => {
+            let mut scratch = Vec::<f32>::new();
+            device.build_output_stream(
+                &config,
+                move |data: &mut [u16], _| {
+                    scratch.resize(data.len(), 0.0);
+                    if let Ok(mut mixer) = mixer.try_lock() {
+                        mixer.render(&mut scratch);
+                    } else {
+                        scratch.fill(0.0);
+                    }
+                    for (out, sample) in data.iter_mut().zip(scratch.iter()) {
+                        *out = ((sample.clamp(-1.0, 1.0) * 0.5 + 0.5) * u16::MAX as f32) as u16;
+                    }
+                },
+                err_fn,
+                None,
+            )
+        }
+        other => return Err(format!("暂不支持输出采样格式：{other:?}")),
+    }
+    .map_err(|error| format!("无法创建音频输出流：{error}"))?;
+
+    Ok((
+        stream,
+        AudioInfo {
+            available: true,
+            device_name,
+            sample_rate: output_rate,
+            channels: output_channels,
+            error: None,
+        },
+    ))
+}
+
+pub fn decode_file(path: &Path) -> Result<DecodedSound, AudioError> {
+    let file = File::open(path).map_err(|error| AudioError::Io(error.to_string()))?;
+    let extension = path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let mut hint = Hint::new();
+    if !extension.is_empty() {
+        hint.with_extension(&extension);
+    }
+    let source = MediaSourceStream::new(Box::new(file), Default::default());
+    let probed = get_probe()
+        .format(
+            &hint,
+            source,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
+        .map_err(|error| AudioError::Decode(error.to_string()))?;
+    let mut format = probed.format;
+    let track = format
+        .tracks()
+        .iter()
+        .find(|track| track.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
+        .ok_or_else(|| AudioError::Unsupported("文件没有可识别的音频轨道".to_string()))?;
+    let track_id = track.id;
+    let mut decoder = get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .map_err(|error| AudioError::Decode(error.to_string()))?;
+
+    let mut sample_buffer: Option<SampleBuffer<f32>> = None;
+    let mut samples: Vec<f32> = Vec::new();
+    let mut sample_rate = track.codec_params.sample_rate.unwrap_or(48_000);
+    let mut source_channels = 2usize;
+    let mut output_channels = 2usize;
+
+    loop {
+        let packet = match format.next_packet() {
+            Ok(packet) => packet,
+            Err(SymphoniaError::IoError(error))
+                if error.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(SymphoniaError::ResetRequired) => {
+                return Err(AudioError::Decode("音频流在播放期间重置".to_string()));
+            }
+            Err(error) => return Err(AudioError::Decode(error.to_string())),
+        };
+        if packet.track_id() != track_id {
+            continue;
+        }
+        let decoded = match decoder.decode(&packet) {
+            Ok(decoded) => decoded,
+            Err(SymphoniaError::DecodeError(_)) => continue,
+            Err(SymphoniaError::IoError(error))
+                if error.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(error) => return Err(AudioError::Decode(error.to_string())),
+        };
+
+        if sample_buffer.is_none() {
+            let spec = *decoded.spec();
+            sample_rate = spec.rate;
+            source_channels = spec.channels.count().max(1);
+            output_channels = source_channels.min(2);
+            sample_buffer = Some(SampleBuffer::new(decoded.capacity() as u64, spec));
+        }
+        let buffer = sample_buffer.as_mut().expect("sample buffer initialized");
+        buffer.copy_interleaved_ref(decoded);
+        let decoded_samples = buffer.samples();
+        if decoded_samples.is_empty() {
+            continue;
+        }
+        if source_channels <= 2 {
+            samples.extend_from_slice(decoded_samples);
+        } else {
+            for frame in decoded_samples.chunks(source_channels) {
+                let left = frame.first().copied().unwrap_or(0.0);
+                let right = frame.get(1).copied().unwrap_or(left);
+                samples.push((left + right) * 0.5);
+                samples.push((left + right) * 0.5);
+            }
+        }
+        let frames = samples.len() / output_channels.max(1);
+        if frames as f64 / sample_rate.max(1) as f64 > MAX_DURATION_SECONDS {
+            return Err(AudioError::TooLong);
+        }
+    }
+
+    if samples.is_empty() {
+        return Err(AudioError::Decode("音频文件没有可播放的采样".to_string()));
+    }
+    if samples.len() % output_channels != 0 {
+        samples.truncate(samples.len() - samples.len() % output_channels);
+    }
+    let frames = samples.len() / output_channels;
+    let peaks = compute_peaks(&samples, output_channels, frames);
+    let duration_ms = (frames as f64 / sample_rate.max(1) as f64 * 1000.0) as i64;
+    Ok(DecodedSound {
+        sound: SoundData {
+            sample_rate,
+            channels: output_channels as u16,
+            frames,
+            samples: Arc::new(samples),
+        },
+        peaks,
+        duration_ms,
+    })
+}
+
+fn compute_peaks(samples: &[f32], channels: usize, frames: usize) -> Vec<f32> {
+    if frames == 0 {
+        return vec![0.0; PEAK_BARS];
+    }
+    let bars = PEAK_BARS.min(frames.max(1));
+    let bucket = (frames as f64 / bars as f64).ceil() as usize;
+    let mut peaks = Vec::with_capacity(bars);
+    for bar in 0..bars {
+        let start = bar * bucket;
+        if start >= frames {
+            break;
+        }
+        let end = ((bar + 1) * bucket).min(frames);
+        let mut peak = 0.0_f32;
+        for frame in start..end {
+            let base = frame * channels;
+            let left = samples[base].abs();
+            let right = if channels > 1 {
+                samples[base + 1].abs()
+            } else {
+                left
+            };
+            peak = peak.max(left.max(right));
+        }
+        peaks.push(peak.clamp(0.0, 1.0));
+    }
+    peaks
+}
+
+pub fn supported_extension(path: &Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|extension| extension.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase()
+            .as_str(),
+        "wav" | "mp3" | "flac" | "ogg" | "oga" | "m4a" | "aac"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn write_test_wav(path: &Path, sample_rate: u32, channels: u16, frames: usize) {
+        let bytes_per_sample = 2u32;
+        let block_align = channels as u32 * bytes_per_sample;
+        let data_size = frames as u32 * block_align;
+        let mut file = File::create(path).expect("create wav");
+        file.write_all(b"RIFF").unwrap();
+        file.write_all(&(36 + data_size).to_le_bytes()).unwrap();
+        file.write_all(b"WAVE").unwrap();
+        file.write_all(b"fmt ").unwrap();
+        file.write_all(&16u32.to_le_bytes()).unwrap();
+        file.write_all(&1u16.to_le_bytes()).unwrap();
+        file.write_all(&channels.to_le_bytes()).unwrap();
+        file.write_all(&sample_rate.to_le_bytes()).unwrap();
+        file.write_all(&(sample_rate * block_align).to_le_bytes())
+            .unwrap();
+        file.write_all(&(block_align as u16).to_le_bytes()).unwrap();
+        file.write_all(&16u16.to_le_bytes()).unwrap();
+        file.write_all(b"data").unwrap();
+        file.write_all(&data_size.to_le_bytes()).unwrap();
+        for frame in 0..frames {
+            let value = ((frame as f64 / sample_rate as f64 * 440.0 * std::f64::consts::TAU).sin()
+                * 12000.0) as i16;
+            for _ in 0..channels {
+                file.write_all(&value.to_le_bytes()).unwrap();
+            }
+        }
+        file.sync_all().unwrap();
+    }
+
+    #[test]
+    fn decodes_wav_to_stereo_f32() {
+        let path = std::env::temp_dir().join(format!(
+            "auralis-audio-test-{}-{}.wav",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        write_test_wav(&path, 48_000, 2, 4_800);
+        let decoded = decode_file(&path).expect("decode");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(decoded.sound.sample_rate, 48_000);
+        assert_eq!(decoded.sound.channels, 2);
+        assert_eq!(decoded.sound.frames, 4_800);
+        assert!((decoded.duration_ms - 100).abs() <= 2);
+        assert_eq!(decoded.peaks.len(), 48);
+        assert!(decoded.peaks.iter().any(|peak| *peak > 0.1));
+    }
+
+    #[test]
+    fn mixer_renders_and_finishes_a_voice() {
+        let frames = 480usize;
+        let mut samples = Vec::with_capacity(frames * 2);
+        for frame in 0..frames {
+            let value = if frame % 2 == 0 { 0.25 } else { -0.25 };
+            samples.push(value);
+            samples.push(value);
+        }
+        let sound = SoundData {
+            sample_rate: 48_000,
+            channels: 2,
+            frames,
+            samples: Arc::new(samples),
+        };
+        let mut mixer = Mixer::new(48_000, 2, 1.0);
+        mixer.insert_sound("test".to_string(), sound);
+        mixer.play("test").expect("play");
+        let mut output = vec![0.0f32; frames * 2];
+        mixer.render(&mut output);
+        assert!(output.iter().any(|sample| sample.abs() > 0.1));
+        assert!(mixer.snapshot(true).voices.is_empty());
+    }
+
+    #[test]
+    fn peaks_are_bounded() {
+        let samples = vec![0.0, 0.5, -1.0, 0.25, 0.0, 0.0, 0.0, 0.0];
+        let peaks = compute_peaks(&samples, 2, 4);
+        assert!(peaks.iter().all(|peak| (0.0..=1.0).contains(peak)));
+        assert!(peaks.iter().any(|peak| *peak >= 0.99));
+    }
+}

@@ -20,6 +20,54 @@ export interface CapabilityGate {
   alternative: string | null;
 }
 
+export interface AudioInfo {
+  available: boolean;
+  deviceName: string;
+  sampleRate: number;
+  channels: number;
+  error: string | null;
+}
+
+export interface SoundView {
+  id: string;
+  path: string;
+  title: string;
+  durationMs: number;
+  sampleRate: number;
+  channels: number;
+  peaks: number[];
+  missing: boolean;
+}
+
+export interface PadView {
+  slot: number;
+  sound: SoundView | null;
+}
+
+export interface SoundboardView {
+  slots: PadView[];
+  soundCount: number;
+}
+
+export interface ActiveVoice {
+  soundId: string;
+  positionSeconds: number;
+  durationSeconds: number;
+}
+
+export interface PlaybackState {
+  audioAvailable: boolean;
+  masterVolume: number;
+  voices: ActiveVoice[];
+}
+
+export interface ImportResult {
+  board: SoundboardView;
+  imported: number;
+  unassigned: number;
+  errors: string[];
+}
+
 export interface InstallMeta {
   schemaVersion: number;
   installId: string;
@@ -44,6 +92,9 @@ export interface BootstrapPayload {
   paths: PathsView;
   installMeta: InstallMeta;
   schemaVersion: number | null;
+  audio: AudioInfo;
+  soundboard: SoundboardView;
+  masterVolume: number;
   storageReady: boolean;
   storageError: string | null;
   warnings: string[];

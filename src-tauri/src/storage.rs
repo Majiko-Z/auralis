@@ -1,8 +1,10 @@
 use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension};
+use serde::{Deserialize, Serialize};
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
+pub const SOUNDBOARD_SLOTS: i64 = 16;
 const VALID_THEMES: [&str; 3] = ["system", "light", "dark"];
 
 #[derive(Debug, thiserror::Error)]
@@ -13,8 +15,32 @@ pub enum StorageError {
     SchemaNewer { found: i64, supported: i64 },
     #[error("invalid theme value: {0}")]
     InvalidTheme(String),
+    #[error("invalid soundboard slot: {0}")]
+    InvalidSlot(i64),
+    #[error("invalid volume: {0}")]
+    InvalidVolume(f32),
+    #[error("invalid JSON in media metadata: {0}")]
+    Json(#[from] serde_json::Error),
     #[error("database I/O error: {0}")]
     Io(#[from] std::io::Error),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoundRecord {
+    pub id: String,
+    pub path: String,
+    pub title: String,
+    pub duration_ms: i64,
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub peaks: Vec<f32>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SlotRecord {
+    pub slot: i64,
+    pub sound: Option<SoundRecord>,
 }
 
 pub struct SettingsStore {
@@ -29,6 +55,7 @@ impl SettingsStore {
         let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(2))?;
         let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        conn.pragma_update(None, "foreign_keys", "ON")?;
         let store = Self { conn };
         store.migrate()?;
         Ok(store)
@@ -54,9 +81,36 @@ impl SettingsStore {
                     value TEXT NOT NULL,
                     updated_at INTEGER NOT NULL
                 );
-                PRAGMA user_version = 1;
                 "#,
             )?;
+        }
+
+        if current < 2 {
+            self.conn.execute_batch(
+                r#"
+                CREATE TABLE IF NOT EXISTS sounds (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    path TEXT NOT NULL UNIQUE,
+                    title TEXT NOT NULL,
+                    duration_ms INTEGER NOT NULL,
+                    sample_rate INTEGER NOT NULL,
+                    channels INTEGER NOT NULL,
+                    peaks TEXT NOT NULL,
+                    added_at INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS soundboard_slots (
+                    slot INTEGER PRIMARY KEY NOT NULL CHECK(slot >= 0 AND slot < 16),
+                    sound_id TEXT REFERENCES sounds(id) ON DELETE SET NULL
+                );
+                "#,
+            )?;
+            for slot in 0..SOUNDBOARD_SLOTS {
+                self.conn.execute(
+                    "INSERT OR IGNORE INTO soundboard_slots (slot, sound_id) VALUES (?1, NULL)",
+                    params![slot],
+                )?;
+            }
+            self.conn.pragma_update(None, "user_version", 2)?;
         }
 
         Ok(())
@@ -80,14 +134,42 @@ impl SettingsStore {
         if !VALID_THEMES.contains(&theme) {
             return Err(StorageError::InvalidTheme(theme.to_string()));
         }
+        self.set_setting("theme", theme)?;
+        Ok(())
+    }
+
+    pub fn master_volume(&self) -> Result<f32, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'master_volume'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value
+            .and_then(|value| value.parse::<f32>().ok())
+            .filter(|value| value.is_finite())
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0))
+    }
+
+    pub fn set_master_volume(&self, volume: f32) -> Result<(), StorageError> {
+        if !volume.is_finite() {
+            return Err(StorageError::InvalidVolume(volume));
+        }
+        self.set_setting("master_volume", &format!("{:.4}", volume.clamp(0.0, 1.0)))
+    }
+
+    fn set_setting(&self, key: &str, value: &str) -> Result<(), StorageError> {
         let now = unix_seconds();
         self.conn.execute(
             r#"
             INSERT INTO settings (key, value, updated_at)
-            VALUES ('theme', ?1, ?2)
+            VALUES (?1, ?2, ?3)
             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
             "#,
-            params![theme, now],
+            params![key, value, now],
         )?;
         Ok(())
     }
@@ -97,6 +179,146 @@ impl SettingsStore {
             .conn
             .pragma_query_value(None, "user_version", |row| row.get(0))?)
     }
+
+    pub fn add_sound(&self, sound: &SoundRecord) -> Result<(), StorageError> {
+        let peaks = serde_json::to_string(&sound.peaks)?;
+        self.conn.execute(
+            r#"
+            INSERT INTO sounds (id, path, title, duration_ms, sample_rate, channels, peaks, added_at)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            "#,
+            params![
+                sound.id,
+                sound.path,
+                sound.title,
+                sound.duration_ms,
+                sound.sample_rate,
+                sound.channels,
+                peaks,
+                unix_seconds()
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn find_sound(&self, id: &str) -> Result<Option<SoundRecord>, StorageError> {
+        self.find_sound_where("id", id)
+    }
+
+    pub fn find_sound_by_path(&self, path: &str) -> Result<Option<SoundRecord>, StorageError> {
+        self.find_sound_where("path", path)
+    }
+
+    fn find_sound_where(
+        &self,
+        column: &str,
+        value: &str,
+    ) -> Result<Option<SoundRecord>, StorageError> {
+        // The column name is selected by the caller from the two hard-coded
+        // methods above, never from user input.
+        let sql = format!(
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks FROM sounds WHERE {column} = ?1"
+        );
+        let row = self
+            .conn
+            .query_row(&sql, params![value], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, u32>(4)?,
+                    row.get::<_, u16>(5)?,
+                    row.get::<_, String>(6)?,
+                ))
+            })
+            .optional()?;
+        row.map(sound_from_row).transpose()
+    }
+
+    pub fn slots(&self) -> Result<Vec<SlotRecord>, StorageError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT slot, sound_id FROM soundboard_slots ORDER BY slot")?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut slots = Vec::with_capacity(SOUNDBOARD_SLOTS as usize);
+        for (slot, sound_id) in rows {
+            let sound = match sound_id {
+                Some(id) => self.find_sound(&id)?,
+                None => None,
+            };
+            slots.push(SlotRecord { slot, sound });
+        }
+        Ok(slots)
+    }
+
+    pub fn slot_for_sound(&self, sound_id: &str) -> Result<Option<i64>, StorageError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT slot FROM soundboard_slots WHERE sound_id = ?1 ORDER BY slot LIMIT 1",
+                params![sound_id],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn first_empty_slot(&self) -> Result<Option<i64>, StorageError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT slot FROM soundboard_slots WHERE sound_id IS NULL ORDER BY slot LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn assign_slot(&self, slot: i64, sound_id: &str) -> Result<(), StorageError> {
+        if !(0..SOUNDBOARD_SLOTS).contains(&slot) {
+            return Err(StorageError::InvalidSlot(slot));
+        }
+        self.conn.execute(
+            "UPDATE soundboard_slots SET sound_id = ?1 WHERE slot = ?2",
+            params![sound_id, slot],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_slot(&self, slot: i64) -> Result<(), StorageError> {
+        if !(0..SOUNDBOARD_SLOTS).contains(&slot) {
+            return Err(StorageError::InvalidSlot(slot));
+        }
+        self.conn.execute(
+            "UPDATE soundboard_slots SET sound_id = NULL WHERE slot = ?1",
+            params![slot],
+        )?;
+        Ok(())
+    }
+
+    pub fn sound_count(&self) -> Result<i64, StorageError> {
+        Ok(self
+            .conn
+            .query_row("SELECT COUNT(*) FROM sounds", [], |row| row.get(0))?)
+    }
+}
+
+fn sound_from_row(
+    row: (String, String, String, i64, u32, u16, String),
+) -> Result<SoundRecord, StorageError> {
+    Ok(SoundRecord {
+        id: row.0,
+        path: row.1,
+        title: row.2,
+        duration_ms: row.3,
+        sample_rate: row.4,
+        channels: row.5,
+        peaks: serde_json::from_str(&row.6)?,
+    })
 }
 
 pub fn is_valid_theme(theme: &str) -> bool {
@@ -121,24 +343,26 @@ mod tests {
 
     fn memory_store() -> SettingsStore {
         let conn = Connection::open_in_memory().expect("open in-memory database");
+        conn.pragma_update(None, "foreign_keys", "ON").unwrap();
         let store = SettingsStore { conn };
         store.migrate().expect("migrate");
         store
     }
 
     #[test]
-    fn defaults_to_system_theme() {
+    fn defaults_to_system_theme_and_full_volume() {
         let store = memory_store();
         assert_eq!(store.theme().expect("theme"), "system");
+        assert_eq!(store.master_volume().expect("volume"), 1.0);
     }
 
     #[test]
-    fn persists_theme() {
+    fn persists_theme_and_volume() {
         let store = memory_store();
         store.set_theme("light").expect("set theme");
+        store.set_master_volume(0.42).expect("set volume");
         assert_eq!(store.theme().expect("theme"), "light");
-        store.set_theme("dark").expect("set theme");
-        assert_eq!(store.theme().expect("theme"), "dark");
+        assert!((store.master_volume().expect("volume") - 0.42).abs() < 0.001);
     }
 
     #[test]
@@ -153,8 +377,55 @@ mod tests {
     }
 
     #[test]
-    fn records_schema_version() {
+    fn records_schema_version_and_sixteen_slots() {
         let store = memory_store();
         assert_eq!(store.schema_version().expect("schema"), SCHEMA_VERSION);
+        let slots = store.slots().expect("slots");
+        assert_eq!(slots.len(), SOUNDBOARD_SLOTS as usize);
+        assert!(slots.iter().all(|slot| slot.sound.is_none()));
+    }
+
+    #[test]
+    fn upgrades_v1_database_without_losing_settings() {
+        let conn = Connection::open_in_memory().expect("open in-memory database");
+        conn.execute_batch(
+            r#"
+            CREATE TABLE settings (
+                key TEXT PRIMARY KEY NOT NULL,
+                value TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            INSERT INTO settings (key, value, updated_at) VALUES ('theme', 'dark', 1);
+            PRAGMA user_version = 1;
+            "#,
+        )
+        .expect("create v1 schema");
+        let store = SettingsStore { conn };
+        store.migrate().expect("migrate v1 to v2");
+        assert_eq!(store.theme().expect("theme"), "dark");
+        assert_eq!(store.schema_version().expect("schema"), 2);
+        assert_eq!(store.slots().expect("slots").len(), 16);
+    }
+
+    #[test]
+    fn assigns_and_clears_sound() {
+        let store = memory_store();
+        let sound = SoundRecord {
+            id: "sound-1".into(),
+            path: "C:\\audio\\hello.wav".into(),
+            title: "hello".into(),
+            duration_ms: 1200,
+            sample_rate: 48_000,
+            channels: 2,
+            peaks: vec![0.1, 0.8, 0.3],
+        };
+        store.add_sound(&sound).expect("add sound");
+        store.assign_slot(0, &sound.id).expect("assign");
+        let slots = store.slots().expect("slots");
+        assert_eq!(slots[0].sound.as_ref().unwrap().title, "hello");
+        assert_eq!(store.sound_count().expect("count"), 1);
+        store.clear_slot(0).expect("clear");
+        assert!(store.slots().expect("slots")[0].sound.is_none());
+        assert_eq!(store.sound_count().expect("count"), 1);
     }
 }
