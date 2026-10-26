@@ -17,6 +17,7 @@
     "desktop:check": "node scripts/desktop-check.mjs",
     "scale:check": "node scripts/library-scale-check.mjs",
     "install:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-smoke.ps1",
+    "release:manifest": "node scripts/release-manifest.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
