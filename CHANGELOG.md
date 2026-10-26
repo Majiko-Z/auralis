@@ -8,6 +8,14 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-10-27
+
+### Added
+
+- M4 command palette: Ctrl+K, search, keyboard navigation, navigation/theme/stop actions.
+- Command palette UI checks at all desktop sizes and a real desktop screenshot.
+
+
 ## [0.19.0] - 2026-10-26
 
 ### Added

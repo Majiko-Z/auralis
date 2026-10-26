@@ -123,6 +123,13 @@ try {
   await page.locator(".onboarding-close").click();
   await page.locator(".onboarding-overlay").waitFor({ state: "detached" });
 
+  await page.keyboard.press("Control+k");
+  await page.locator(".palette").waitFor();
+  const paletteVisible = await page.locator(".palette").isVisible();
+  await page.screenshot({ path: path.join(artifacts, "desktop-palette.png"), fullPage: false });
+  await page.keyboard.press("Escape");
+  await page.locator(".palette").waitFor({ state: "detached" });
+
   const initialLayout = await page.evaluate(() => {
     const main = document.querySelector(".main-scroll");
     const pageEl = document.querySelector(".page");
@@ -537,6 +544,7 @@ try {
     initialTheme: boot.dataTheme,
     initialLayout,
     onboardingVisible,
+    paletteVisible,
     persistedTheme: persisted.theme,
     desktopFallbackDetected: boot.bodyText.includes("浏览器预览"),
     audioImported: importResult.imported,

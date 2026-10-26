@@ -241,6 +241,29 @@ try {
         path: path.join(artifacts, `${theme}-${size.width}-devices.png`),
         fullPage: false,
       });
+
+      await page.keyboard.press("Control+k");
+      await page.locator(".palette").waitFor();
+      const paletteLayout = await page.evaluate(() => {
+        const palette = document.querySelector(".palette");
+        const rect = palette?.getBoundingClientRect();
+        return {
+          visible: Boolean(palette),
+          right: rect?.right ?? 0,
+          left: rect?.left ?? 0,
+          viewportWidth: window.innerWidth,
+        };
+      });
+      checks.push({ theme, size, view: "palette", layout: paletteLayout });
+      if (!paletteLayout.visible || paletteLayout.left < 0 || paletteLayout.right > paletteLayout.viewportWidth + 1) {
+        failures.push(`${theme}/${size.width}/palette: out of viewport ${JSON.stringify(paletteLayout)}`);
+      }
+      await page.screenshot({
+        path: path.join(artifacts, `${theme}-${size.width}-palette.png`),
+        fullPage: false,
+      });
+      await page.keyboard.press("Escape");
+      await page.locator(".palette").waitFor({ state: "detached" });
     }
   }
 

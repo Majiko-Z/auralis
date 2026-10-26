@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapPayload, PageId } from "./types";
-import { isDesktopRuntime, loadBootstrap, setGlobalHotkeysEnabled, setOnboardingSeen } from "./api";
+import { isDesktopRuntime, loadBootstrap, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
 import { pageMeta } from "./lib/pages";
 import { useTheme } from "./hooks/useTheme";
 import { useGlobalHotkeys } from "./hooks/useGlobalHotkeys";
@@ -14,6 +14,7 @@ import { DevicesPage } from "./pages/DevicesPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { Icon } from "./components/Icon";
 import { Onboarding } from "./components/Onboarding";
+import { CommandPalette } from "./components/CommandPalette";
 
 type LoadState =
   | { status: "loading" }
@@ -70,6 +71,7 @@ function Workspace({ data }: { data: BootstrapPayload }) {
   const [onboarding, setOnboarding] = useState(
     isDesktopRuntime() && !data.onboardingSeen,
   );
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [globalHotkeysEnabled, setGlobalHotkeysEnabledState] = useState(
     data.globalHotkeysEnabled,
   );
@@ -115,6 +117,10 @@ function Workspace({ data }: { data: BootstrapPayload }) {
       if ((event.ctrlKey || event.metaKey) && event.key === ",") {
         event.preventDefault();
         setPage("settings");
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -186,6 +192,14 @@ function Workspace({ data }: { data: BootstrapPayload }) {
           )}
         </main>
       </div>
+      {paletteOpen ? (
+        <CommandPalette
+          onClose={() => setPaletteOpen(false)}
+          onNavigate={navigate}
+          onToggleTheme={() => void changeTheme(theme.resolved === "dark" ? "light" : "dark")}
+          onStopAll={() => void stopAll().catch(() => undefined)}
+        />
+      ) : null}
       {onboarding ? <Onboarding onFinish={finishOnboarding} /> : null}
     </div>
   );
