@@ -15,7 +15,6 @@ import {
   deleteCollection,
   getLibrary,
   getPlaybackState,
-  importAudio,
   isDesktopRuntime,
   pickAudioFiles,
   pickRelocationFile,
@@ -27,6 +26,7 @@ import {
   stopSound,
 } from "../api";
 import { formatUnixDate } from "../lib/format";
+import { importPathsInChunks, type ImportProgress } from "../lib/import";
 import { gridColumns, virtualRange } from "../lib/virtual";
 import { Icon } from "../components/Icon";
 
@@ -89,6 +89,8 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [tagDraft, setTagDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
+  const importCancelledRef = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -189,28 +191,51 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const refresh = useCallback(() => setRefreshTick((tick) => tick + 1), []);
 
-  const handleDroppedPaths = useCallback(async (paths: string[]) => {
+  useEffect(() => {
+    if (!desktop) return;
+    const timer = window.setInterval(refresh, 60_000);
+    return () => window.clearInterval(timer);
+  }, [desktop, refresh]);
+
+  const runImport = useCallback(async (paths: string[]) => {
     if (!desktop || paths.length === 0) return;
     if (!data.storageReady) {
       setMessage(data.storageError ?? "媒体库不可用");
       return;
     }
+    importCancelledRef.current = false;
     setBusy(true);
     setMessage(null);
+    setImportProgress({ done: 0, total: paths.length });
     try {
-      const result = await importAudio(paths, false);
-      setMessage(
-        result.imported > 0
-          ? `拖放导入 ${result.imported} 个音频到媒体库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
-          : `没有导入新的音频${result.errors.length ? `：${result.errors[0]}` : "。"}`,
+      const result = await importPathsInChunks(
+        paths,
+        false,
+        setImportProgress,
+        () => importCancelledRef.current,
       );
+      const cancelled = importCancelledRef.current;
+      if (cancelled) {
+        setMessage(`已取消导入；此前已导入 ${result.imported} 个音频。`);
+      } else {
+        setMessage(
+          result.imported > 0
+            ? `导入 ${result.imported} 个音频到媒体库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
+            : `没有导入新的音频${result.errors.length ? `：${result.errors[0]}` : "。"}`,
+        );
+      }
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setBusy(false);
+      setImportProgress(null);
     }
   }, [data.storageError, data.storageReady, desktop, refresh]);
+
+  const handleDroppedPaths = useCallback(async (paths: string[]) => {
+    await runImport(paths);
+  }, [runImport]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -245,24 +270,14 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       setMessage(desktop ? data.storageError ?? "媒体库不可用" : "浏览器预览不支持导入音频。");
       return;
     }
-    setBusy(true);
-    setMessage(null);
     try {
       const paths = await pickAudioFiles();
       if (paths.length === 0) return;
-      const result = await importAudio(paths, false);
-      setMessage(
-        result.imported > 0
-          ? `已导入 ${result.imported} 个音频到媒体库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
-          : "没有导入新的音频。",
-      );
-      refresh();
+      await runImport(paths);
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setBusy(false);
     }
-  }, [data.storageError, data.storageReady, desktop, refresh]);
+  }, [data.storageError, data.storageReady, desktop, runImport]);
 
   const handleRelocate = useCallback(async () => {
     if (!selected) return;
@@ -559,14 +574,51 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
         <button
           type="button"
+          className="button button-ghost library-check"
+          onClick={() => {
+            refresh();
+            setMessage("已刷新素材文件状态。");
+          }}
+          disabled={!desktop}
+          title="检查文件状态"
+        >
+          <Icon name="refresh" size={12} />
+          <span>检查文件</span>
+        </button>
+        <button
+          type="button"
           className="button button-primary library-import"
           onClick={() => void handleImport()}
           disabled={!desktop || busy || !data.storageReady}
+          title="导入到媒体库"
         >
           <Icon name="plus" size={15} />
-          {busy ? "导入中…" : "导入到库"}
+          <span>{busy ? "导入中…" : "导入到库"}</span>
         </button>
       </div>
+
+      {importProgress ? (
+        <div className="import-progress" role="status" aria-live="polite">
+          <span>
+            导入 {importProgress.done}/{importProgress.total}
+          </span>
+          <div className="import-progress-track">
+            <i
+              style={{
+                width: `${Math.round((importProgress.done / Math.max(1, importProgress.total)) * 100)}%`,
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              importCancelledRef.current = true;
+            }}
+          >
+            取消
+          </button>
+        </div>
+      ) : null}
 
       <div className="collection-bar" role="group" aria-label="媒体库分区">
         <span className="collection-caption">COLLECTIONS</span>

@@ -8,6 +8,20 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-10-26
+
+### Added
+
+- Library import progress with chunked imports (8 paths per request) and cancel support.
+- Import progress strip with cancel; cancellation stops after the current chunk.
+- Manual "检查文件" refresh and a 60-second automatic health refresh while the library is open.
+- Frontend chunking unit tests.
+
+### Changed
+
+- Library import button compacts to an icon at narrow widths so the toolbar stays on one row.
+
+
 ## [0.10.0] - 2026-10-26
 
 ### Added
