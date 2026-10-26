@@ -8,6 +8,29 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-10-26
+
+### Fixed
+
+- Settings no longer shows "未检测到输入设备/虚拟音频线" while device enumeration is still running; a loading state is shown instead.
+- Settings subtitle now includes audio devices.
+
+
+## [0.14.0] - 2026-10-26
+
+### Added
+
+- M3 device slice: output/input device inventory, explicit primary output selection, persisted in SQLite.
+- Virtual audio device detection (VB-Audio/VoiceMeeter/loopback name heuristics) with a Settings guide.
+- Settings audio panel with output selector, input list and virtual-cable status.
+- Desktop QA checks device enumeration, selection/rebuild, reset to system default, and Settings rendering.
+
+### Changed
+
+- Audio engine accepts a preferred output device and falls back to the Windows default if it disappears.
+- Device-change detection follows the selected output instead of always following the system default.
+
+
 ## [0.13.0] - 2026-10-26
 
 ### Added

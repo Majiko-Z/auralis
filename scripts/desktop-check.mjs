@@ -450,6 +450,33 @@ try {
     throw new Error(`Duplicate resolution failed: ${JSON.stringify(duplicateResolveCheck)}`);
   }
 
+  const deviceCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const devices = await invoke("get_audio_devices");
+    const current = await invoke("get_playback_state");
+    const chosen =
+      devices.outputs.find((device) => device.name === current.audio.deviceName) ??
+      devices.outputs[0];
+    const selected = await invoke("set_output_device", { name: chosen.name });
+    const reset = await invoke("set_output_device", { name: null });
+    return {
+      outputs: devices.outputs.length,
+      inputs: devices.inputs.length,
+      selected: chosen.name,
+      selectedAvailable: selected.available,
+      resumed: reset.available,
+      virtualInputs: devices.inputs.filter((device) => device.isVirtual).length,
+    };
+  });
+  if (deviceCheck.outputs < 1 || !deviceCheck.selectedAvailable || !deviceCheck.resumed) {
+    throw new Error(`Audio device inventory/selection failed: ${JSON.stringify(deviceCheck)}`);
+  }
+
+  await page.locator(".nav-item").filter({ hasText: "设置" }).click();
+  await page.locator(".settings-audio").waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(artifacts, "desktop-devices.png"), fullPage: false });
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -478,6 +505,7 @@ try {
     duplicateResolveCheck,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
+    deviceCheck,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

@@ -237,6 +237,29 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn output_device(&self) -> Result<Option<String>, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'output_device'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.filter(|name| !name.trim().is_empty()))
+    }
+
+    pub fn set_output_device(&self, name: Option<&str>) -> Result<(), StorageError> {
+        match name {
+            Some(name) if !name.trim().is_empty() => self.set_setting("output_device", name),
+            _ => {
+                self.conn
+                    .execute("DELETE FROM settings WHERE key = 'output_device'", [])?;
+                Ok(())
+            }
+        }
+    }
+
     pub fn global_hotkeys_enabled(&self) -> Result<bool, StorageError> {
         let value: Option<String> = self
             .conn

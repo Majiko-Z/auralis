@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -30,6 +30,21 @@ pub struct AudioInfo {
     pub sample_rate: u32,
     pub channels: u16,
     pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDeviceInfo {
+    pub name: String,
+    pub is_default: bool,
+    pub is_virtual: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioDevicesView {
+    pub outputs: Vec<AudioDeviceInfo>,
+    pub inputs: Vec<AudioDeviceInfo>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -240,6 +255,7 @@ struct AudioInner {
     mixer: Arc<Mutex<Mixer>>,
     info: Arc<Mutex<AudioInfo>>,
     control: Option<Sender<AudioControl>>,
+    preferred_device: Arc<Mutex<Option<String>>>,
 }
 
 impl Drop for AudioInner {
@@ -256,10 +272,11 @@ pub struct AudioEngine {
 }
 
 impl AudioEngine {
-    pub fn start(master_volume: f32) -> Self {
+    pub fn start(master_volume: f32, preferred_device: Option<String>) -> Self {
         let mixer = Arc::new(Mutex::new(Mixer::new(48_000, 2, master_volume)));
         let info = Arc::new(Mutex::new(unavailable_info("正在检测输出设备")));
-        let control = match Self::start_stream(mixer.clone(), info.clone()) {
+        let preferred = Arc::new(Mutex::new(preferred_device));
+        let control = match Self::start_stream(mixer.clone(), info.clone(), preferred.clone()) {
             Ok(control) => Some(control),
             Err(error) => {
                 set_info(&info, unavailable_info(&error));
@@ -271,6 +288,7 @@ impl AudioEngine {
                 mixer,
                 info,
                 control,
+                preferred_device: preferred,
             }),
         }
     }
@@ -278,17 +296,23 @@ impl AudioEngine {
     fn start_stream(
         mixer: Arc<Mutex<Mixer>>,
         info_store: Arc<Mutex<AudioInfo>>,
+        preferred: Arc<Mutex<Option<String>>>,
     ) -> Result<Sender<AudioControl>, String> {
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let (control_tx, control_rx) = mpsc::channel::<AudioControl>();
         let thread_control = control_tx.clone();
         let thread_info = info_store.clone();
+        let thread_preferred = preferred.clone();
         std::thread::Builder::new()
             .name("auralis-audio-output".to_string())
             .spawn(move || {
                 let mut first = true;
                 loop {
-                    match build_output_stream(mixer.clone(), thread_control.clone()) {
+                    match build_output_stream(
+                        mixer.clone(),
+                        thread_control.clone(),
+                        thread_preferred.clone(),
+                    ) {
                         Ok((stream, info)) => {
                             set_info(&thread_info, info.clone());
                             if let Err(error) = stream.play() {
@@ -313,7 +337,13 @@ impl AudioEngine {
                                     Ok(AudioControl::Shutdown) => return,
                                     Ok(AudioControl::Rebuild) => break,
                                     Err(RecvTimeoutError::Timeout) => {
-                                        if default_output_signature() != Some(signature.clone()) {
+                                        let preferred_name = thread_preferred
+                                            .lock()
+                                            .ok()
+                                            .and_then(|device| device.clone());
+                                        if selected_output_signature(preferred_name.as_deref())
+                                            != Some(signature.clone())
+                                        {
                                             break;
                                         }
                                     }
@@ -369,6 +399,13 @@ impl AudioEngine {
             .ok_or_else(|| "音频线程不可用".to_string())?
             .send(AudioControl::Rebuild)
             .map_err(|_| "音频线程已停止".to_string())
+    }
+
+    pub fn set_output_device(&self, device: Option<String>) -> Result<(), String> {
+        if let Ok(mut preferred) = self.inner.preferred_device.lock() {
+            *preferred = device;
+        }
+        self.reconnect()
     }
 
     pub fn cache_sound(&self, id: &str, sound: SoundData) -> Result<(), String> {
@@ -495,9 +532,8 @@ fn output_signature(info: &AudioInfo) -> String {
     )
 }
 
-fn default_output_signature() -> Option<String> {
-    let host = cpal::default_host();
-    let device = host.default_output_device()?;
+fn selected_output_signature(preferred: Option<&str>) -> Option<String> {
+    let device = select_output_device(preferred)?;
     let name = device.name().ok()?;
     let config = device.default_output_config().ok()?;
     Some(format!(
@@ -506,6 +542,67 @@ fn default_output_signature() -> Option<String> {
         config.sample_rate().0,
         config.channels()
     ))
+}
+
+fn select_output_device(preferred: Option<&str>) -> Option<cpal::Device> {
+    let host = cpal::default_host();
+    if let Some(preferred) = preferred {
+        if let Ok(devices) = host.output_devices() {
+            for device in devices {
+                if device.name().ok().as_deref() == Some(preferred) {
+                    return Some(device);
+                }
+            }
+        }
+    }
+    host.default_output_device()
+}
+
+fn is_virtual_audio_name(name: &str) -> bool {
+    let name = name.to_lowercase();
+    name.contains("cable")
+        || name.contains("voicemeeter")
+        || name.contains("virtual")
+        || name.contains("vb-audio")
+        || name.contains("loopback")
+}
+
+pub fn list_audio_devices() -> AudioDevicesView {
+    let host = cpal::default_host();
+    let default_name = host
+        .default_output_device()
+        .and_then(|device| device.name().ok());
+    let mut outputs = Vec::new();
+    let mut seen = HashSet::new();
+    if let Ok(devices) = host.output_devices() {
+        for device in devices {
+            if let Ok(name) = device.name() {
+                if seen.insert(name.clone()) {
+                    outputs.push(AudioDeviceInfo {
+                        is_default: default_name.as_deref() == Some(name.as_str()),
+                        is_virtual: is_virtual_audio_name(&name),
+                        name,
+                    });
+                }
+            }
+        }
+    }
+    let mut inputs = Vec::new();
+    let mut seen = HashSet::new();
+    if let Ok(devices) = host.input_devices() {
+        for device in devices {
+            if let Ok(name) = device.name() {
+                if seen.insert(name.clone()) {
+                    inputs.push(AudioDeviceInfo {
+                        is_default: false,
+                        is_virtual: is_virtual_audio_name(&name),
+                        name,
+                    });
+                }
+            }
+        }
+    }
+    AudioDevicesView { outputs, inputs }
 }
 
 impl Mixer {
@@ -536,11 +633,11 @@ impl Mixer {
 fn build_output_stream(
     mixer: Arc<Mutex<Mixer>>,
     control: Sender<AudioControl>,
+    preferred: Arc<Mutex<Option<String>>>,
 ) -> Result<(Stream, AudioInfo), String> {
-    let host = cpal::default_host();
-    let device = host
-        .default_output_device()
-        .ok_or_else(|| "Windows 没有默认音频输出设备".to_string())?;
+    let preferred_name = preferred.lock().ok().and_then(|device| device.clone());
+    let device = select_output_device(preferred_name.as_deref())
+        .ok_or_else(|| "Windows 没有可用的音频输出设备".to_string())?;
     let device_name = device.name().unwrap_or_else(|_| "默认输出设备".to_string());
     let supported = device
         .default_output_config()

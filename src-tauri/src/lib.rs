@@ -60,6 +60,8 @@ pub fn run() {
             commands::stop_all,
             commands::get_playback_state,
             commands::reconnect_audio,
+            commands::get_audio_devices,
+            commands::set_output_device,
             commands::set_master_volume,
             commands::clear_slot,
             commands::set_global_hotkeys_enabled

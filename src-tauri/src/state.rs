@@ -81,7 +81,11 @@ impl AppState {
             .as_ref()
             .and_then(|store| store.master_volume().ok())
             .unwrap_or(1.0);
-        let audio = AudioEngine::start(master_volume);
+        let output_device = storage
+            .as_ref()
+            .and_then(|store| store.output_device().ok())
+            .flatten();
+        let audio = AudioEngine::start(master_volume, output_device);
         if !audio.available() {
             if let Some(error) = audio.info().error {
                 warnings.push(format!("音频输出不可用：{error}"));
@@ -146,6 +150,10 @@ impl AppState {
                     .and_then(|store| store.global_hotkeys_enabled().ok())
             })
             .unwrap_or(false)
+    }
+
+    pub fn set_output_device(&self, name: Option<&str>) -> Result<(), String> {
+        self.with_store(|store| store.set_output_device(name))
     }
 
     pub fn set_global_hotkeys_enabled(&self, enabled: bool) -> Result<(), String> {

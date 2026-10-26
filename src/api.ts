@@ -4,6 +4,7 @@ import type {
   DuplicateScanResult,
   ImportResult,
   LibraryView,
+  AudioDevicesView,
   AudioInfo,
   PlaybackState,
   SoundboardView,
@@ -283,6 +284,20 @@ export async function playSlot(slot: number): Promise<PlaybackState> {
     throw new Error("浏览器预览不打开音频设备");
   }
   return invoke<PlaybackState>("play_slot", { slot });
+}
+
+export async function getAudioDevices(): Promise<AudioDevicesView> {
+  if (!isTauriRuntime()) {
+    return { outputs: [], inputs: [] };
+  }
+  return invoke<AudioDevicesView>("get_audio_devices");
+}
+
+export async function setOutputDevice(name: string | null): Promise<AudioInfo> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不打开音频设备");
+  }
+  return invoke<AudioInfo>("set_output_device", { name });
 }
 
 export async function reconnectAudio(): Promise<AudioInfo> {

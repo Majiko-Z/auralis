@@ -8,7 +8,10 @@ use sha2::{Digest, Sha256};
 use tauri::State;
 use uuid::Uuid;
 
-use crate::audio::{decode_file, supported_extension, AudioInfo, PlaybackState};
+use crate::audio::{
+    decode_file, list_audio_devices, supported_extension, AudioDevicesView, AudioInfo,
+    PlaybackState,
+};
 use crate::platform::{CapabilityGate, OsInfo};
 use crate::state::{AppState, InstallMeta};
 use crate::storage::{unix_seconds, CollectionRecord, SoundRecord, TagRecord, SOUNDBOARD_SLOTS};
@@ -463,6 +466,21 @@ pub fn get_playback_state(state: State<'_, AppState>) -> PlaybackState {
 pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<PlaybackState, String> {
     state.set_master_volume(volume)?;
     Ok(state.audio.state())
+}
+
+#[tauri::command]
+pub fn get_audio_devices() -> AudioDevicesView {
+    list_audio_devices()
+}
+
+#[tauri::command]
+pub fn set_output_device(
+    state: State<'_, AppState>,
+    name: Option<String>,
+) -> Result<AudioInfo, String> {
+    state.set_output_device(name.as_deref())?;
+    state.audio.set_output_device(name)?;
+    Ok(state.audio.info())
 }
 
 #[tauri::command]

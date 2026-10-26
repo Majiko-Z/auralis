@@ -1,9 +1,10 @@
-import { useState } from "react";
-import type { BootstrapPayload, ThemeMode, ThemeName } from "../types";
+import { useEffect, useState } from "react";
+import type { AudioDevicesView, AudioInfo, BootstrapPayload, ThemeMode, ThemeName } from "../types";
 import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
+import { getAudioDevices, setOutputDevice } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -21,7 +22,59 @@ export function SettingsPage({
   onThemeChange,
 }: SettingsProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
+  const [audioInfo, setAudioInfo] = useState<AudioInfo>(data.audio);
+  const [selectedOutput, setSelectedOutput] = useState(
+    data.audio.available ? data.audio.deviceName : "",
+  );
+  const [savingDevice, setSavingDevice] = useState(false);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [deviceError, setDeviceError] = useState<string | null>(null);
   const browser = data.runtime === "browser";
+  const virtualInputs = devices.inputs.filter((device) => device.isVirtual);
+  const virtualOutputs = devices.outputs.filter((device) => device.isVirtual);
+
+  useEffect(() => {
+    if (browser) return;
+    let active = true;
+    setDevicesLoading(true);
+    void getAudioDevices()
+      .then((next) => {
+        if (!active) return;
+        setDevices(next);
+        setSelectedOutput((current) =>
+          current && next.outputs.some((device) => device.name === current)
+            ? current
+            : data.audio.available
+              ? data.audio.deviceName
+              : "",
+        );
+      })
+      .catch((reason) => {
+        if (active) setDeviceError(reason instanceof Error ? reason.message : String(reason));
+      })
+      .finally(() => {
+        if (active) setDevicesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [browser, data.audio.available, data.audio.deviceName]);
+
+  async function changeOutput(name: string) {
+    setSelectedOutput(name);
+    setSavingDevice(true);
+    setDeviceError(null);
+    try {
+      const info = await setOutputDevice(name || null);
+      setAudioInfo(info);
+      if (!info.available) setDeviceError(info.error ?? "输出设备不可用");
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingDevice(false);
+    }
+  }
 
   async function copyDiagnostics() {
     const payload = {
@@ -65,7 +118,7 @@ export function SettingsPage({
         <div className="page-header-copy">
           <span className="eyebrow">SETTINGS / LOCAL CONTROL</span>
           <h1>设置</h1>
-          <p>主题、兼容性、数据位置与版本信息集中在这里。</p>
+          <p>主题、音频设备、兼容性、数据位置与版本信息集中在这里。</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">v{data.appVersion}</span>
@@ -102,11 +155,85 @@ export function SettingsPage({
         {themeError ? <p className="inline-error">{themeError}</p> : null}
       </section>
 
+      <section className="panel settings-section settings-audio">
+        <div className="panel-head">
+          <div>
+            <span className="card-index">02 / AUDIO DEVICES</span>
+            <h2>音频设备</h2>
+          </div>
+          <Icon name="volume" size={18} />
+        </div>
+        <p className="panel-copy">
+          主输出可跟随 Windows 默认设备，或固定到某个扬声器/虚拟音频线。设备变化时音频线程会重建。
+        </p>
+        <div className="audio-device-grid">
+          <label className="device-field">
+            <span>主输出</span>
+            <select
+              value={selectedOutput}
+              onChange={(event) => void changeOutput(event.target.value)}
+              disabled={browser || savingDevice}
+              aria-label="主输出设备"
+            >
+              <option value="">跟随系统默认</option>
+              {devices.outputs.map((device) => (
+                <option key={device.name} value={device.name}>
+                  {device.name}
+                  {device.isVirtual ? " · 虚拟" : ""}
+                  {device.isDefault ? " · 默认" : ""}
+                </option>
+              ))}
+            </select>
+            <small>
+              当前：{audioInfo.available ? audioInfo.deviceName : "不可用"}
+              {audioInfo.available ? ` · ${audioInfo.sampleRate / 1000} kHz` : ""}
+            </small>
+          </label>
+          <div className="device-field">
+            <span>输入设备</span>
+            <div className="device-chip-list">
+              {devicesLoading ? (
+                <small>正在枚举设备…</small>
+              ) : devices.inputs.length === 0 ? (
+                <small>{browser ? "浏览器预览不枚举设备" : "未检测到输入设备"}</small>
+              ) : (
+                devices.inputs.map((device) => (
+                  <span key={device.name} className={`device-chip ${device.isVirtual ? "is-virtual" : ""}`}>
+                    {device.name}
+                    {device.isVirtual ? " · 虚拟" : ""}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+        <div className={`virtual-cable-status ${virtualInputs.length + virtualOutputs.length > 0 ? "is-found" : ""}`}>
+          <Icon name="shield" size={15} />
+          <div>
+            <strong>
+              {devicesLoading
+                ? "正在检测虚拟音频线…"
+                : virtualInputs.length + virtualOutputs.length > 0
+                  ? `检测到 ${virtualInputs.length + virtualOutputs.length} 个虚拟音频设备`
+                  : "未检测到虚拟音频线"}
+            </strong>
+            <span>
+              {devicesLoading
+                ? "枚举 Windows 输出与输入设备。"
+                : virtualInputs.length > 0
+                  ? `输入：${virtualInputs.map((device) => device.name).join(" / ")}`
+                  : "安装 VB-Audio Cable / VoiceMeeter 后可把 Auralis 输出作为麦克风输入；M3 只做检测与引导，不自动安装驱动。"}
+            </span>
+          </div>
+        </div>
+        {deviceError ? <p className="inline-error">{deviceError}</p> : null}
+      </section>
+
       <div className="settings-grid">
         <section className="panel">
           <div className="panel-head">
             <div>
-              <span className="card-index">02 / COMPATIBILITY</span>
+              <span className="card-index">03 / COMPATIBILITY</span>
               <h2>Windows 兼容性</h2>
             </div>
             <Icon name="shield" size={18} />
@@ -122,7 +249,7 @@ export function SettingsPage({
                   : "低于当前版本的最低支持要求"}
             </span>
             <span className="settings-os-note">
-              音频输出：{data.audio.available ? data.audio.deviceName : "当前不可用"}
+              音频输出：{audioInfo.available ? audioInfo.deviceName : "当前不可用"}
             </span>
           </div>
           <div className="settings-capabilities">
@@ -135,7 +262,7 @@ export function SettingsPage({
         <section className="panel">
           <div className="panel-head">
             <div>
-              <span className="card-index">03 / INSTALL</span>
+              <span className="card-index">04 / INSTALL</span>
               <h2>安装与卸载</h2>
             </div>
             <Icon name="download" size={18} />
@@ -172,7 +299,7 @@ export function SettingsPage({
       <section className="panel">
         <div className="panel-head">
           <div>
-            <span className="card-index">04 / DATA</span>
+            <span className="card-index">05 / DATA</span>
             <h2>本地数据</h2>
           </div>
           <span className="panel-meta">NO CLOUD</span>

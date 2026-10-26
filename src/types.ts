@@ -28,6 +28,17 @@ export interface AudioInfo {
   error: string | null;
 }
 
+export interface AudioDeviceInfo {
+  name: string;
+  isDefault: boolean;
+  isVirtual: boolean;
+}
+
+export interface AudioDevicesView {
+  outputs: AudioDeviceInfo[];
+  inputs: AudioDeviceInfo[];
+}
+
 export interface SoundView {
   id: string;
   path: string;
