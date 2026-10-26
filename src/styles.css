@@ -2275,6 +2275,42 @@ pre,
   opacity: 0.35;
 }
 
+.duplicate-notice {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px;
+  margin-top: 11px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 6px;
+  color: var(--faint);
+}
+
+.duplicate-notice > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.duplicate-notice strong {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.duplicate-notice span {
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.duplicate-notice .button {
+  width: 100%;
+}
+
 .library-tags {
   display: flex;
   flex-direction: column;

@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-10-26
+
+### Added
+
+- Duplicate-group resolution: keep one library entry, remove the other duplicate indexes and pad references without deleting any source file.
+- Duplicate count and inline "保留此文件" action in the library inspector.
+- Desktop QA covers resolving a 3-file duplicate group down to one retained entry.
+
+
 ## [0.12.0] - 2026-10-26
 
 ### Added

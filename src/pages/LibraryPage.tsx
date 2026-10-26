@@ -21,6 +21,7 @@ import {
   playSound,
   relocateSound,
   removeSound,
+  resolveDuplicates,
   scanDuplicates,
   setSoundCollection,
   setSoundTags,
@@ -386,6 +387,24 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       setScanning(false);
     }
   }, [refresh]);
+
+  const handleResolveDuplicates = useCallback(async () => {
+    if (!selected || !selected.duplicateGroup) return;
+    if (
+      !window.confirm(
+        `保留“${selected.sound.title}”，从媒体库移除同内容的其他 ${selected.duplicateCount - 1} 个索引？原始文件不会被删除。`,
+      )
+    ) {
+      return;
+    }
+    try {
+      await resolveDuplicates(selected.sound.id);
+      setMessage("已保留当前素材，同内容的其他索引已移除；原文件保持不变。");
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [refresh, selected]);
 
   const handleMoveCollection = useCallback(async (collectionId: string) => {
     if (!selected) return;
@@ -931,6 +950,18 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   <span className="tiny-label">SOURCE PATH</span>
                   <code title={selected.sound.path}>{selected.sound.path}</code>
                 </div>
+                {selected.duplicateGroup ? (
+                  <div className="duplicate-notice">
+                    <Icon name="hash" size={15} />
+                    <div>
+                      <strong>内容重复：{selected.duplicateCount} 个索引</strong>
+                      <span>只删除媒体库索引/槽位引用，不删除任何原始文件。</span>
+                    </div>
+                    <button type="button" className="button button-ghost" onClick={() => void handleResolveDuplicates()}>
+                      保留此文件
+                    </button>
+                  </div>
+                ) : null}
                 <div className="library-tags">
                   <span className="tiny-label">TAGS</span>
                   <div className="library-tag-list">

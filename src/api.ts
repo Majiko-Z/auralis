@@ -124,6 +124,11 @@ export async function importAudio(
   return invoke<ImportResult>("import_audio", { paths, assignSlots });
 }
 
+export async function resolveDuplicates(keepId: string): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持重复项处理");
+  return invoke<LibraryView>("resolve_duplicates", { keepId });
+}
+
 export async function scanDuplicates(): Promise<DuplicateScanResult> {
   if (!isTauriRuntime()) {
     throw new Error("浏览器预览不支持重复项扫描");

@@ -81,6 +81,7 @@ export interface LibrarySoundView {
   collectionId: string | null;
   tags: string[];
   duplicateGroup: string | null;
+  duplicateCount: number;
 }
 
 export interface LibraryView {

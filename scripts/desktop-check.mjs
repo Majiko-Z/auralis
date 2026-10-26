@@ -434,6 +434,22 @@ try {
     throw new Error(`Directory import failed: ${JSON.stringify(directoryImport)}`);
   }
 
+  const duplicateResolveCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const duplicates = await invoke("get_library", { query: "", filter: "duplicates" });
+    const keepId = duplicates.sounds[0]?.sound.id;
+    if (!keepId) return { before: 0, after: 0, groups: -1 };
+    const after = await invoke("resolve_duplicates", { keepId });
+    return {
+      before: duplicates.sounds.length,
+      after: after.total,
+      groups: after.duplicateGroups,
+    };
+  });
+  if (duplicateResolveCheck.before < 2 || duplicateResolveCheck.after !== 1 || duplicateResolveCheck.groups !== 0) {
+    throw new Error(`Duplicate resolution failed: ${JSON.stringify(duplicateResolveCheck)}`);
+  }
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -459,6 +475,7 @@ try {
     relocationCheck,
     duplicateCheck,
     directoryImportCount: directoryImport.imported,
+    duplicateResolveCheck,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
   };

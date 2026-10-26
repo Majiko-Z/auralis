@@ -50,6 +50,7 @@ pub struct LibrarySoundView {
     pub collection_id: Option<String>,
     pub tags: Vec<String>,
     pub duplicate_group: Option<String>,
+    pub duplicate_count: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -643,6 +644,27 @@ pub async fn scan_duplicates(state: State<'_, AppState>) -> Result<DuplicateScan
 }
 
 #[tauri::command]
+pub fn resolve_duplicates(
+    state: State<'_, AppState>,
+    keep_id: String,
+) -> Result<LibraryView, String> {
+    let fingerprints = state.fingerprints();
+    let keep = fingerprints
+        .get(&keep_id)
+        .ok_or_else(|| "该素材还没有内容指纹，请先扫描重复项".to_string())?;
+    let remove: Vec<String> = fingerprints
+        .values()
+        .filter(|fingerprint| fingerprint.hash == keep.hash)
+        .map(|fingerprint| fingerprint.sound_id.clone())
+        .filter(|id| id != &keep_id)
+        .collect();
+    if !remove.is_empty() {
+        state.remove_sounds(&remove)?;
+    }
+    Ok(library(&state, None, None, None, None, None))
+}
+
+#[tauri::command]
 pub fn clear_slot(state: State<'_, AppState>, slot: i64) -> Result<SoundboardView, String> {
     state.clear_slot(slot)?;
     Ok(board(&state))
@@ -745,6 +767,10 @@ fn library(
             (hash_counts.get(&fingerprint.hash).copied().unwrap_or(0) > 1)
                 .then(|| fingerprint.hash.clone())
         });
+        let duplicate_count = duplicate_group
+            .as_ref()
+            .and_then(|hash| hash_counts.get(hash).copied())
+            .unwrap_or(1);
         let matches_filter = match normalized_filter {
             "assigned" => slot.is_some(),
             "unassigned" => slot.is_none(),
@@ -774,6 +800,7 @@ fn library(
                 collection_id: sound.collection_id,
                 tags: sound_tags,
                 duplicate_group,
+                duplicate_count,
             });
         }
     }
