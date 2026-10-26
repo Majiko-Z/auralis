@@ -8,6 +8,21 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-26
+
+### Added
+
+- Output-device supervisor: the audio thread retries/reopens the default WASAPI endpoint every 2 seconds, reacts to stream errors, and detects default-device/signature changes.
+- `reconnect_audio` command and a "重新检测输出" action in the soundboard.
+- Live `AudioInfo` inside `PlaybackState`, so the UI updates device availability/name without restarting.
+- Desktop QA now exercises the reconnect/rebuild path and verifies a ready device afterward.
+
+### Changed
+
+- Audio playback now reports unavailable device changes instead of keeping a stale "ready" badge.
+- The audio thread keeps the app alive with a retry loop when no output device is present; it recovers when one appears.
+
+
 ## [0.3.0] - 2026-10-26
 
 ### Added

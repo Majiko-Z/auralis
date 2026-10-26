@@ -248,6 +248,17 @@ try {
   await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(artifacts, "desktop-hotkeys.png"), fullPage: false });
 
+  // Exercise the output rebuild control (also the path used after a device
+  // reset). The polled playback state must converge back to a ready device.
+  await page.locator(".audio-reconnect").click();
+  await page.waitForTimeout(1800);
+  const reconnectedAudio = await page.evaluate(async () => {
+    return window.__TAURI_INTERNALS__.invoke("get_playback_state");
+  });
+  if (!reconnectedAudio.audio?.available) {
+    throw new Error(`Audio reconnect failed: ${JSON.stringify(reconnectedAudio.audio)}`);
+  }
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -264,6 +275,7 @@ try {
     restoredClearedSound: restored,
     globalHotkeysStatus: globalHotkeyStatus,
     globalHotkeyTriggered: hotkeyTriggered,
+    reconnectedAudio: reconnectedAudio.audio,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

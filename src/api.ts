@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   BootstrapPayload,
   ImportResult,
+  AudioInfo,
   PlaybackState,
   SoundboardView,
   ThemeMode,
@@ -12,6 +13,16 @@ const BROWSER_SLOTS = Array.from({ length: 16 }, (_, slot) => ({ slot, sound: nu
 
 function emptyBoard(): SoundboardView {
   return { slots: BROWSER_SLOTS.map((slot) => ({ ...slot })), soundCount: 0 };
+}
+
+function browserAudio(): AudioInfo {
+  return {
+    available: false,
+    deviceName: "浏览器预览",
+    sampleRate: 0,
+    channels: 0,
+    error: "浏览器预览不打开音频设备",
+  };
 }
 
 function isTauriRuntime(): boolean {
@@ -53,13 +64,7 @@ function browserPreview(): BootstrapPayload {
       },
     ],
     theme: readStoredTheme(),
-    audio: {
-      available: false,
-      deviceName: "浏览器预览",
-      sampleRate: 0,
-      channels: 0,
-      error: "浏览器预览不打开音频设备",
-    },
+    audio: browserAudio(),
     soundboard: emptyBoard(),
     masterVolume: 1,
     globalHotkeysEnabled: false,
@@ -123,28 +128,28 @@ export async function playSound(id: string): Promise<PlaybackState> {
 
 export async function stopSound(id: string): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
-    return { audioAvailable: false, masterVolume: 1, voices: [] };
+    return { audioAvailable: false, masterVolume: 1, voices: [], audio: browserAudio() };
   }
   return invoke<PlaybackState>("stop_sound", { id });
 }
 
 export async function stopAll(): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
-    return { audioAvailable: false, masterVolume: 1, voices: [] };
+    return { audioAvailable: false, masterVolume: 1, voices: [], audio: browserAudio() };
   }
   return invoke<PlaybackState>("stop_all");
 }
 
 export async function getPlaybackState(): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
-    return { audioAvailable: false, masterVolume: 1, voices: [] };
+    return { audioAvailable: false, masterVolume: 1, voices: [], audio: browserAudio() };
   }
   return invoke<PlaybackState>("get_playback_state");
 }
 
 export async function setMasterVolume(volume: number): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
-    return { audioAvailable: false, masterVolume: volume, voices: [] };
+    return { audioAvailable: false, masterVolume: volume, voices: [], audio: browserAudio() };
   }
   return invoke<PlaybackState>("set_master_volume", { volume });
 }
@@ -154,6 +159,13 @@ export async function playSlot(slot: number): Promise<PlaybackState> {
     throw new Error("浏览器预览不打开音频设备");
   }
   return invoke<PlaybackState>("play_slot", { slot });
+}
+
+export async function reconnectAudio(): Promise<AudioInfo> {
+  if (!isTauriRuntime()) {
+    return browserAudio();
+  }
+  return invoke<AudioInfo>("reconnect_audio");
 }
 
 export async function setGlobalHotkeysEnabled(enabled: boolean): Promise<boolean> {

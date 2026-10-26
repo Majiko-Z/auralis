@@ -309,6 +309,12 @@ pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<Play
 }
 
 #[tauri::command]
+pub fn reconnect_audio(state: State<'_, AppState>) -> Result<AudioInfo, String> {
+    state.audio.reconnect()?;
+    Ok(state.audio.info())
+}
+
+#[tauri::command]
 pub fn set_global_hotkeys_enabled(
     state: State<'_, AppState>,
     enabled: bool,

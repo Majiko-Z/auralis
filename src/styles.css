@@ -1921,6 +1921,11 @@ pre,
   background: currentColor;
 }
 
+.audio-reconnect {
+  margin: -4px 0 12px;
+  font-size: 9px;
+}
+
 .audio-details {
   gap: 8px;
 }

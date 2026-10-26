@@ -59,6 +59,7 @@ export interface PlaybackState {
   audioAvailable: boolean;
   masterVolume: number;
   voices: ActiveVoice[];
+  audio: AudioInfo;
 }
 
 export interface ImportResult {

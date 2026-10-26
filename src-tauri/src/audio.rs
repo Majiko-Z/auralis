@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::path::Path;
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -85,6 +85,7 @@ pub struct PlaybackState {
     pub audio_available: bool,
     pub master_volume: f32,
     pub voices: Vec<ActiveVoice>,
+    pub audio: AudioInfo,
 }
 
 struct Voice {
@@ -224,18 +225,22 @@ impl Mixer {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+enum AudioControl {
+    Rebuild,
+    Shutdown,
+}
+
 struct AudioInner {
     mixer: Arc<Mutex<Mixer>>,
-    info: AudioInfo,
-    shutdown: Mutex<Option<Sender<()>>>,
+    info: Arc<Mutex<AudioInfo>>,
+    control: Option<Sender<AudioControl>>,
 }
 
 impl Drop for AudioInner {
     fn drop(&mut self) {
-        if let Ok(mut sender) = self.shutdown.lock() {
-            if let Some(sender) = sender.take() {
-                let _ = sender.send(());
-            }
+        if let Some(control) = &self.control {
+            let _ = control.send(AudioControl::Shutdown);
         }
     }
 }
@@ -248,70 +253,117 @@ pub struct AudioEngine {
 impl AudioEngine {
     pub fn start(master_volume: f32) -> Self {
         let mixer = Arc::new(Mutex::new(Mixer::new(48_000, 2, master_volume)));
-        match Self::start_stream(mixer.clone(), master_volume) {
-            Ok((info, shutdown)) => Self {
-                inner: Arc::new(AudioInner {
-                    mixer,
-                    info,
-                    shutdown: Mutex::new(Some(shutdown)),
-                }),
-            },
-            Err(error) => Self {
-                inner: Arc::new(AudioInner {
-                    mixer,
-                    info: AudioInfo {
-                        available: false,
-                        device_name: "未找到可用输出设备".to_string(),
-                        sample_rate: 48_000,
-                        channels: 2,
-                        error: Some(error),
-                    },
-                    shutdown: Mutex::new(None),
-                }),
-            },
+        let info = Arc::new(Mutex::new(unavailable_info("正在检测输出设备")));
+        let control = match Self::start_stream(mixer.clone(), info.clone()) {
+            Ok(control) => Some(control),
+            Err(error) => {
+                set_info(&info, unavailable_info(&error));
+                None
+            }
+        };
+        Self {
+            inner: Arc::new(AudioInner {
+                mixer,
+                info,
+                control,
+            }),
         }
     }
 
     fn start_stream(
         mixer: Arc<Mutex<Mixer>>,
-        master_volume: f32,
-    ) -> Result<(AudioInfo, Sender<()>), String> {
-        let (ready_tx, ready_rx) = mpsc::channel::<Result<AudioInfo, String>>();
-        let (shutdown_tx, shutdown_rx) = mpsc::channel::<()>();
+        info_store: Arc<Mutex<AudioInfo>>,
+    ) -> Result<Sender<AudioControl>, String> {
+        let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
+        let (control_tx, control_rx) = mpsc::channel::<AudioControl>();
+        let thread_control = control_tx.clone();
+        let thread_info = info_store.clone();
         std::thread::Builder::new()
             .name("auralis-audio-output".to_string())
             .spawn(move || {
-                let result = build_output_stream(mixer, master_volume);
-                match result {
-                    Ok((stream, info)) => {
-                        if let Err(error) = stream.play() {
-                            let _ = ready_tx.send(Err(format!("无法启动音频输出：{error}")));
-                            return;
+                let mut first = true;
+                loop {
+                    match build_output_stream(mixer.clone(), thread_control.clone()) {
+                        Ok((stream, info)) => {
+                            set_info(&thread_info, info.clone());
+                            if let Err(error) = stream.play() {
+                                let message = format!("无法启动音频输出：{error}");
+                                set_info(&thread_info, unavailable_info(&message));
+                                if first {
+                                    let _ = ready_tx.send(Err(message));
+                                    first = false;
+                                }
+                                let _ = control_rx.recv_timeout(Duration::from_secs(2));
+                                drop(stream);
+                                continue;
+                            }
+
+                            if first {
+                                let _ = ready_tx.send(Ok(()));
+                                first = false;
+                            }
+                            let signature = output_signature(&info);
+                            loop {
+                                match control_rx.recv_timeout(Duration::from_secs(2)) {
+                                    Ok(AudioControl::Shutdown) => return,
+                                    Ok(AudioControl::Rebuild) => break,
+                                    Err(RecvTimeoutError::Timeout) => {
+                                        if default_output_signature() != Some(signature.clone()) {
+                                            break;
+                                        }
+                                    }
+                                    Err(RecvTimeoutError::Disconnected) => return,
+                                }
+                            }
+                            drop(stream);
                         }
-                        let _ = ready_tx.send(Ok(info));
-                        let _ = shutdown_rx.recv();
-                        drop(stream);
-                    }
-                    Err(error) => {
-                        let _ = ready_tx.send(Err(error));
+                        Err(error) => {
+                            set_info(&thread_info, unavailable_info(&error));
+                            if first {
+                                let _ = ready_tx.send(Err(error));
+                                first = false;
+                            }
+                            match control_rx.recv_timeout(Duration::from_secs(2)) {
+                                Ok(AudioControl::Shutdown) => return,
+                                Err(RecvTimeoutError::Disconnected) => return,
+                                _ => {}
+                            }
+                        }
                     }
                 }
             })
             .map_err(|error| format!("无法创建音频线程：{error}"))?;
 
         match ready_rx.recv_timeout(Duration::from_secs(8)) {
-            Ok(Ok(info)) => Ok((info, shutdown_tx)),
-            Ok(Err(error)) => Err(error),
-            Err(error) => Err(format!("等待音频设备超时：{error}")),
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => set_info(&info_store, unavailable_info(&error)),
+            Err(error) => set_info(
+                &info_store,
+                unavailable_info(&format!("等待音频设备超时：{error}")),
+            ),
         }
+        Ok(control_tx)
     }
 
     pub fn info(&self) -> AudioInfo {
-        self.inner.info.clone()
+        self.inner
+            .info
+            .lock()
+            .map(|info| info.clone())
+            .unwrap_or_else(|_| unavailable_info("音频状态不可用"))
     }
 
     pub fn available(&self) -> bool {
-        self.inner.info.available
+        self.info().available
+    }
+
+    pub fn reconnect(&self) -> Result<(), String> {
+        self.inner
+            .control
+            .as_ref()
+            .ok_or_else(|| "音频线程不可用".to_string())?
+            .send(AudioControl::Rebuild)
+            .map_err(|_| "音频线程已停止".to_string())
     }
 
     pub fn cache_sound(&self, id: &str, sound: SoundData) -> Result<(), String> {
@@ -330,10 +382,9 @@ impl AudioEngine {
         path: &Path,
         master_volume: f32,
     ) -> Result<PlaybackState, String> {
-        if !self.available() {
-            return Err(self
-                .inner
-                .info
+        let info = self.info();
+        if !info.available {
+            return Err(info
                 .error
                 .clone()
                 .unwrap_or_else(|| "没有可用的音频输出设备".to_string()));
@@ -362,7 +413,7 @@ impl AudioEngine {
             .map_err(|_| "音频混音器不可用".to_string())?;
         mixer.set_master_volume(master_volume);
         mixer.play(id).map_err(|error| error.to_string())?;
-        Ok(mixer.snapshot(self.available()))
+        Ok(mixer.snapshot(info))
     }
 
     pub fn stop_sound(&self, id: &str) -> Result<PlaybackState, String> {
@@ -372,7 +423,7 @@ impl AudioEngine {
             .lock()
             .map_err(|_| "音频混音器不可用".to_string())?;
         mixer.stop(id);
-        Ok(mixer.snapshot(self.available()))
+        Ok(mixer.snapshot(self.info()))
     }
 
     pub fn stop_all(&self) -> Result<PlaybackState, String> {
@@ -382,7 +433,7 @@ impl AudioEngine {
             .lock()
             .map_err(|_| "音频混音器不可用".to_string())?;
         mixer.stop_all();
-        Ok(mixer.snapshot(self.available()))
+        Ok(mixer.snapshot(self.info()))
     }
 
     pub fn set_master_volume(&self, volume: f32) -> Result<PlaybackState, String> {
@@ -392,20 +443,58 @@ impl AudioEngine {
             .lock()
             .map_err(|_| "音频混音器不可用".to_string())?;
         mixer.set_master_volume(volume);
-        Ok(mixer.snapshot(self.available()))
+        Ok(mixer.snapshot(self.info()))
     }
 
     pub fn state(&self) -> PlaybackState {
+        let info = self.info();
         self.inner
             .mixer
             .lock()
-            .map(|mixer| mixer.snapshot(self.available()))
+            .map(|mixer| mixer.snapshot(info.clone()))
             .unwrap_or_else(|_| PlaybackState {
-                audio_available: self.available(),
+                audio_available: info.available,
                 master_volume: 1.0,
                 voices: Vec::new(),
+                audio: info,
             })
     }
+}
+
+fn set_info(store: &Arc<Mutex<AudioInfo>>, info: AudioInfo) {
+    if let Ok(mut guard) = store.lock() {
+        *guard = info;
+    }
+}
+
+fn unavailable_info(error: &str) -> AudioInfo {
+    AudioInfo {
+        available: false,
+        device_name: "未找到可用输出设备".to_string(),
+        sample_rate: 48_000,
+        channels: 2,
+        error: Some(error.to_string()),
+    }
+}
+
+fn output_signature(info: &AudioInfo) -> String {
+    format!(
+        "{}|{}|{}",
+        info.device_name, info.sample_rate, info.channels
+    )
+}
+
+fn default_output_signature() -> Option<String> {
+    let host = cpal::default_host();
+    let device = host.default_output_device()?;
+    let name = device.name().ok()?;
+    let config = device.default_output_config().ok()?;
+    Some(format!(
+        "{}|{}|{}",
+        name,
+        config.sample_rate().0,
+        config.channels()
+    ))
 }
 
 impl Mixer {
@@ -413,9 +502,9 @@ impl Mixer {
         self.master_volume = volume.clamp(0.0, 1.0);
     }
 
-    fn snapshot(&self, audio_available: bool) -> PlaybackState {
+    fn snapshot(&self, audio: AudioInfo) -> PlaybackState {
         PlaybackState {
-            audio_available,
+            audio_available: audio.available,
             master_volume: self.master_volume,
             voices: self
                 .voices
@@ -428,13 +517,14 @@ impl Mixer {
                     })
                 })
                 .collect(),
+            audio,
         }
     }
 }
 
 fn build_output_stream(
     mixer: Arc<Mutex<Mixer>>,
-    master_volume: f32,
+    control: Sender<AudioControl>,
 ) -> Result<(Stream, AudioInfo), String> {
     let host = cpal::default_host();
     let device = host
@@ -451,15 +541,16 @@ fn build_output_stream(
     if let Ok(mut guard) = mixer.lock() {
         guard.output_rate = output_rate.max(1) as f64;
         guard.output_channels = output_channels.max(1) as usize;
-        guard.set_master_volume(master_volume);
     }
 
     let error_mixer = mixer.clone();
+    let error_control = control.clone();
     let err_fn = move |error| {
         if let Ok(mut guard) = error_mixer.lock() {
             guard.voices.clear();
         }
         eprintln!("Auralis audio output error: {error}");
+        let _ = error_control.send(AudioControl::Rebuild);
     };
 
     let stream = match sample_format {
@@ -756,7 +847,7 @@ mod tests {
         let mut output = vec![0.0f32; frames * 2];
         mixer.render(&mut output);
         assert!(output.iter().any(|sample| sample.abs() > 0.1));
-        assert!(mixer.snapshot(true).voices.is_empty());
+        assert!(mixer.snapshot(unavailable_info("test")).voices.is_empty());
     }
 
     #[test]

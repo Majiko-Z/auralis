@@ -8,6 +8,7 @@ import {
   isDesktopRuntime,
   pickAudioFiles,
   playSound,
+  reconnectAudio,
   setMasterVolume,
   stopAll,
   stopSound,
@@ -24,8 +25,8 @@ interface SoundboardProps {
   globalHotkeySettingError: string | null;
 }
 
-function emptyPlayback(volume = 1): PlaybackState {
-  return { audioAvailable: false, masterVolume: volume, voices: [] };
+function emptyPlayback(volume: number, audio: BootstrapPayload["audio"]): PlaybackState {
+  return { audioAvailable: audio.available, masterVolume: volume, voices: [], audio };
 }
 
 function formatDuration(ms: number): string {
@@ -67,8 +68,9 @@ export function SoundboardPage({
   const desktop = isDesktopRuntime();
   const [board, setBoard] = useState<SoundboardView>(data.soundboard);
   const [playback, setPlayback] = useState<PlaybackState>(
-    emptyPlayback(data.masterVolume),
+    emptyPlayback(data.masterVolume, data.audio),
   );
+  const [reconnecting, setReconnecting] = useState(false);
   const [volume, setVolume] = useState(Math.round(data.masterVolume * 100));
   const volumeTouched = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -182,6 +184,20 @@ export function SoundboardPage({
     [desktop, preparingId],
   );
 
+  const handleReconnect = useCallback(async () => {
+    if (!desktop) return;
+    setReconnecting(true);
+    try {
+      const info = await reconnectAudio();
+      setPlayback((current) => ({ ...current, audio: info, audioAvailable: info.available }));
+      setMessage(info.available ? "已重新检测输出设备。" : info.error ?? "仍未找到输出设备。");
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setReconnecting(false);
+    }
+  }, [desktop]);
+
   const handleStopAll = useCallback(async () => {
     if (!desktop) return;
     try {
@@ -222,7 +238,7 @@ export function SoundboardPage({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [board.slots, handlePlay]);
 
-  const audio = data.audio;
+  const audio = playback.audio;
   const outputAvailable = audio.available;
 
   return (
@@ -354,6 +370,15 @@ export function SoundboardPage({
               <span className="audio-dot" />
               {outputAvailable ? "设备已就绪" : "设备不可用"}
             </div>
+            <button
+              type="button"
+              className="text-link audio-reconnect"
+              onClick={() => void handleReconnect()}
+              disabled={!desktop || reconnecting}
+            >
+              <Icon name="refresh" size={12} />
+              {reconnecting ? "正在检测…" : "重新检测输出"}
+            </button>
             <dl className="data-list audio-details">
               <div>
                 <dt>设备</dt>
