@@ -167,6 +167,7 @@ export interface BootstrapPayload {
   masterVolume: number;
   globalHotkeysEnabled: boolean;
   voice: VoiceStatus;
+  onboardingSeen: boolean;
   storageReady: boolean;
   storageError: string | null;
   warnings: string[];

@@ -215,6 +215,22 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn onboarding_seen(&self) -> Result<bool, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'onboarding_seen'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref() == Some("true"))
+    }
+
+    pub fn set_onboarding_seen(&self, seen: bool) -> Result<(), StorageError> {
+        self.set_setting("onboarding_seen", if seen { "true" } else { "false" })
+    }
+
     pub fn theme(&self) -> Result<String, StorageError> {
         let value: Option<String> = self
             .conn

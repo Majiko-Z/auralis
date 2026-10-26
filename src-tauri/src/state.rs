@@ -149,6 +149,22 @@ impl AppState {
         }
     }
 
+    pub fn onboarding_seen(&self) -> bool {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|storage| {
+                storage
+                    .as_ref()
+                    .and_then(|store| store.onboarding_seen().ok())
+            })
+            .unwrap_or(false)
+    }
+
+    pub fn set_onboarding_seen(&self, seen: bool) -> Result<(), String> {
+        self.with_store(|store| store.set_onboarding_seen(seen))
+    }
+
     pub fn theme(&self) -> String {
         self.storage
             .lock()

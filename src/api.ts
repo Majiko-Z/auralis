@@ -81,6 +81,7 @@ function browserPreview(): BootstrapPayload {
       soundboardSend: true,
       audio: browserAudio(),
     },
+    onboardingSeen: true,
     paths: {
       dataRoot: "浏览器预览不写入本地数据",
       database: "—",
@@ -340,6 +341,11 @@ export async function reconnectAudio(): Promise<AudioInfo> {
     return browserAudio();
   }
   return invoke<AudioInfo>("reconnect_audio");
+}
+
+export async function setOnboardingSeen(seen: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("set_onboarding_seen", { seen });
 }
 
 export async function setGlobalHotkeysEnabled(enabled: boolean): Promise<boolean> {

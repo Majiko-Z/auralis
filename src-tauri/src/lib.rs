@@ -38,6 +38,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
             commands::set_theme,
+            commands::set_onboarding_seen,
             commands::get_soundboard,
             commands::get_library,
             commands::assign_sound_slot,

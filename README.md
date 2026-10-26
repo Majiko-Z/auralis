@@ -7,12 +7,12 @@
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
 ![状态](https://img.shields.io/badge/status-M2.4%20card%20and%20relocation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.18.0-38E0C0)
+![版本](https://img.shields.io/badge/version-0.19.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
 
-**M3 设备/路由/占用/延迟已接入。**
+**M3 设备/路由/占用/延迟已接入；M4 首启引导完成。**
 
 已经具备：
 
@@ -39,6 +39,7 @@
 - 音效板可单独关闭“发送到语音输出”；虚拟麦克风就绪卡提示应选择的录音设备。
 - 设备占用页：Windows Core Audio 会话、进程/PID、状态、系统声音，5 秒刷新。
 - 语音输出延迟补偿 0–500ms，主输出不受影响。
+- M4 首启引导：导入、输出、快捷键三步，可跳转媒体库/音频设置，关闭后持久化。
 - 单实例保护：重复启动只聚焦已有窗口，避免多个实例重复注册热键或写数据库。
 - SQLite schema v3：collections/tags/FTS 与 v1/v2 迁移。
 - Symphonia 解码 WAV / MP3 / FLAC / OGG / M4A(AAC)，默认输出通过 cpal 的 WASAPI 后端播放；文件只引用路径。
@@ -52,7 +53,7 @@
 
 M1 尚未包含可重映射热键、每槽裁剪/淡入淡出；这些在后续批次继续。
 
-![M3 设备占用（真实 Tauri 桌面运行时）](docs/assets/app-device-usage.png)
+![M4 首次启动引导（真实 Tauri 桌面运行时）](docs/assets/app-onboarding.png)
 
 ![Auralis M1 音效板（真实 Tauri 桌面运行时，已导入 1 个音效）](docs/assets/app-soundboard-desktop.png)
 
@@ -89,6 +90,7 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 | 音效板源路由开关 / 虚拟麦引导 | ✅ 0.16 | ✅ 0.16 |
 | 扬声器/麦克风设备占用（默认端点） | ✅ 0.17 | ✅ 0.17 |
 | 语音输出延迟补偿 | ✅ 0.18 | ✅ 0.18 |
+| 首启引导 | ✅ 0.19 | ✅ 0.19 |
 | 源矩阵 / 延迟补偿 | ⏳ M3 | ⏳ M3 |
 | 系统整体回环采集 | ⏳ M3 | ⏳ M3 |
 | **按应用/进程树回环采集** | ❌ | ⏳ M3（≥ 22H2） |
@@ -164,6 +166,8 @@ npm run install:smoke
 | [M2.5 交叉审查](docs/21-m2-5-cross-review.md) | 导入切片风险与 M2.5 余项 |
 | [M3 设备层 QA](docs/22-qa-m3-devices.md) | 输出/输入枚举、主输出选择、虚拟音频线检测 |
 | [M3 设备层交叉审查](docs/23-m3-device-cross-review.md) | 设备层风险与 M3 路由/采集余项 |
+| [M4 首启引导 QA](docs/24-qa-m4-onboarding.md) | 首启三步、跳转与持久化 |
+| [M4 首启引导交叉审查](docs/25-m4-onboarding-cross-review.md) | 引导风险与 M4 余项 |
 | [可视化 UI 概念稿](design/ui-concept.html) | 可交互的桌面端高保真概念界面（浏览器打开） |
 | [黑白工业印花图标](design/icon-showcase.html) | `Ψ×` 印刷徽记、反白版、套准线、条码与尺寸展示 |
 | [架构决策记录](docs/adr/) | 关键技术取舍的上下文与后果 |
@@ -200,7 +204,8 @@ auralis/
 
 1. M2.5 余项：文件系统监视/自动重定位、重复处理撤销、10k 连续帧率、多级分区/拖拽、视频/FFmpeg。
 2. M3：麦克风/应用/系统源矩阵、自适应漂移、系统 loopback、应用采集、虚拟麦克风实际注入。
-3. M1.1 并行：可重映射热键、每槽裁剪/淡入淡出、100 文件/30 分钟压力测试。
+3. M4：命令面板、国际化、完整无障碍、设置页重看引导。
+4. M1.1 并行：可重映射热键、每槽裁剪/淡入淡出、100 文件/30 分钟压力测试。
 
 ## 许可
 

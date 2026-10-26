@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-10-26
+
+### Added
+
+- M4 first-run onboarding with three steps: import audio, choose output, learn hotkeys.
+- Onboarding is persisted in SQLite; desktop QA dismisses it on a fresh data root.
+- Onboarding can jump directly to the library or audio settings.
+
+
 ## [0.18.0] - 2026-10-26
 
 ### Added

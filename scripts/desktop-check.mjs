@@ -115,6 +115,14 @@ try {
     throw new Error(`Expected real Windows system label, got: ${boot.runtime}`);
   }
 
+  const onboardingVisible = await page.locator(".onboarding-overlay").isVisible();
+  if (!onboardingVisible) {
+    throw new Error("First-run onboarding did not appear on a fresh data root.");
+  }
+  await page.screenshot({ path: path.join(artifacts, "desktop-onboarding.png"), fullPage: false });
+  await page.locator(".onboarding-close").click();
+  await page.locator(".onboarding-overlay").waitFor({ state: "detached" });
+
   const initialLayout = await page.evaluate(() => {
     const main = document.querySelector(".main-scroll");
     const pageEl = document.querySelector(".page");
@@ -528,6 +536,7 @@ try {
     runtimeLabel: boot.runtime,
     initialTheme: boot.dataTheme,
     initialLayout,
+    onboardingVisible,
     persistedTheme: persisted.theme,
     desktopFallbackDetected: boot.bodyText.includes("浏览器预览"),
     audioImported: importResult.imported,

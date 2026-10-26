@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapPayload, PageId } from "./types";
-import { loadBootstrap, setGlobalHotkeysEnabled } from "./api";
+import { isDesktopRuntime, loadBootstrap, setGlobalHotkeysEnabled, setOnboardingSeen } from "./api";
 import { pageMeta } from "./lib/pages";
 import { useTheme } from "./hooks/useTheme";
 import { useGlobalHotkeys } from "./hooks/useGlobalHotkeys";
@@ -13,6 +13,7 @@ import { LibraryPage } from "./pages/LibraryPage";
 import { DevicesPage } from "./pages/DevicesPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { Icon } from "./components/Icon";
+import { Onboarding } from "./components/Onboarding";
 
 type LoadState =
   | { status: "loading" }
@@ -66,6 +67,9 @@ export default function App() {
 
 function Workspace({ data }: { data: BootstrapPayload }) {
   const [page, setPage] = useState<PageId>("overview");
+  const [onboarding, setOnboarding] = useState(
+    isDesktopRuntime() && !data.onboardingSeen,
+  );
   const [globalHotkeysEnabled, setGlobalHotkeysEnabledState] = useState(
     data.globalHotkeysEnabled,
   );
@@ -115,6 +119,12 @@ function Workspace({ data }: { data: BootstrapPayload }) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const finishOnboarding = useCallback((destination?: PageId) => {
+    setOnboarding(false);
+    void setOnboardingSeen(true);
+    if (destination) setPage(destination);
   }, []);
 
   const meta = pageMeta(page);
@@ -176,6 +186,7 @@ function Workspace({ data }: { data: BootstrapPayload }) {
           )}
         </main>
       </div>
+      {onboarding ? <Onboarding onFinish={finishOnboarding} /> : null}
     </div>
   );
 }

@@ -113,6 +113,7 @@ pub struct BootstrapPayload {
     pub soundboard: SoundboardView,
     pub master_volume: f32,
     pub global_hotkeys_enabled: bool,
+    pub onboarding_seen: bool,
     pub voice: VoiceStatus,
 }
 
@@ -144,6 +145,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         soundboard,
         master_volume: state.audio.state().master_volume,
         global_hotkeys_enabled: state.global_hotkeys_enabled(),
+        onboarding_seen: state.onboarding_seen(),
         voice: state.voice_status(),
     }
 }
@@ -151,6 +153,11 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
 #[tauri::command]
 pub fn set_theme(state: State<'_, AppState>, theme: String) -> Result<(), String> {
     state.set_theme(&theme)
+}
+
+#[tauri::command]
+pub fn set_onboarding_seen(state: State<'_, AppState>, seen: bool) -> Result<(), String> {
+    state.set_onboarding_seen(seen)
 }
 
 #[tauri::command]
