@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-10-26
+
+### Added
+
+- M3 device occupancy: Windows Core Audio session enumeration for default render/capture endpoints.
+- Device occupancy page with application names, PID, direction, session state, system-sounds marker, live refresh and privacy/boundary note.
+- Sessions are filtered to exclude Auralis itself; metadata only, no audio content.
+- Rust smoke test enumerates real Windows audio sessions.
+
+
 ## [0.16.0] - 2026-10-26
 
 ### Added

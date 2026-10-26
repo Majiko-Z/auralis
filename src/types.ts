@@ -34,6 +34,15 @@ export interface AudioDeviceInfo {
   isVirtual: boolean;
 }
 
+export interface AudioSessionInfo {
+  direction: "output" | "input" | string;
+  device: string;
+  pid: number;
+  processName: string;
+  state: "active" | "inactive" | "expired" | "unknown" | string;
+  systemSounds: boolean;
+}
+
 export interface AudioDevicesView {
   outputs: AudioDeviceInfo[];
   inputs: AudioDeviceInfo[];

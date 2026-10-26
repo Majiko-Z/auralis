@@ -10,6 +10,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SoundboardPage } from "./pages/SoundboardPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { DevicesPage } from "./pages/DevicesPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { Icon } from "./components/Icon";
 
@@ -159,6 +160,8 @@ function Workspace({ data }: { data: BootstrapPayload }) {
             />
           ) : page === "library" ? (
             <LibraryPage data={data} />
+          ) : page === "device-usage" ? (
+            <DevicesPage />
           ) : meta ? (
             <PlaceholderPage meta={meta} data={data} onNavigate={navigate} />
           ) : (

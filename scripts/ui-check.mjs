@@ -215,6 +215,32 @@ try {
         path: path.join(artifacts, `${theme}-${size.width}-library.png`),
         fullPage: false,
       });
+
+      await page.locator(".nav-item").filter({ hasText: "设备占用" }).click();
+      await page.locator(".devices-page").waitFor();
+      const devicesLayout = await page.evaluate(() => {
+        const main = document.querySelector(".main-scroll");
+        const pageEl = document.querySelector(".devices-page");
+        const columns = document.querySelector(".session-columns");
+        return {
+          mainOverflow: main ? main.scrollWidth > main.clientWidth + 1 : true,
+          pageOverflow: pageEl ? pageEl.scrollWidth > pageEl.clientWidth + 1 : true,
+          columnsOverflow: columns ? columns.scrollWidth > columns.clientWidth + 1 : false,
+          pageRight: pageEl?.getBoundingClientRect().right ?? 0,
+          viewportWidth: window.innerWidth,
+        };
+      });
+      checks.push({ theme, size, view: "devices", layout: devicesLayout });
+      if (devicesLayout.mainOverflow || devicesLayout.pageOverflow || devicesLayout.columnsOverflow) {
+        failures.push(`${theme}/${size.width}/devices: horizontal overflow ${JSON.stringify(devicesLayout)}`);
+      }
+      if (devicesLayout.pageRight > devicesLayout.viewportWidth + 1) {
+        failures.push(`${theme}/${size.width}/devices: content beyond viewport ${JSON.stringify(devicesLayout)}`);
+      }
+      await page.screenshot({
+        path: path.join(artifacts, `${theme}-${size.width}-devices.png`),
+        fullPage: false,
+      });
     }
   }
 

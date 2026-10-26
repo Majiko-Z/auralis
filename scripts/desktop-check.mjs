@@ -502,6 +502,17 @@ try {
     throw new Error(`Audio device inventory/selection failed: ${JSON.stringify(deviceCheck)}`);
   }
 
+  const audioSessions = await page.evaluate(async () => {
+    return window.__TAURI_INTERNALS__.invoke("get_audio_sessions");
+  });
+  if (!Array.isArray(audioSessions)) {
+    throw new Error(`Audio sessions were not returned as an array: ${JSON.stringify(audioSessions)}`);
+  }
+  await page.locator(".nav-item").filter({ hasText: "设备占用" }).click();
+  await page.locator(".devices-page").waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(artifacts, "desktop-device-usage.png"), fullPage: false });
+
   await page.locator(".nav-item").filter({ hasText: "设置" }).click();
   await page.locator(".settings-audio").waitFor();
   await page.waitForTimeout(300);
@@ -536,6 +547,7 @@ try {
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
     deviceCheck,
+    audioSessions,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

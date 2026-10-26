@@ -6,6 +6,7 @@ import type {
   LibraryView,
   AudioDevicesView,
   AudioInfo,
+  AudioSessionInfo,
   PlaybackState,
   SoundboardView,
   VoiceStatus,
@@ -311,6 +312,11 @@ export async function configureVoice(
 export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceStatus> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
   return invoke<VoiceStatus>("set_soundboard_voice_send", { enabled });
+}
+
+export async function getAudioSessions(): Promise<AudioSessionInfo[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AudioSessionInfo[]>("get_audio_sessions");
 }
 
 export async function getAudioDevices(): Promise<AudioDevicesView> {

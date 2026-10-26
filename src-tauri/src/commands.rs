@@ -515,6 +515,13 @@ pub fn configure_voice(
 }
 
 #[tauri::command]
+pub async fn get_audio_sessions() -> Result<Vec<crate::occupancy::AudioSessionInfo>, String> {
+    tauri::async_runtime::spawn_blocking(crate::occupancy::audio_sessions)
+        .await
+        .map_err(|error| format!("设备占用线程失败：{error}"))?
+}
+
+#[tauri::command]
 pub fn get_audio_devices() -> AudioDevicesView {
     list_audio_devices()
 }

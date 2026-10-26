@@ -1,6 +1,7 @@
 mod audio;
 pub mod cleanup;
 mod commands;
+mod occupancy;
 mod paths;
 mod platform;
 mod state;
@@ -61,6 +62,7 @@ pub fn run() {
             commands::get_playback_state,
             commands::reconnect_audio,
             commands::get_audio_devices,
+            commands::get_audio_sessions,
             commands::set_output_device,
             commands::get_voice_status,
             commands::configure_voice,
