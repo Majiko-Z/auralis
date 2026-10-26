@@ -128,6 +128,7 @@ export async function getLibrary(
   filter = "all",
   collectionId: string | null = null,
   tag: string | null = null,
+  sort = "recent",
 ): Promise<LibraryView> {
   if (!isTauriRuntime()) {
     return {
@@ -145,6 +146,7 @@ export async function getLibrary(
     filter,
     collectionId,
     tag,
+    sort,
   });
 }
 
@@ -164,6 +166,27 @@ export async function setSoundCollection(
 ): Promise<LibraryView> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
   return invoke<LibraryView>("set_sound_collection", { soundId, collectionId });
+}
+
+export async function batchMoveSounds(
+  soundIds: string[],
+  collectionId: string | null,
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持批量移动");
+  return invoke<LibraryView>("batch_move_sounds", { soundIds, collectionId });
+}
+
+export async function batchAddTags(
+  soundIds: string[],
+  tags: string[],
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持批量标签");
+  return invoke<LibraryView>("batch_add_tags", { soundIds, tags });
+}
+
+export async function batchRemoveSounds(soundIds: string[]): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持批量移除");
+  return invoke<LibraryView>("batch_remove_sounds", { soundIds });
 }
 
 export async function setSoundTags(

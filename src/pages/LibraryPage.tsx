@@ -7,6 +7,9 @@ import type {
 } from "../types";
 import {
   assignSoundSlot,
+  batchAddTags,
+  batchMoveSounds,
+  batchRemoveSounds,
   createCollection,
   deleteCollection,
   getLibrary,
@@ -72,6 +75,10 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [slotToAssign, setSlotToAssign] = useState(0);
   const [collectionFilter, setCollectionFilter] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [sort, setSort] = useState("recent");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchCollection, setBatchCollection] = useState("");
+  const [batchTag, setBatchTag] = useState("");
   const [newCollection, setNewCollection] = useState("");
   const [creatingCollection, setCreatingCollection] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
@@ -92,10 +99,15 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (!desktop) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      void getLibrary(query, filter, collectionFilter, tagFilter)
+      void getLibrary(query, filter, collectionFilter, tagFilter, sort)
         .then((next) => {
           if (!active) return;
           setLibrary(next);
+          setSelectedIds((current) => {
+            const visible = new Set(next.sounds.map((item) => item.sound.id));
+            const filtered = new Set([...current].filter((id) => visible.has(id)));
+            return filtered.size === current.size ? current : filtered;
+          });
           setSelectedId((current) => {
             if (current && next.sounds.some((item) => item.sound.id === current)) {
               return current;
@@ -111,7 +123,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [collectionFilter, desktop, filter, query, refreshTick, tagFilter]);
+  }, [collectionFilter, desktop, filter, query, refreshTick, sort, tagFilter]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -270,6 +282,67 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     }
   }, [refresh, selected, tagFilter]);
 
+  const toggleBatch = useCallback((id: string) => {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleAllVisible = useCallback(() => {
+    setSelectedIds((current) => {
+      const all = library.sounds.map((item) => item.sound.id);
+      const every = all.length > 0 && all.every((id) => current.has(id));
+      return every ? new Set() : new Set(all);
+    });
+  }, [library.sounds]);
+
+  const handleBatchMove = useCallback(async () => {
+    if (selectedIds.size === 0) return;
+    try {
+      await batchMoveSounds([...selectedIds], batchCollection || null);
+      setMessage(`已移动 ${selectedIds.size} 个素材。`);
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [batchCollection, refresh, selectedIds]);
+
+  const handleBatchTag = useCallback(async () => {
+    const tags = batchTag
+      .split(/[,\s，]+/)
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+    if (selectedIds.size === 0 || tags.length === 0) return;
+    try {
+      await batchAddTags([...selectedIds], tags);
+      setBatchTag("");
+      setMessage(`已为 ${selectedIds.size} 个素材添加标签。`);
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [batchTag, refresh, selectedIds]);
+
+  const handleBatchRemove = useCallback(async () => {
+    if (selectedIds.size === 0) return;
+    if (!window.confirm(`从媒体库移除 ${selectedIds.size} 个素材？原始文件不会被删除。`)) return;
+    try {
+      await batchRemoveSounds([...selectedIds]);
+      setSelectedIds(new Set());
+      setMessage(`已移除 ${selectedIds.size} 个素材，原始文件保持不变。`);
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [refresh, selectedIds]);
+
+  const allVisibleSelected =
+    library.sounds.length > 0 &&
+    library.sounds.every((item) => selectedIds.has(item.sound.id));
+
   const empty = library.sounds.length === 0;
 
   return (
@@ -334,6 +407,14 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             </button>
           ))}
         </div>
+        <label className="library-sort">
+          <span>排序</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="媒体库排序">
+            <option value="recent">最近加入</option>
+            <option value="title">标题 A–Z</option>
+            <option value="duration">时长</option>
+          </select>
+        </label>
         <button
           type="button"
           className="button button-primary library-import"
@@ -424,6 +505,58 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
       ) : null}
 
+      {selectedIds.size > 0 ? (
+        <div className="batch-bar" role="region" aria-label="批量操作">
+          <div className="batch-count">
+            <strong>{selectedIds.size}</strong>
+            <span>已选</span>
+            <button type="button" onClick={toggleAllVisible}>
+              {allVisibleSelected ? "取消全选" : "全选可见"}
+            </button>
+            <button type="button" onClick={() => setSelectedIds(new Set())}>
+              清除
+            </button>
+          </div>
+          <div className="batch-actions">
+            <select
+              value={batchCollection}
+              onChange={(event) => setBatchCollection(event.target.value)}
+              aria-label="批量移动到分区"
+            >
+              <option value="">未分类</option>
+              {library.collections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="button button-ghost" onClick={() => void handleBatchMove()}>
+              移动
+            </button>
+            <form
+              className="batch-tag-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleBatchTag();
+              }}
+            >
+              <input
+                value={batchTag}
+                onChange={(event) => setBatchTag(event.target.value)}
+                placeholder="批量标签，逗号分隔"
+                aria-label="批量标签"
+              />
+              <button type="submit" className="button button-ghost" disabled={!batchTag.trim()}>
+                加标签
+              </button>
+            </form>
+            <button type="button" className="button button-ghost batch-remove" onClick={() => void handleBatchRemove()}>
+              移除
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div className="library-stats">
         <span>{library.total} 个素材</span>
         <span>{library.assigned} 个已分配</span>
@@ -450,8 +583,10 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                 key={item.sound.id}
                 item={item}
                 selected={item.sound.id === selectedId}
+                batchSelected={selectedIds.has(item.sound.id)}
                 active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
                 onSelect={() => setSelectedId(item.sound.id)}
+                onToggleBatch={() => toggleBatch(item.sound.id)}
               />
             ))
           )}
@@ -595,21 +730,41 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 function LibraryRow({
   item,
   selected,
+  batchSelected,
   active,
   onSelect,
+  onToggleBatch,
 }: {
   item: LibrarySoundView;
   selected: boolean;
+  batchSelected: boolean;
   active: boolean;
   onSelect: () => void;
+  onToggleBatch: () => void;
 }) {
   const peaks = waveform(item.sound.peaks);
   return (
-    <button
-      type="button"
-      className={`library-row ${selected ? "is-selected" : ""} ${active ? "is-active" : ""} ${item.sound.missing ? "is-missing" : ""}`}
+    <div
+      className={`library-row ${selected ? "is-selected" : ""} ${batchSelected ? "is-batch-selected" : ""} ${active ? "is-active" : ""} ${item.sound.missing ? "is-missing" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
     >
+      <label className="library-row-check" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="checkbox"
+          checked={batchSelected}
+          onChange={onToggleBatch}
+          aria-label={`选择 ${item.sound.title}`}
+        />
+      </label>
       <span className="library-row-wave" aria-hidden="true">
         {peaks.map((peak, index) => (
           <span key={index} style={{ height: `${Math.max(4, peak * 100)}%` }} />
@@ -623,6 +778,6 @@ function LibraryRow({
         {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
       </span>
       {active ? <span className="library-row-live" aria-label="正在播放" /> : null}
-    </button>
+    </div>
   );
 }

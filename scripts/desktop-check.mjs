@@ -315,15 +315,45 @@ try {
     throw new Error(`Library import/assign/search failed: ${JSON.stringify(libraryCheck)}`);
   }
 
+  const batchCheck = await page.evaluate(async ({ collectionId }) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const all = await invoke("get_library", { query: "", filter: "all" });
+    const ids = all.sounds.map((item) => item.sound.id);
+    const moved = await invoke("batch_move_sounds", { soundIds: ids, collectionId });
+    const tagged = await invoke("batch_add_tags", { soundIds: ids, tags: ["批量"] });
+    const filtered = await invoke("get_library", {
+      query: "",
+      filter: "all",
+      collectionId,
+      tag: "批量",
+      sort: "title",
+    });
+    return {
+      moved: moved.sounds.filter((item) => item.collectionId === collectionId).length,
+      tagged: tagged.sounds.filter((item) => item.tags.includes("批量")).length,
+      filtered: filtered.sounds.length,
+    };
+  }, { collectionId: libraryCheck.collectionId });
+  if (batchCheck.moved < 2 || batchCheck.tagged < 2 || batchCheck.filtered < 2) {
+    throw new Error(`Library batch operations failed: ${JSON.stringify(batchCheck)}`);
+  }
+
   await page.locator(".nav-item").filter({ hasText: "媒体库" }).click();
   await page.locator(".library-page").waitFor();
   await page.locator(".library-row").first().waitFor();
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(artifacts, "desktop-library.png"), fullPage: false });
 
+  await page.locator(".library-row-check input").nth(0).check();
+  await page.locator(".library-row-check input").nth(1).check();
+  await page.waitForTimeout(150);
+  const batchBarVisible = await page.locator(".batch-bar").isVisible();
+  if (!batchBarVisible) throw new Error("Batch bar did not appear after selecting library rows");
+  await page.screenshot({ path: path.join(artifacts, "desktop-library-batch.png"), fullPage: false });
+
   const removedLibrary = await page.evaluate(async ({ soundId, collectionId }) => {
     const invoke = window.__TAURI_INTERNALS__.invoke;
-    const library = await invoke("remove_sound", { id: soundId });
+    const library = await invoke("batch_remove_sounds", { soundIds: [soundId] });
     const cleaned = await invoke("delete_collection", { id: collectionId });
     return { total: library.total, collections: cleaned.collections.length };
   }, { soundId: libraryCheck.soundId, collectionId: libraryCheck.collectionId });
@@ -346,6 +376,8 @@ try {
     globalHotkeyTriggered: hotkeyTriggered,
     reconnectedAudio: reconnectedAudio.audio,
     libraryCheck,
+    batchCheck,
+    batchBarVisible,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
   };

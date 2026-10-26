@@ -361,6 +361,7 @@ pub fn get_library(
     filter: Option<String>,
     collection_id: Option<String>,
     tag: Option<String>,
+    sort: Option<String>,
 ) -> LibraryView {
     library(
         &state,
@@ -368,6 +369,7 @@ pub fn get_library(
         filter.as_deref(),
         collection_id.as_deref(),
         tag.as_deref(),
+        sort.as_deref(),
     )
 }
 
@@ -381,25 +383,25 @@ pub fn assign_sound_slot(
         return Err("音效不在媒体库中".to_string());
     }
     state.assign_sound_to_slot(slot, &sound_id)?;
-    Ok(library(&state, None, None, None, None))
+    Ok(library(&state, None, None, None, None, None))
 }
 
 #[tauri::command]
 pub fn remove_sound(state: State<'_, AppState>, id: String) -> Result<LibraryView, String> {
     state.remove_sound(&id)?;
-    Ok(library(&state, None, None, None, None))
+    Ok(library(&state, None, None, None, None, None))
 }
 
 #[tauri::command]
 pub fn create_collection(state: State<'_, AppState>, name: String) -> Result<LibraryView, String> {
     state.create_collection(&name)?;
-    Ok(library(&state, None, None, None, None))
+    Ok(library(&state, None, None, None, None, None))
 }
 
 #[tauri::command]
 pub fn delete_collection(state: State<'_, AppState>, id: String) -> Result<LibraryView, String> {
     state.delete_collection(&id)?;
-    Ok(library(&state, None, None, None, None))
+    Ok(library(&state, None, None, None, None, None))
 }
 
 #[tauri::command]
@@ -412,7 +414,7 @@ pub fn set_sound_collection(
         return Err("音效不在媒体库中".to_string());
     }
     state.set_sound_collection(&sound_id, collection_id.as_deref())?;
-    Ok(library(&state, None, None, None, None))
+    Ok(library(&state, None, None, None, None, None))
 }
 
 #[tauri::command]
@@ -425,7 +427,36 @@ pub fn set_sound_tags(
         return Err("音效不在媒体库中".to_string());
     }
     state.set_sound_tags(&sound_id, &tags)?;
-    Ok(library(&state, None, None, None, None))
+    Ok(library(&state, None, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn batch_move_sounds(
+    state: State<'_, AppState>,
+    sound_ids: Vec<String>,
+    collection_id: Option<String>,
+) -> Result<LibraryView, String> {
+    state.move_sounds_to_collection(&sound_ids, collection_id.as_deref())?;
+    Ok(library(&state, None, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn batch_add_tags(
+    state: State<'_, AppState>,
+    sound_ids: Vec<String>,
+    tags: Vec<String>,
+) -> Result<LibraryView, String> {
+    state.add_tags_to_sounds(&sound_ids, &tags)?;
+    Ok(library(&state, None, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn batch_remove_sounds(
+    state: State<'_, AppState>,
+    sound_ids: Vec<String>,
+) -> Result<LibraryView, String> {
+    state.remove_sounds(&sound_ids)?;
+    Ok(library(&state, None, None, None, None, None))
 }
 
 #[tauri::command]
@@ -472,6 +503,7 @@ fn library(
     filter: Option<&str>,
     collection_filter: Option<&str>,
     tag_filter: Option<&str>,
+    sort: Option<&str>,
 ) -> LibraryView {
     let sounds = state.all_sounds().unwrap_or_default();
     let slots = state.soundboard_slots().unwrap_or_default();
@@ -543,6 +575,17 @@ fn library(
                 tags: sound_tags,
             });
         }
+    }
+
+    match sort.unwrap_or("recent") {
+        "title" => views.sort_by(|a, b| {
+            a.sound
+                .title
+                .to_lowercase()
+                .cmp(&b.sound.title.to_lowercase())
+        }),
+        "duration" => views.sort_by_key(|item| item.sound.duration_ms),
+        _ => views.sort_by(|a, b| b.sound.added_at.cmp(&a.sound.added_at)),
     }
 
     LibraryView {

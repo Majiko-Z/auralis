@@ -455,6 +455,41 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn move_sounds_to_collection(
+        &self,
+        ids: &[String],
+        collection_id: Option<&str>,
+    ) -> Result<(), StorageError> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            tx.execute(
+                "UPDATE sounds SET collection_id = ?1 WHERE id = ?2",
+                params![collection_id, id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn remove_sounds(&self, ids: &[String]) -> Result<(), StorageError> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            tx.execute(
+                "UPDATE soundboard_slots SET sound_id = NULL WHERE sound_id = ?1",
+                params![id],
+            )?;
+            tx.execute("DELETE FROM sounds WHERE id = ?1", params![id])?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn remove_sound(&self, id: &str) -> Result<(), StorageError> {
         self.conn.execute(
             "UPDATE soundboard_slots SET sound_id = NULL WHERE sound_id = ?1",
@@ -814,6 +849,38 @@ mod tests {
         assert!(store.slots().expect("slots")[0].sound.is_none());
         assert_eq!(store.sound_count().expect("count"), 1);
     }
+    #[test]
+    fn batch_moves_and_removes_sounds() {
+        let store = memory_store();
+        for index in 0..2 {
+            let sound = SoundRecord {
+                id: format!("batch-{index}"),
+                path: format!("C:\\audio\\batch-{index}.wav"),
+                title: format!("batch {index}"),
+                duration_ms: 500 + index,
+                sample_rate: 48_000,
+                channels: 2,
+                peaks: vec![0.1],
+                added_at: 1_792_000_000 + index,
+                collection_id: None,
+            };
+            store.add_sound(&sound).expect("add sound");
+        }
+        let collection = store.create_collection("批量").expect("collection");
+        store
+            .move_sounds_to_collection(
+                &["batch-0".to_string(), "batch-1".to_string()],
+                Some(&collection),
+            )
+            .expect("batch move");
+        assert_eq!(store.collections().expect("collections")[0].count, 2);
+        store
+            .remove_sounds(&["batch-0".to_string(), "batch-1".to_string()])
+            .expect("batch remove");
+        assert!(store.all_sounds().expect("sounds").is_empty());
+        assert_eq!(store.sound_count().expect("count"), 0);
+    }
+
     #[test]
     fn collections_tags_and_fts_roundtrip() {
         let store = memory_store();

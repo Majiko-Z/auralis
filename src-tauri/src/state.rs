@@ -193,6 +193,38 @@ impl AppState {
             .map_err(|error| storage_error_message(&error))
     }
 
+    pub fn move_sounds_to_collection(
+        &self,
+        ids: &[String],
+        collection_id: Option<&str>,
+    ) -> Result<(), String> {
+        self.with_store(|store| store.move_sounds_to_collection(ids, collection_id))
+    }
+
+    pub fn remove_sounds(&self, ids: &[String]) -> Result<(), String> {
+        self.with_store(|store| store.remove_sounds(ids))?;
+        for id in ids {
+            self.audio.remove_sound(id);
+        }
+        Ok(())
+    }
+
+    pub fn add_tags_to_sounds(&self, ids: &[String], tags: &[String]) -> Result<(), String> {
+        for id in ids {
+            let mut merged = self.sound_tags(id);
+            for tag in tags {
+                if !merged
+                    .iter()
+                    .any(|existing| existing.eq_ignore_ascii_case(tag))
+                {
+                    merged.push(tag.clone());
+                }
+            }
+            self.set_sound_tags(id, &merged)?;
+        }
+        Ok(())
+    }
+
     pub fn remove_sound(&self, id: &str) -> Result<(), String> {
         let guard = self
             .storage

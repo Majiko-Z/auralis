@@ -8,6 +8,17 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-10-26
+
+### Added
+
+- Media-library multi-select with per-row checkboxes, select-all-visible and a batch action bar.
+- Batch move to a collection, batch add tags (comma/space separated), and batch remove from the library without deleting source files.
+- Library sort options: recently added, title A–Z, duration.
+- Transactional storage operations for batch moves/removals; batch tag merging preserves existing tags.
+- Desktop QA covers batch move/tag filtering, selected-row batch bar, and batch removal.
+
+
 ## [0.6.1] - 2026-10-26
 
 ### Fixed

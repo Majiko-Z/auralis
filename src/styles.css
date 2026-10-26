@@ -2343,6 +2343,129 @@ pre,
   color: var(--text);
 }
 
+.library-sort {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.library-sort select {
+  height: 28px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  outline: 0;
+  background: var(--bg-elevated);
+  color: var(--text-soft);
+  font-size: 8px;
+}
+
+.batch-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.batch-count {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.batch-count strong {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.batch-count button {
+  padding: 2px 4px;
+  color: var(--text-soft);
+  font-size: 8px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.batch-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.batch-actions select,
+.batch-actions input {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  outline: 0;
+  background: var(--bg-elevated);
+  color: var(--text-soft);
+  font-size: 8px;
+}
+
+.batch-actions select {
+  max-width: 120px;
+}
+
+.batch-tag-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.batch-tag-form input {
+  width: 120px;
+}
+
+.batch-remove {
+  border-color: var(--line-strong);
+}
+
+.library-row {
+  width: 100%;
+  cursor: pointer;
+}
+
+.library-row.is-batch-selected {
+  background: var(--wash);
+}
+
+.library-row.is-batch-selected.is-selected {
+  background: var(--surface-2);
+}
+
+.library-row-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+  cursor: pointer;
+}
+
+.library-row-check input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--text);
+  cursor: pointer;
+}
+
 .library-import {
   margin-left: auto;
 }
@@ -2879,6 +3002,22 @@ pre,
 }
 
 @media (max-width: 920px) {
+  .batch-bar {
+    align-items: flex-start;
+  }
+
+  .batch-actions {
+    width: 100%;
+  }
+
+  .batch-tag-form {
+    flex: 1;
+  }
+
+  .batch-tag-form input {
+    width: 100%;
+    min-width: 0;
+  }
   .collection-create {
     margin-left: 0;
     order: 10;
