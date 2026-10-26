@@ -49,6 +49,7 @@ pub fn run() {
             commands::batch_add_tags,
             commands::batch_remove_sounds,
             commands::relocate_sound,
+            commands::scan_duplicates,
             commands::import_audio_dialog,
             commands::relocate_audio_dialog,
             commands::import_audio,

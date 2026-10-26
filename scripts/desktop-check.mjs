@@ -315,6 +315,24 @@ try {
     throw new Error(`Library import/assign/search failed: ${JSON.stringify(libraryCheck)}`);
   }
 
+  const duplicateCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const filtered = await invoke("get_library", {
+      query: "",
+      filter: "duplicates",
+    });
+    const scan = await invoke("scan_duplicates");
+    return {
+      filtered: filtered.sounds.length,
+      groups: scan.library.duplicateGroups,
+      files: scan.library.duplicateFiles,
+      scanned: scan.scanned,
+    };
+  });
+  if (duplicateCheck.groups < 1 || duplicateCheck.files < 2 || duplicateCheck.filtered < 2) {
+    throw new Error(`Duplicate detection failed: ${JSON.stringify(duplicateCheck)}`);
+  }
+
   const relocatedPath = path.join(fixtureDir, "库测试-新位置.wav");
   copyFileSync(libraryTonePath, relocatedPath);
   unlinkSync(libraryTonePath);
@@ -439,6 +457,7 @@ try {
     tableRowCount,
     gridCardCount,
     relocationCheck,
+    duplicateCheck,
     directoryImportCount: directoryImport.imported,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,

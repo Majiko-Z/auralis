@@ -80,6 +80,7 @@ export interface LibrarySoundView {
   assignedSlot: number | null;
   collectionId: string | null;
   tags: string[];
+  duplicateGroup: string | null;
 }
 
 export interface LibraryView {
@@ -90,6 +91,14 @@ export interface LibraryView {
   assigned: number;
   unassigned: number;
   missing: number;
+  duplicateFiles: number;
+  duplicateGroups: number;
+}
+
+export interface DuplicateScanResult {
+  scanned: number;
+  errors: string[];
+  library: LibraryView;
 }
 
 export interface ImportResult {

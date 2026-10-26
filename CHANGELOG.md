@@ -8,6 +8,20 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-10-26
+
+### Added
+
+- SHA-256 content fingerprints stored in schema v4 for duplicate detection.
+- `scan_duplicates` command; imports compute fingerprints automatically.
+- Duplicate filter, duplicate count in library stats, and "重复" badges in list/table/card views.
+- "扫描重复" action backfills fingerprints for older records.
+
+### Changed
+
+- Schema moves from v3 to v4; existing data migrates without losing sounds, collections or tags.
+
+
 ## [0.11.0] - 2026-10-26
 
 ### Added

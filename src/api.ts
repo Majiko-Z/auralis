@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   BootstrapPayload,
+  DuplicateScanResult,
   ImportResult,
   LibraryView,
   AudioInfo,
@@ -123,6 +124,13 @@ export async function importAudio(
   return invoke<ImportResult>("import_audio", { paths, assignSlots });
 }
 
+export async function scanDuplicates(): Promise<DuplicateScanResult> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不支持重复项扫描");
+  }
+  return invoke<DuplicateScanResult>("scan_duplicates");
+}
+
 export async function getLibrary(
   query = "",
   filter = "all",
@@ -139,6 +147,8 @@ export async function getLibrary(
       assigned: 0,
       unassigned: 0,
       missing: 0,
+      duplicateFiles: 0,
+      duplicateGroups: 0,
     };
   }
   return invoke<LibraryView>("get_library", {

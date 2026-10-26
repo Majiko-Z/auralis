@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 pub const SOUNDBOARD_SLOTS: i64 = 16;
 const VALID_THEMES: [&str; 3] = ["system", "light", "dark"];
 
@@ -61,6 +61,12 @@ pub struct CollectionRecord {
 pub struct TagRecord {
     pub name: String,
     pub count: i64,
+}
+
+#[derive(Debug, Clone)]
+pub struct FingerprintRecord {
+    pub sound_id: String,
+    pub hash: String,
 }
 
 #[derive(Debug, Clone)]
@@ -189,6 +195,21 @@ impl SettingsStore {
                 "#,
             );
             self.conn.pragma_update(None, "user_version", 3)?;
+        }
+
+        if current < 4 {
+            self.conn.execute_batch(
+                r#"
+                CREATE TABLE IF NOT EXISTS sound_fingerprints (
+                    sound_id TEXT PRIMARY KEY NOT NULL REFERENCES sounds(id) ON DELETE CASCADE,
+                    hash TEXT NOT NULL,
+                    size INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_sound_fingerprints_hash ON sound_fingerprints(hash);
+                "#,
+            )?;
+            self.conn.pragma_update(None, "user_version", 4)?;
         }
 
         Ok(())
@@ -518,6 +539,38 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn set_fingerprint(
+        &self,
+        sound_id: &str,
+        hash: &str,
+        size: i64,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "INSERT INTO sound_fingerprints (sound_id, hash, size, updated_at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(sound_id) DO UPDATE SET hash = excluded.hash, size = excluded.size, updated_at = excluded.updated_at",
+            params![sound_id, hash, size, unix_seconds()],
+        )?;
+        Ok(())
+    }
+
+    pub fn fingerprints(&self) -> Result<HashMap<String, FingerprintRecord>, StorageError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT sound_id, hash FROM sound_fingerprints")?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(FingerprintRecord {
+                    sound_id: row.get(0)?,
+                    hash: row.get(1)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows
+            .into_iter()
+            .map(|record| (record.sound_id.clone(), record))
+            .collect())
+    }
+
     pub fn collections(&self) -> Result<Vec<CollectionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.name, c.parent_id, COUNT(s.id) FROM collections c LEFT JOIN sounds s ON s.collection_id = c.id GROUP BY c.id ORDER BY c.position, c.name COLLATE NOCASE",
@@ -845,9 +898,9 @@ mod tests {
         )
         .expect("create v1 schema");
         let store = SettingsStore { conn };
-        store.migrate().expect("migrate v1 to v3");
+        store.migrate().expect("migrate v1 to v4");
         assert_eq!(store.theme().expect("theme"), "dark");
-        assert_eq!(store.schema_version().expect("schema"), 3);
+        assert_eq!(store.schema_version().expect("schema"), 4);
         assert_eq!(store.slots().expect("slots").len(), 16);
     }
 

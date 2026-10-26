@@ -1,7 +1,10 @@
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use tauri::State;
 use uuid::Uuid;
 
@@ -46,6 +49,7 @@ pub struct LibrarySoundView {
     pub assigned_slot: Option<i64>,
     pub collection_id: Option<String>,
     pub tags: Vec<String>,
+    pub duplicate_group: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -58,6 +62,16 @@ pub struct LibraryView {
     pub assigned: i64,
     pub unassigned: i64,
     pub missing: i64,
+    pub duplicate_files: i64,
+    pub duplicate_groups: i64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DuplicateScanResult {
+    pub scanned: i64,
+    pub errors: Vec<String>,
+    pub library: LibraryView,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -169,6 +183,30 @@ pub fn import_audio_dialog() -> Result<Vec<String>, String> {
         .into_iter()
         .map(|path| path.to_string_lossy().into_owned())
         .collect())
+}
+
+fn file_fingerprint(path: &Path) -> Result<(String, i64), String> {
+    let mut file = File::open(path).map_err(|error| format!("无法读取文件：{error}"))?;
+    let mut hasher = Sha256::new();
+    let mut buffer = [0u8; 64 * 1024];
+    let mut size = 0i64;
+    loop {
+        let read = file
+            .read(&mut buffer)
+            .map_err(|error| format!("读取文件失败：{error}"))?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+        size += read as i64;
+    }
+    let digest = hasher.finalize();
+    let mut hash = String::with_capacity(64);
+    for byte in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut hash, "{byte:02x}");
+    }
+    Ok((hash, size))
 }
 
 fn collect_audio_paths(paths: &[String], errors: &mut Vec<String>) -> Vec<String> {
@@ -334,6 +372,11 @@ pub async fn import_audio(
         if let Err(error) = state.add_sound(&record) {
             errors.push(format!("{display_name}：写入媒体库失败（{error}）"));
             continue;
+        }
+        if let Ok((hash, size)) = file_fingerprint(Path::new(&raw_path)) {
+            if let Err(error) = state.set_fingerprint(&id, &hash, size) {
+                errors.push(format!("{display_name}：写入内容指纹失败（{error}）"));
+            }
         }
         // Short effects are prewarmed for low-latency triggering. Long files
         // wait until first play so importing a folder cannot balloon memory.
@@ -572,6 +615,34 @@ pub async fn relocate_sound(
 }
 
 #[tauri::command]
+pub async fn scan_duplicates(state: State<'_, AppState>) -> Result<DuplicateScanResult, String> {
+    let sounds = state.all_sounds()?;
+    let existing = state.fingerprints();
+    let mut scanned = 0i64;
+    let mut errors = Vec::new();
+    for sound in &sounds {
+        if existing.contains_key(&sound.id) {
+            continue;
+        }
+        match file_fingerprint(Path::new(&sound.path)) {
+            Ok((hash, size)) => {
+                if let Err(error) = state.set_fingerprint(&sound.id, &hash, size) {
+                    errors.push(format!("{}：{error}", sound.title));
+                } else {
+                    scanned += 1;
+                }
+            }
+            Err(error) => errors.push(format!("{}：{error}", sound.title)),
+        }
+    }
+    Ok(DuplicateScanResult {
+        scanned,
+        errors,
+        library: library(&state, None, None, None, None, None),
+    })
+}
+
+#[tauri::command]
 pub fn clear_slot(state: State<'_, AppState>, slot: i64) -> Result<SoundboardView, String> {
     state.clear_slot(slot)?;
     Ok(board(&state))
@@ -626,6 +697,17 @@ fn library(
     let collections = state.collections().unwrap_or_default();
     let tags = state.tags().unwrap_or_default();
     let tags_by_sound = state.tags_by_sound();
+    let fingerprints = state.fingerprints();
+    let mut hash_counts: HashMap<String, i64> = HashMap::new();
+    for fingerprint in fingerprints.values() {
+        *hash_counts.entry(fingerprint.hash.clone()).or_insert(0) += 1;
+    }
+    let duplicate_groups = hash_counts.values().filter(|count| **count > 1).count() as i64;
+    let duplicate_files: i64 = hash_counts
+        .values()
+        .filter(|count| **count > 1)
+        .copied()
+        .sum();
     let normalized_query = query.unwrap_or_default().trim().to_lowercase();
     let normalized_filter = filter.unwrap_or("all");
     let normalized_collection = collection_filter.unwrap_or("all");
@@ -659,10 +741,15 @@ fn library(
         } else {
             unassigned_count += 1;
         }
+        let duplicate_group = fingerprints.get(&sound.id).and_then(|fingerprint| {
+            (hash_counts.get(&fingerprint.hash).copied().unwrap_or(0) > 1)
+                .then(|| fingerprint.hash.clone())
+        });
         let matches_filter = match normalized_filter {
             "assigned" => slot.is_some(),
             "unassigned" => slot.is_none(),
             "missing" => view.missing,
+            "duplicates" => duplicate_group.is_some(),
             _ => true,
         };
         let matches_collection = match normalized_collection {
@@ -686,6 +773,7 @@ fn library(
                 assigned_slot: slot,
                 collection_id: sound.collection_id,
                 tags: sound_tags,
+                duplicate_group,
             });
         }
     }
@@ -709,5 +797,7 @@ fn library(
         assigned: assigned_count,
         unassigned: unassigned_count,
         missing: missing_count,
+        duplicate_files,
+        duplicate_groups,
     }
 }

@@ -21,6 +21,7 @@ import {
   playSound,
   relocateSound,
   removeSound,
+  scanDuplicates,
   setSoundCollection,
   setSoundTags,
   stopSound,
@@ -35,6 +36,7 @@ const FILTERS = [
   { id: "unassigned", label: "未分配" },
   { id: "assigned", label: "已分配" },
   { id: "missing", label: "文件缺失" },
+  { id: "duplicates", label: "重复项" },
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["id"];
@@ -47,6 +49,8 @@ const emptyLibrary: LibraryView = {
   assigned: 0,
   unassigned: 0,
   missing: 0,
+  duplicateFiles: 0,
+  duplicateGroups: 0,
 };
 
 function formatDuration(ms: number): string {
@@ -88,6 +92,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [creatingCollection, setCreatingCollection] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const importCancelledRef = useRef(false);
@@ -365,6 +370,23 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     }
   }, [collectionFilter, library.collections, refresh]);
 
+  const handleScanDuplicates = useCallback(async () => {
+    setScanning(true);
+    try {
+      const result = await scanDuplicates();
+      setMessage(
+        result.library.duplicateGroups > 0
+          ? `发现 ${result.library.duplicateGroups} 组重复，共 ${result.library.duplicateFiles} 个文件${result.errors.length ? `；${result.errors.length} 个无法读取` : ""}。`
+          : `没有发现重复文件${result.errors.length ? `；${result.errors.length} 个无法读取` : ""}。`,
+      );
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setScanning(false);
+    }
+  }, [refresh]);
+
   const handleMoveCollection = useCallback(async (collectionId: string) => {
     if (!selected) return;
     try {
@@ -574,19 +596,6 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
         <button
           type="button"
-          className="button button-ghost library-check"
-          onClick={() => {
-            refresh();
-            setMessage("已刷新素材文件状态。");
-          }}
-          disabled={!desktop}
-          title="检查文件状态"
-        >
-          <Icon name="refresh" size={12} />
-          <span>检查文件</span>
-        </button>
-        <button
-          type="button"
           className="button button-primary library-import"
           onClick={() => void handleImport()}
           disabled={!desktop || busy || !data.storageReady}
@@ -756,6 +765,28 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         <span>{library.assigned} 个已分配</span>
         <span>{library.unassigned} 个未分配</span>
         <span className={library.missing > 0 ? "has-warning" : ""}>{library.missing} 个缺失</span>
+        <span className={library.duplicateFiles > 0 ? "has-warning" : ""}>
+          {library.duplicateGroups} 组重复 / {library.duplicateFiles} 个文件
+        </span>
+        <button
+          type="button"
+          className="stats-action"
+          onClick={() => void handleScanDuplicates()}
+          disabled={!desktop || scanning}
+        >
+          {scanning ? "扫描中…" : "扫描重复"}
+        </button>
+        <button
+          type="button"
+          className="stats-action"
+          onClick={() => {
+            refresh();
+            setMessage("已刷新素材文件状态。");
+          }}
+          disabled={!desktop}
+        >
+          检查文件
+        </button>
       </div>
 
       <div className="library-layout">
@@ -1063,6 +1094,7 @@ function LibraryRow({
         <strong title={item.sound.title}>{item.sound.title}</strong>
         <small>{formatDuration(item.sound.durationMs)} · {formatRate(item.sound.sampleRate)}</small>
       </span>
+      {item.duplicateGroup ? <span className="duplicate-badge">重复</span> : null}
       <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
         {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
       </span>
@@ -1111,7 +1143,10 @@ function LibraryTableRow({
         />
       </label>
       <span className="library-table-title" title={item.sound.path}>
-        <strong>{item.sound.title}</strong>
+        <strong>
+          {item.sound.title}
+          {item.duplicateGroup ? <em className="duplicate-badge">重复</em> : null}
+        </strong>
         <small>{item.sound.missing ? "文件缺失" : item.sound.path}</small>
       </span>
       <span className="library-table-meta">{formatDuration(item.sound.durationMs)}</span>
@@ -1168,6 +1203,7 @@ function LibraryCard({
             aria-label={`选择 ${item.sound.title}`}
           />
         </label>
+        {item.duplicateGroup ? <span className="duplicate-badge">重复</span> : null}
         <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
           {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
         </span>

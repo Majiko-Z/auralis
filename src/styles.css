@@ -2544,7 +2544,26 @@ pre,
   min-height: 14px;
 }
 
-.library-card-top .library-row-slot {
+.library-card-top .duplicate-badge {
+  flex: none;
+  padding: 2px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-style: normal;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-underline-offset: 2px;
+}
+
+.library-table-title strong .duplicate-badge {
+  margin-left: 5px;
+  vertical-align: 1px;
+}
+
+.library-row-slot {
   margin-left: auto;
 }
 
@@ -2839,6 +2858,23 @@ pre,
   text-decoration: underline;
   text-decoration-style: dashed;
   text-underline-offset: 2px;
+}
+
+.stats-action {
+  padding: 0;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.stats-action:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.stats-action:disabled {
+  opacity: 0.4;
 }
 
 .library-message {

@@ -256,6 +256,17 @@ impl AppState {
         })
     }
 
+    pub fn set_fingerprint(&self, sound_id: &str, hash: &str, size: i64) -> Result<(), String> {
+        self.with_store(|store| store.set_fingerprint(sound_id, hash, size))
+    }
+
+    pub fn fingerprints(
+        &self,
+    ) -> std::collections::HashMap<String, crate::storage::FingerprintRecord> {
+        self.with_store(|store| store.fingerprints())
+            .unwrap_or_default()
+    }
+
     pub fn collections(&self) -> Result<Vec<CollectionRecord>, String> {
         self.with_store(|store| store.collections())
     }
