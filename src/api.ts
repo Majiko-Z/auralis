@@ -7,6 +7,7 @@ import type {
   AudioDevicesView,
   AudioInfo,
   AudioSessionInfo,
+  LoopbackStatus,
   PlaybackState,
   SoundboardView,
   VoiceStatus,
@@ -315,6 +316,31 @@ export async function configureVoice(
 export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceStatus> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
   return invoke<VoiceStatus>("set_soundboard_voice_send", { enabled });
+}
+
+const emptyLoopback: LoopbackStatus = {
+  running: false,
+  available: false,
+  peak: 0,
+  rms: 0,
+  sampleRate: 48_000,
+  channels: 2,
+  error: "浏览器预览不打开系统回环采集",
+};
+
+export async function getLoopbackStatus(): Promise<LoopbackStatus> {
+  if (!isTauriRuntime()) return emptyLoopback;
+  return invoke<LoopbackStatus>("get_loopback_status");
+}
+
+export async function startLoopback(): Promise<LoopbackStatus> {
+  if (!isTauriRuntime()) return emptyLoopback;
+  return invoke<LoopbackStatus>("start_loopback");
+}
+
+export async function stopLoopback(): Promise<LoopbackStatus> {
+  if (!isTauriRuntime()) return emptyLoopback;
+  return invoke<LoopbackStatus>("stop_loopback");
 }
 
 export async function getAudioSessions(): Promise<AudioSessionInfo[]> {

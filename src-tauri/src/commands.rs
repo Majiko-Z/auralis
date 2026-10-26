@@ -499,6 +499,23 @@ pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<Play
 }
 
 #[tauri::command]
+pub fn get_loopback_status(state: State<'_, AppState>) -> crate::capture::LoopbackStatus {
+    state.loopback_status()
+}
+
+#[tauri::command]
+pub fn start_loopback(
+    state: State<'_, AppState>,
+) -> Result<crate::capture::LoopbackStatus, String> {
+    state.start_loopback()
+}
+
+#[tauri::command]
+pub fn stop_loopback(state: State<'_, AppState>) -> crate::capture::LoopbackStatus {
+    state.stop_loopback()
+}
+
+#[tauri::command]
 pub fn get_voice_status(state: State<'_, AppState>) -> VoiceStatus {
     state.voice_status()
 }

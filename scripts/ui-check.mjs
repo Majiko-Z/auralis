@@ -282,12 +282,12 @@ try {
     failures.push(`theme control did not persist: ${JSON.stringify(persistedTheme)}`);
   }
 
-  // Check the Win11-gated placeholder as a representative non-overview page.
+  // Check the capture page as a representative non-overview page.
   await page.locator(".nav-item").filter({ hasText: "应用采集" }).click();
-  await page.locator(".placeholder-page").waitFor();
+  await page.locator(".capture-page").waitFor();
   const placeholderLayout = await page.evaluate(() => {
     const main = document.querySelector(".main-scroll");
-    const pageEl = document.querySelector(".placeholder-page");
+    const pageEl = document.querySelector(".capture-page");
     return {
       mainOverflow: main ? main.scrollWidth > main.clientWidth + 1 : true,
       pageOverflow: pageEl ? pageEl.scrollWidth > pageEl.clientWidth + 1 : true,

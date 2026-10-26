@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::audio::{AudioEngine, AudioInfo};
+use crate::capture::{LoopbackCapture, LoopbackStatus};
 use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
 use crate::storage::{
@@ -54,6 +55,7 @@ pub struct AppState {
     pub install_meta: InstallMeta,
     pub audio: AudioEngine,
     pub voice: Mutex<Option<AudioEngine>>,
+    pub capture: Mutex<Option<LoopbackCapture>>,
     pub storage: Mutex<Option<SettingsStore>>,
     pub storage_error: Option<String>,
     pub warnings: Vec<String>,
@@ -143,6 +145,7 @@ impl AppState {
             install_meta,
             audio,
             voice: Mutex::new(voice),
+            capture: Mutex::new(None),
             storage: Mutex::new(storage),
             storage_error,
             warnings,
@@ -438,6 +441,34 @@ impl AppState {
             .set_master_volume(volume)
             .map(|_| ())
             .map_err(|error| error.to_string())
+    }
+
+    pub fn loopback_status(&self) -> LoopbackStatus {
+        self.capture
+            .lock()
+            .ok()
+            .and_then(|capture| capture.as_ref().map(LoopbackCapture::status))
+            .unwrap_or_default()
+    }
+
+    pub fn start_loopback(&self) -> Result<LoopbackStatus, String> {
+        let mut capture = self
+            .capture
+            .lock()
+            .map_err(|_| "回环采集状态不可用".to_string())?;
+        if capture.is_none() {
+            *capture = Some(LoopbackCapture::start()?);
+        }
+        Ok(capture
+            .as_ref()
+            .map(LoopbackCapture::status)
+            .unwrap_or_default())
+    }
+
+    pub fn stop_loopback(&self) -> LoopbackStatus {
+        let capture = self.capture.lock().ok().and_then(|mut guard| guard.take());
+        drop(capture);
+        self.loopback_status()
     }
 
     pub fn voice_status(&self) -> VoiceStatus {

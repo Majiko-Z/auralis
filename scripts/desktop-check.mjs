@@ -532,6 +532,29 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-device-usage.png"), fullPage: false });
 
+  const loopback = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const started = await invoke("start_loopback");
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    const status = await invoke("get_loopback_status");
+    const stopped = await invoke("stop_loopback");
+    return {
+      started: started.running && started.available,
+      running: status.running,
+      available: status.available,
+      peak: status.peak,
+      sampleRate: status.sampleRate,
+      stopped: !stopped.running,
+    };
+  });
+  if (!loopback.started || !loopback.running || !loopback.available || !loopback.stopped) {
+    throw new Error(`System loopback capture failed: ${JSON.stringify(loopback)}`);
+  }
+  await page.locator(".nav-item").filter({ hasText: "应用采集" }).click();
+  await page.locator(".capture-page").waitFor();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(artifacts, "desktop-capture.png"), fullPage: false });
+
   await page.locator(".nav-item").filter({ hasText: "设置" }).click();
   await page.locator(".settings-audio").waitFor();
   await page.waitForTimeout(300);
@@ -569,6 +592,7 @@ try {
     libraryCollectionsAfterDelete: removedLibrary.collections,
     deviceCheck,
     audioSessions,
+    loopback,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

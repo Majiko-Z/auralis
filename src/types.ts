@@ -34,6 +34,16 @@ export interface AudioDeviceInfo {
   isVirtual: boolean;
 }
 
+export interface LoopbackStatus {
+  running: boolean;
+  available: boolean;
+  peak: number;
+  rms: number;
+  sampleRate: number;
+  channels: number;
+  error: string | null;
+}
+
 export interface AudioSessionInfo {
   direction: "output" | "input" | string;
   device: string;

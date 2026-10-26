@@ -1,4 +1,5 @@
 mod audio;
+mod capture;
 pub mod cleanup;
 mod commands;
 mod occupancy;
@@ -65,6 +66,9 @@ pub fn run() {
             commands::get_audio_devices,
             commands::get_audio_sessions,
             commands::set_output_device,
+            commands::get_loopback_status,
+            commands::start_loopback,
+            commands::stop_loopback,
             commands::get_voice_status,
             commands::configure_voice,
             commands::set_soundboard_voice_send,

@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-10-27
+
+### Added
+
+- M3 system loopback capture via WASAPI on the default render endpoint.
+- Capture page with start/stop, peak/RMS meter, sample rate/channels and explicit "meter only, no routing yet" boundary.
+- Real Windows loopback smoke test and desktop start/stop assertion.
+- Application capture remains capability-gated and explicitly unimplemented.
+
+
 ## [0.20.0] - 2026-10-27
 
 ### Added
