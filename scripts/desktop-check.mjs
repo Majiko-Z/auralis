@@ -467,6 +467,8 @@ try {
       device: voiceDevice.name,
       volume: 0.4,
     });
+    const routeOff = await invoke("set_soundboard_voice_send", { enabled: false });
+    const routeOn = await invoke("set_soundboard_voice_send", { enabled: true });
     const voiceOff = await invoke("configure_voice", {
       enabled: false,
       device: voiceDevice.name,
@@ -482,6 +484,8 @@ try {
       voiceDevice: voiceDevice.name,
       voiceEnabled: voiceOn.enabled,
       voiceAvailable: voiceOn.audio.available,
+      routeOff: routeOff.soundboardSend,
+      routeOn: routeOn.soundboardSend,
       voiceDisabled: !voiceOff.enabled,
     };
   });
@@ -491,6 +495,8 @@ try {
     !deviceCheck.resumed ||
     !deviceCheck.voiceEnabled ||
     !deviceCheck.voiceAvailable ||
+    deviceCheck.routeOff ||
+    !deviceCheck.routeOn ||
     !deviceCheck.voiceDisabled
   ) {
     throw new Error(`Audio device inventory/selection failed: ${JSON.stringify(deviceCheck)}`);

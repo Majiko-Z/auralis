@@ -1514,6 +1514,34 @@ pre,
   accent-color: var(--text);
 }
 
+.voice-route-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 11px;
+  margin-top: 11px;
+  border-top: 1px solid var(--line);
+}
+
+.voice-route-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.voice-route-row strong {
+  color: var(--text-soft);
+  font-size: 9px;
+  font-weight: 550;
+}
+
+.voice-route-row small {
+  color: var(--faint);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
 .voice-output .panel-note {
   margin-top: 9px;
 }

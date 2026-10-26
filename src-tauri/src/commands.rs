@@ -424,7 +424,7 @@ pub async fn play_sound(state: State<'_, AppState>, id: String) -> Result<Playba
     let record = state
         .find_sound(&id)?
         .ok_or_else(|| "音效不在媒体库中".to_string())?;
-    play_record(&state, record).await
+    play_record(&state, record, true).await
 }
 
 #[tauri::command]
@@ -432,10 +432,15 @@ pub async fn play_slot(state: State<'_, AppState>, slot: i64) -> Result<Playback
     let record = state
         .sound_at_slot(slot)?
         .ok_or_else(|| format!("槽位 {} 还没有音效", slot + 1))?;
-    play_record(&state, record).await
+    let send_voice = state.soundboard_voice_enabled();
+    play_record(&state, record, send_voice).await
 }
 
-async fn play_record(state: &AppState, record: SoundRecord) -> Result<PlaybackState, String> {
+async fn play_record(
+    state: &AppState,
+    record: SoundRecord,
+    send_voice: bool,
+) -> Result<PlaybackState, String> {
     if !Path::new(&record.path).is_file() {
         return Err("音频文件已移动或缺失，请重新导入".to_string());
     }
@@ -446,8 +451,10 @@ async fn play_record(state: &AppState, record: SoundRecord) -> Result<PlaybackSt
     let voice_volume = state.voice_volume();
     tauri::async_runtime::spawn_blocking(move || {
         let primary = audio.play_sound(&record.id, &path, volume)?;
-        if let Some(voice) = voice {
-            let _ = voice.play_sound(&record.id, &path, voice_volume);
+        if send_voice {
+            if let Some(voice) = voice {
+                let _ = voice.play_sound(&record.id, &path, voice_volume);
+            }
         }
         Ok(primary)
     })
@@ -487,6 +494,14 @@ pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<Play
 #[tauri::command]
 pub fn get_voice_status(state: State<'_, AppState>) -> VoiceStatus {
     state.voice_status()
+}
+
+#[tauri::command]
+pub fn set_soundboard_voice_send(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<VoiceStatus, String> {
+    state.set_soundboard_voice_enabled(enabled)
 }
 
 #[tauri::command]

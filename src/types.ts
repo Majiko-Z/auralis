@@ -43,6 +43,7 @@ export interface VoiceStatus {
   enabled: boolean;
   volume: number;
   device: string | null;
+  soundboardSend: boolean;
   audio: AudioInfo;
 }
 

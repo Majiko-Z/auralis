@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-10-26
+
+### Added
+
+- Per-source route switch for the soundboard: send to voice output on/off while main output keeps playing.
+- Voice route persisted in SQLite; soundboard hotkeys obey it.
+- Virtual-microphone readiness card: when voice output targets a virtual device and a virtual input exists, Settings tells the user which microphone to select in Discord/games.
+- Desktop QA covers toggling the soundboard route off/on.
+
+
 ## [0.15.0] - 2026-10-26
 
 ### Added

@@ -42,6 +42,7 @@ pub struct VoiceStatus {
     pub enabled: bool,
     pub volume: f32,
     pub device: Option<String>,
+    pub soundboard_send: bool,
     pub audio: AudioInfo,
 }
 
@@ -431,7 +432,7 @@ impl AppState {
                 channels: 2,
                 error: None,
             });
-        let (volume, device) = self
+        let (volume, device, soundboard_send) = self
             .storage
             .lock()
             .ok()
@@ -440,15 +441,34 @@ impl AppState {
                 Some((
                     store.voice_volume().ok()?,
                     store.voice_device().ok().flatten(),
+                    store.soundboard_voice_enabled().ok()?,
                 ))
             })
-            .unwrap_or((1.0, None));
+            .unwrap_or((1.0, None, true));
         VoiceStatus {
             enabled,
             volume,
             device,
+            soundboard_send,
             audio,
         }
+    }
+
+    pub fn soundboard_voice_enabled(&self) -> bool {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|storage| {
+                storage
+                    .as_ref()
+                    .and_then(|store| store.soundboard_voice_enabled().ok())
+            })
+            .unwrap_or(true)
+    }
+
+    pub fn set_soundboard_voice_enabled(&self, enabled: bool) -> Result<VoiceStatus, String> {
+        self.with_store(|store| store.set_soundboard_voice_enabled(enabled))?;
+        Ok(self.voice_status())
     }
 
     pub fn voice_engine(&self) -> Option<AudioEngine> {

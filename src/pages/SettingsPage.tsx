@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOutputDevice } from "../api";
+import { configureVoice, getAudioDevices, setOutputDevice, setSoundboardVoiceSend } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -37,6 +37,14 @@ export function SettingsPage({
   const browser = data.runtime === "browser";
   const virtualInputs = devices.inputs.filter((device) => device.isVirtual);
   const virtualOutputs = devices.outputs.filter((device) => device.isVirtual);
+  const virtualInput = virtualInputs[0];
+  const virtualOutput = virtualOutputs[0];
+  const voiceDeviceIsVirtual =
+    devices.outputs.find((device) => device.name === voice.device)?.isVirtual ?? false;
+  const virtualMicReady =
+    Boolean(voice.enabled && voice.audio.available) &&
+    voiceDeviceIsVirtual &&
+    Boolean(virtualInput);
 
   useEffect(() => {
     if (browser) return;
@@ -95,6 +103,19 @@ export function SettingsPage({
       if (enabled && !status.audio.available) {
         setDeviceError(status.audio.error ?? "语音输出不可用");
       }
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingVoice(false);
+    }
+  }
+
+  async function changeSoundboardSend(enabled: boolean) {
+    setSavingVoice(true);
+    setDeviceError(null);
+    try {
+      const status = await setSoundboardVoiceSend(enabled);
+      setVoice(status);
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -287,6 +308,24 @@ export function SettingsPage({
               />
             </label>
           </div>
+          <div className="voice-route-row">
+            <div>
+              <span className="tiny-label">SOURCE ROUTE</span>
+              <strong>音效板 → 语音输出</strong>
+              <small>关闭时音效仍从主输出播放，只是不再发送到语音设备。</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={voice.soundboardSend}
+              aria-label="音效板发送到语音输出"
+              className={`switch ${voice.soundboardSend ? "is-on" : ""}`}
+              disabled={browser || savingVoice}
+              onClick={() => void changeSoundboardSend(!voice.soundboardSend)}
+            >
+              <span />
+            </button>
+          </div>
           <p className="panel-note">
             {voice.enabled
               ? voice.audio.available
@@ -295,22 +334,26 @@ export function SettingsPage({
               : "未启用。启用后同一音效会同时送到主输出与语音输出。"}
           </p>
         </div>
-        <div className={`virtual-cable-status ${virtualInputs.length + virtualOutputs.length > 0 ? "is-found" : ""}`}>
+        <div className={`virtual-cable-status ${virtualMicReady ? "is-found" : virtualInputs.length + virtualOutputs.length > 0 ? "is-found" : ""}`}>
           <Icon name="shield" size={15} />
           <div>
             <strong>
               {devicesLoading
                 ? "正在检测虚拟音频线…"
-                : virtualInputs.length + virtualOutputs.length > 0
-                  ? `检测到 ${virtualInputs.length + virtualOutputs.length} 个虚拟音频设备`
-                  : "未检测到虚拟音频线"}
+                : virtualMicReady
+                  ? "虚拟麦克风链路已就绪"
+                  : virtualInputs.length + virtualOutputs.length > 0
+                    ? `检测到 ${virtualInputs.length + virtualOutputs.length} 个虚拟音频设备`
+                    : "未检测到虚拟音频线"}
             </strong>
             <span>
               {devicesLoading
                 ? "枚举 Windows 输出与输入设备。"
-                : virtualInputs.length > 0
-                  ? `输入：${virtualInputs.map((device) => device.name).join(" / ")}`
-                  : "安装 VB-Audio Cable / VoiceMeeter 后可把 Auralis 输出作为麦克风输入；M3 只做检测与引导，不自动安装驱动。"}
+                : virtualMicReady
+                  ? `在 Discord/游戏/会议中选择“${virtualInput?.name}”作为麦克风；语音输出正在送往“${voice.device}”。`
+                  : virtualOutput && virtualInput
+                    ? `把语音输出设为“${virtualOutput.name}”，再到应用里选择“${virtualInput.name}”作为麦克风。`
+                    : "安装 VB-Audio Cable / VoiceMeeter 后可把 Auralis 输出作为麦克风输入；M3 只做检测与引导，不自动安装驱动。"}
             </span>
           </div>
         </div>
