@@ -6,13 +6,13 @@
 
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
-![状态](https://img.shields.io/badge/status-M1%20local%20playback-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.2.0-38E0C0)
+![状态](https://img.shields.io/badge/status-M1%20global%20hotkeys-7C6CFF)
+![版本](https://img.shields.io/badge/version-0.3.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
 
-**M0 基座已验证，M1 本地音效板已接入。**
+**M0 基座已验证，M1 音效板与全局热键已接入。**
 
 已经具备：
 
@@ -23,6 +23,7 @@
 - MSI + NSIS 安装配置：NSIS 当前用户安装，MSI 使用独立 per-user WiX 模板；卸载前调用清理。
 - SemVer 版本同步、CHANGELOG、Vitest/Rust 测试与 Playwright UI 溢出检查。
 - M1 音效板：原生文件导入、16 槽位、32 路复音、峰值波形、主音量、页面级快捷键与播放进度。
+- 可持久化的全局热键：`Ctrl+Alt+槽位键`，应用后台/失焦时仍可触发，冲突逐项反馈。
 - Symphonia 解码 WAV / MP3 / FLAC / OGG / M4A(AAC)，默认输出通过 cpal 的 WASAPI 后端播放；文件只引用路径。
 - 纯黑白工业印花 `Ψ×` 图标与真实桌面工作台界面。
 - MSI/NSIS 各完成两轮真实安装/卸载：安装目录删除，数据根仅保留一个 `uninstall-meta.json`，无服务/驱动残留。
@@ -32,9 +33,11 @@
 - M2：媒体库、分区标签、视频音轨与扩展编解码。
 - M3：双输出路由、设备占用、应用采集。
 
-M1 尚未包含全局热键、设备热插拔恢复和每槽裁剪/淡入淡出；这些在后续批次继续。
+M1 尚未包含设备热插拔恢复、每槽裁剪/淡入淡出与可重映射热键；这些在后续批次继续。
 
 ![Auralis M1 音效板（真实 Tauri 桌面运行时，已导入 1 个音效）](docs/assets/app-soundboard-desktop.png)
+
+![Auralis M1 全局热键（真实 Tauri 桌面运行时，11/16 组合注册成功）](docs/assets/app-hotkeys-desktop.png)
 
 ![Auralis M1 深色界面（真实 Tauri 桌面运行时）](docs/assets/app-dark-desktop.png)
 
@@ -53,7 +56,8 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 | --- | :---: | :---: |
 | 音效板播放 / 16 槽位 / 主音量 | ✅ M1 | ✅ M1 |
 | 媒体库 / 标签 / 搜索 | ✅ M2 | ✅ M2 |
-| 全局热键 / 设备热插拔 | ⏳ M1 后续批次 | ⏳ M1 后续批次 |
+| 全局热键 / 后台触发 | ✅ 0.3 | ✅ 0.3 |
+| 设备热插拔恢复 | ⏳ 后续 | ⏳ 后续 |
 | 系统整体回环采集 | ✅ M3 | ✅ M3 |
 | **按应用/进程树回环采集** | ❌ | ✅ 至少 Windows 11 22H2（Build 22621） |
 | **扬声器 / 麦克风设备占用检测** | ✅ M3 | ✅ M3 |
@@ -147,7 +151,7 @@ auralis/
 
 ## 下一步
 
-1. M1 后续：全局热键、设备热插拔恢复、每槽裁剪/淡入淡出。
+1. M1 后续：设备热插拔恢复、可重映射热键、每槽裁剪/淡入淡出。
 2. M2：媒体库、SQLite 扫描/分区/搜索与扩展编解码包。
 3. M3：双输出路由、设备占用、应用采集与虚拟音频线引导。
 

@@ -135,6 +135,48 @@ impl AppState {
             .map_err(|error| storage_error_message(&error))
     }
 
+    pub fn global_hotkeys_enabled(&self) -> bool {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .as_ref()
+                    .and_then(|store| store.global_hotkeys_enabled().ok())
+            })
+            .unwrap_or(false)
+    }
+
+    pub fn set_global_hotkeys_enabled(&self, enabled: bool) -> Result<(), String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .set_global_hotkeys_enabled(enabled)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn sound_at_slot(&self, slot: i64) -> Result<Option<SoundRecord>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .sound_at_slot(slot)
+            .map_err(|error| storage_error_message(&error))
+    }
+
     pub fn set_master_volume(&self, volume: f32) -> Result<(), String> {
         let volume = volume.clamp(0.0, 1.0);
         let guard = self

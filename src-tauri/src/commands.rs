@@ -71,6 +71,7 @@ pub struct BootstrapPayload {
     pub audio: AudioInfo,
     pub soundboard: SoundboardView,
     pub master_volume: f32,
+    pub global_hotkeys_enabled: bool,
 }
 
 #[tauri::command]
@@ -100,6 +101,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         audio: state.audio.info(),
         soundboard,
         master_volume: state.audio.state().master_volume,
+        global_hotkeys_enabled: state.global_hotkeys_enabled(),
     }
 }
 
@@ -262,13 +264,25 @@ pub async fn play_sound(state: State<'_, AppState>, id: String) -> Result<Playba
     let record = state
         .find_sound(&id)?
         .ok_or_else(|| "音效不在媒体库中".to_string())?;
+    play_record(&state, record).await
+}
+
+#[tauri::command]
+pub async fn play_slot(state: State<'_, AppState>, slot: i64) -> Result<PlaybackState, String> {
+    let record = state
+        .sound_at_slot(slot)?
+        .ok_or_else(|| format!("槽位 {} 还没有音效", slot + 1))?;
+    play_record(&state, record).await
+}
+
+async fn play_record(state: &AppState, record: SoundRecord) -> Result<PlaybackState, String> {
     if !Path::new(&record.path).is_file() {
         return Err("音频文件已移动或缺失，请重新导入".to_string());
     }
     let path = PathBuf::from(record.path);
     let audio = state.audio.clone();
     let volume = state.audio.state().master_volume;
-    tauri::async_runtime::spawn_blocking(move || audio.play_sound(&id, &path, volume))
+    tauri::async_runtime::spawn_blocking(move || audio.play_sound(&record.id, &path, volume))
         .await
         .map_err(|error| format!("播放线程失败：{error}"))?
 }
@@ -292,6 +306,15 @@ pub fn get_playback_state(state: State<'_, AppState>) -> PlaybackState {
 pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<PlaybackState, String> {
     state.set_master_volume(volume)?;
     Ok(state.audio.state())
+}
+
+#[tauri::command]
+pub fn set_global_hotkeys_enabled(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<bool, String> {
+    state.set_global_hotkeys_enabled(enabled)?;
+    Ok(enabled)
 }
 
 #[tauri::command]

@@ -25,6 +25,7 @@ pub fn run() {
     let state = AppState::initialize(paths);
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
@@ -33,11 +34,13 @@ pub fn run() {
             commands::import_audio_dialog,
             commands::import_audio,
             commands::play_sound,
+            commands::play_slot,
             commands::stop_sound,
             commands::stop_all,
             commands::get_playback_state,
             commands::set_master_volume,
-            commands::clear_slot
+            commands::clear_slot,
+            commands::set_global_hotkeys_enabled
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Auralis");

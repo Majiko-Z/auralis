@@ -13,8 +13,16 @@ import {
   stopSound,
 } from "../api";
 import { Icon } from "../components/Icon";
+import type { GlobalHotkeyStatus } from "../hooks/useGlobalHotkeys";
+import { PAD_KEYS } from "../lib/hotkeys";
 
-const HOTKEYS = ["1", "2", "3", "4", "Q", "W", "E", "R", "A", "S", "D", "F", "Z", "X", "C", "V"];
+interface SoundboardProps {
+  data: BootstrapPayload;
+  globalHotkeysEnabled: boolean;
+  globalHotkeyStatus: GlobalHotkeyStatus;
+  onToggleGlobalHotkeys: (enabled: boolean) => void;
+  globalHotkeySettingError: string | null;
+}
 
 function emptyPlayback(volume = 1): PlaybackState {
   return { audioAvailable: false, masterVolume: volume, voices: [] };
@@ -49,7 +57,13 @@ function activeMap(voices: ActiveVoice[]): Map<string, ActiveVoice> {
   return result;
 }
 
-export function SoundboardPage({ data }: { data: BootstrapPayload }) {
+export function SoundboardPage({
+  data,
+  globalHotkeysEnabled,
+  globalHotkeyStatus,
+  onToggleGlobalHotkeys,
+  globalHotkeySettingError,
+}: SoundboardProps) {
   const desktop = isDesktopRuntime();
   const [board, setBoard] = useState<SoundboardView>(data.soundboard);
   const [playback, setPlayback] = useState<PlaybackState>(
@@ -197,7 +211,7 @@ export function SoundboardPage({ data }: { data: BootstrapPayload }) {
       if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
       const target = event.target as HTMLElement | null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
-      const slot = HOTKEYS.indexOf(event.key.toUpperCase());
+      const slot = PAD_KEYS.indexOf(event.key.toUpperCase());
       if (slot < 0) return;
       const pad = board.slots[slot];
       if (!pad?.sound || pad.sound.missing) return;
@@ -316,7 +330,7 @@ export function SoundboardPage({ data }: { data: BootstrapPayload }) {
             <PadCard
               key={pad.slot}
               pad={pad}
-              hotkey={HOTKEYS[index] ?? String(index + 1)}
+              hotkey={PAD_KEYS[index] ?? String(index + 1)}
               activeVoice={pad.sound ? active.get(pad.sound.id) : undefined}
               preparing={Boolean(pad.sound && preparingId === pad.sound.id)}
               disabled={!desktop || !data.storageReady || busy}
@@ -369,6 +383,56 @@ export function SoundboardPage({ data }: { data: BootstrapPayload }) {
               <li>使用 <kbd>1</kbd>–<kbd>4</kbd>、<kbd>Q</kbd>–<kbd>R</kbd>、<kbd>A</kbd>–<kbd>F</kbd>、<kbd>Z</kbd>–<kbd>V</kbd> 触发。</li>
             </ol>
             <p className="format-note">支持 WAV / MP3 / FLAC / OGG / M4A(AAC)。视频音轨与扩展格式在 M2。</p>
+          </section>
+
+          <section className="panel global-keys-card">
+            <div className="panel-head">
+              <div>
+                <span className="card-index">GLOBAL / BACKGROUND</span>
+                <h2>全局热键</h2>
+              </div>
+              <Icon name="hash" size={18} />
+            </div>
+            <div className="global-toggle-row">
+              <div>
+                <strong>Ctrl+Alt + 槽位键</strong>
+                <small>窗口最小化时也能触发</small>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={globalHotkeysEnabled}
+                aria-label="启用全局热键"
+                className={`switch ${globalHotkeysEnabled ? "is-on" : ""}`}
+                disabled={!desktop}
+                onClick={() => onToggleGlobalHotkeys(!globalHotkeysEnabled)}
+              >
+                <span />
+              </button>
+            </div>
+            <div className="global-status" role="status" aria-live="polite">
+              <span className={`live-dot ${globalHotkeyStatus.registered > 0 ? "is-active" : ""}`} />
+              {!desktop
+                ? "仅桌面应用可用"
+                : globalHotkeyStatus.loading
+                  ? "正在注册全局热键…"
+                  : globalHotkeysEnabled
+                    ? `${globalHotkeyStatus.registered}/${globalHotkeyStatus.total} 已注册`
+                    : "已关闭"}
+            </div>
+            {globalHotkeysEnabled && globalHotkeyStatus.errors.length > 0 ? (
+              <div className="hotkey-errors">
+                {globalHotkeyStatus.errors.slice(0, 3).map((error, index) => (
+                  <p key={`${index}-${error}`}>{error}</p>
+                ))}
+                {globalHotkeyStatus.errors.length > 3 ? (
+                  <p>另有 {globalHotkeyStatus.errors.length - 3} 项组合被其他应用占用。</p>
+                ) : null}
+              </div>
+            ) : null}
+            {globalHotkeySettingError ? (
+              <p className="inline-error">{globalHotkeySettingError}</p>
+            ) : null}
           </section>
         </aside>
       </div>

@@ -202,6 +202,52 @@ try {
     throw new Error("Cleared media could not be restored to a soundboard slot.");
   }
 
+  await page.locator(".global-keys-card .switch").click();
+  await page.waitForTimeout(2500);
+  const globalHotkeyStatus = await page.evaluate(() => {
+    const card = document.querySelector(".global-keys-card");
+    return {
+      text: card?.querySelector(".global-status")?.textContent?.trim() ?? "",
+      errors: Array.from(card?.querySelectorAll(".hotkey-errors p") ?? []).map(
+        (element) => element.textContent ?? "",
+      ),
+    };
+  });
+  const hotkeyMatch = globalHotkeyStatus.text.match(/(\d+)\/16 已注册/);
+  if (!hotkeyMatch || Number(hotkeyMatch[1]) < 1) {
+    throw new Error(`Global hotkeys did not register: ${JSON.stringify(globalHotkeyStatus)}`);
+  }
+  // Send Ctrl+Alt+1 at the OS level. The app can be unfocused; the global
+  // shortcut handler should still play slot 1.
+  try {
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-Command",
+        "$w = New-Object -ComObject WScript.Shell; $w.SendKeys('^%1')",
+      ],
+      { stdio: "ignore", timeout: 10_000 },
+    );
+  } catch {
+    // The assertion below still catches a missing playback; report only.
+  }
+  await page.waitForTimeout(500);
+  const hotkeyPlayback = await page.evaluate(async () => {
+    return window.__TAURI_INTERNALS__.invoke("get_playback_state");
+  });
+  const hotkeyTriggered = hotkeyPlayback.voices.length > 0;
+  if (!hotkeyTriggered) {
+    throw new Error(`Global hotkey did not trigger playback: ${JSON.stringify(hotkeyPlayback)}`);
+  }
+  await page.evaluate(async () => {
+    await window.__TAURI_INTERNALS__.invoke("stop_all");
+  });
+
+  await page.locator(".global-keys-card").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(artifacts, "desktop-hotkeys.png"), fullPage: false });
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -216,6 +262,8 @@ try {
     soundboardScrollTop: boardHeader.scrollTop,
     soundboardHeaderTop: boardHeader.headerTop,
     restoredClearedSound: restored,
+    globalHotkeysStatus: globalHotkeyStatus,
+    globalHotkeyTriggered: hotkeyTriggered,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

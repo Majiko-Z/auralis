@@ -138,6 +138,44 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn global_hotkeys_enabled(&self) -> Result<bool, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'global_hotkeys_enabled'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref() == Some("true"))
+    }
+
+    pub fn set_global_hotkeys_enabled(&self, enabled: bool) -> Result<(), StorageError> {
+        self.set_setting(
+            "global_hotkeys_enabled",
+            if enabled { "true" } else { "false" },
+        )
+    }
+
+    pub fn sound_at_slot(&self, slot: i64) -> Result<Option<SoundRecord>, StorageError> {
+        if !(0..SOUNDBOARD_SLOTS).contains(&slot) {
+            return Err(StorageError::InvalidSlot(slot));
+        }
+        let sound_id: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT sound_id FROM soundboard_slots WHERE slot = ?1",
+                params![slot],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        match sound_id {
+            Some(id) => self.find_sound(&id),
+            None => Ok(None),
+        }
+    }
+
     pub fn master_volume(&self) -> Result<f32, StorageError> {
         let value: Option<String> = self
             .conn
@@ -354,6 +392,7 @@ mod tests {
         let store = memory_store();
         assert_eq!(store.theme().expect("theme"), "system");
         assert_eq!(store.master_volume().expect("volume"), 1.0);
+        assert!(!store.global_hotkeys_enabled().expect("hotkeys"));
     }
 
     #[test]
@@ -361,8 +400,10 @@ mod tests {
         let store = memory_store();
         store.set_theme("light").expect("set theme");
         store.set_master_volume(0.42).expect("set volume");
+        store.set_global_hotkeys_enabled(true).expect("set hotkeys");
         assert_eq!(store.theme().expect("theme"), "light");
         assert!((store.master_volume().expect("volume") - 0.42).abs() < 0.001);
+        assert!(store.global_hotkeys_enabled().expect("hotkeys"));
     }
 
     #[test]
@@ -423,6 +464,14 @@ mod tests {
         store.assign_slot(0, &sound.id).expect("assign");
         let slots = store.slots().expect("slots");
         assert_eq!(slots[0].sound.as_ref().unwrap().title, "hello");
+        assert_eq!(
+            store
+                .sound_at_slot(0)
+                .expect("sound at slot")
+                .expect("found")
+                .title,
+            "hello"
+        );
         assert_eq!(store.sound_count().expect("count"), 1);
         store.clear_slot(0).expect("clear");
         assert!(store.slots().expect("slots")[0].sound.is_none());

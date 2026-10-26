@@ -95,6 +95,7 @@ export interface BootstrapPayload {
   audio: AudioInfo;
   soundboard: SoundboardView;
   masterVolume: number;
+  globalHotkeysEnabled: boolean;
   storageReady: boolean;
   storageError: string | null;
   warnings: string[];

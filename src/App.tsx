@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapPayload, PageId } from "./types";
-import { loadBootstrap } from "./api";
+import { loadBootstrap, setGlobalHotkeysEnabled } from "./api";
 import { pageMeta } from "./lib/pages";
 import { useTheme } from "./hooks/useTheme";
+import { useGlobalHotkeys } from "./hooks/useGlobalHotkeys";
 import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -63,12 +64,32 @@ export default function App() {
 
 function Workspace({ data }: { data: BootstrapPayload }) {
   const [page, setPage] = useState<PageId>("overview");
+  const [globalHotkeysEnabled, setGlobalHotkeysEnabledState] = useState(
+    data.globalHotkeysEnabled,
+  );
+  const [hotkeySettingError, setHotkeySettingError] = useState<string | null>(null);
   const theme = useTheme(data.theme);
+  const hotkeys = useGlobalHotkeys(globalHotkeysEnabled);
   const scrollRef = useRef<HTMLElement | null>(null);
 
   const navigate = useCallback((next: PageId) => {
     setPage(next);
   }, []);
+
+  const toggleGlobalHotkeys = useCallback(
+    async (enabled: boolean) => {
+      setGlobalHotkeysEnabledState(enabled);
+      setHotkeySettingError(null);
+      try {
+        await setGlobalHotkeysEnabled(enabled);
+      } catch (reason) {
+        setHotkeySettingError(
+          reason instanceof Error ? reason.message : String(reason),
+        );
+      }
+    },
+    [],
+  );
 
   const changeTheme = useCallback(
     (mode: Parameters<typeof theme.setMode>[0]) => {
@@ -128,7 +149,13 @@ function Workspace({ data }: { data: BootstrapPayload }) {
               onThemeChange={changeTheme}
             />
           ) : page === "soundboard" ? (
-            <SoundboardPage data={data} />
+            <SoundboardPage
+              data={data}
+              globalHotkeysEnabled={globalHotkeysEnabled}
+              globalHotkeyStatus={hotkeys}
+              onToggleGlobalHotkeys={toggleGlobalHotkeys}
+              globalHotkeySettingError={hotkeySettingError}
+            />
           ) : meta ? (
             <PlaceholderPage meta={meta} data={data} onNavigate={navigate} />
           ) : (

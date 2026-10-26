@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.2（M1 实现基线） |
+| 文档版本 | v0.3（M1 全局热键基线） |
 | 日期 | 2026-10-26 |
 | 状态 | 已验证（MSI/NSIS 各两轮） |
 | 关联 | [Windows 兼容性](05-windows-compatibility.md) · [架构](02-architecture.md) · [里程碑](04-roadmap.md) |
@@ -93,7 +93,7 @@ sequenceDiagram
   "schemaVersion": 1,
   "product": "Auralis",
   "installId": "…",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "uninstalledAtUnix": 0,
   "retained": "uninstall-meta.json"
 }
@@ -129,7 +129,7 @@ sequenceDiagram
 
 ### 4.2 规则
 
-- 当前阶段：`0.2.0`（M1 本地音效板）。
+- 当前阶段：`0.3.0`（M1 音效板 + 全局热键）。
 - **PATCH**：bug 修复、UI 溢出修复、兼容性修补，不改变数据 schema 与主要行为。
 - **MINOR**：新增向后兼容功能或里程碑能力；数据库 schema 可增加，但必须提供迁移。
 - **MAJOR**：不兼容的数据/配置变化；1.0 前尽可能避免。
@@ -189,7 +189,7 @@ npm run install:smoke
 - 已配置 MSI + NSIS 目标：NSIS currentUser、MSI per-user，均安装到 `%LOCALAPPDATA%\Programs\Auralis`。
 - MSI 使用 per-user WiX 模板，并在真正卸载时（排除升级/修复）运行清理 custom action。
 - 已完成 MSI/NSIS 各两轮真实安装/卸载：安装目录删除，数据根只剩 `uninstall-meta.json`，无服务/驱动/注册项/快捷方式残留。
-- M1 已接入默认输出、Symphonia 解码与音效板；全局热键、设备热插拔、双输出/采集仍属后续里程碑。
+- M1 已接入默认输出、Symphonia 解码、音效板与全局热键；设备热插拔、双输出/采集仍属后续里程碑。
 - 代码签名、自动更新不在 M0/M1 范围。
 
 

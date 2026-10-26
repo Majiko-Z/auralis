@@ -8,6 +8,21 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-10-26
+
+### Added
+
+- Persisted global hotkeys for all 16 pads (`Ctrl+Alt` + pad key), registered at the OS level with conflict detection and per-shortcut feedback.
+- Background playback through the global hotkey path even when the Auralis window is not focused.
+- `play_slot` command and global hotkey toggle persisted in SQLite.
+- Desktop QA now sends a real OS-level `Ctrl+Alt+1` and verifies playback.
+
+### Changed
+
+- Global hotkey setting defaults off; enabling it reports registered/conflicting combinations instead of hiding failures.
+- Version manifests now also validate `package-lock.json`.
+
+
 ## [0.2.0] - 2026-10-26
 
 ### Added

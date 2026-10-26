@@ -62,6 +62,7 @@ function browserPreview(): BootstrapPayload {
     },
     soundboard: emptyBoard(),
     masterVolume: 1,
+    globalHotkeysEnabled: false,
     paths: {
       dataRoot: "浏览器预览不写入本地数据",
       database: "—",
@@ -146,6 +147,20 @@ export async function setMasterVolume(volume: number): Promise<PlaybackState> {
     return { audioAvailable: false, masterVolume: volume, voices: [] };
   }
   return invoke<PlaybackState>("set_master_volume", { volume });
+}
+
+export async function playSlot(slot: number): Promise<PlaybackState> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不打开音频设备");
+  }
+  return invoke<PlaybackState>("play_slot", { slot });
+}
+
+export async function setGlobalHotkeysEnabled(enabled: boolean): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    return false;
+  }
+  return invoke<boolean>("set_global_hotkeys_enabled", { enabled });
 }
 
 export async function clearSlot(slot: number): Promise<SoundboardView> {
