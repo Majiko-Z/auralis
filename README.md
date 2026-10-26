@@ -47,7 +47,7 @@
 
 M1 尚未包含可重映射热键、每槽裁剪/淡入淡出；这些在后续批次继续。
 
-![Auralis M2.4 卡片网格（真实 Tauri 桌面运行时）](docs/assets/app-library-grid-desktop.png)
+![Auralis M2.5 10k 虚拟列表（真实 Tauri 桌面运行时）](docs/assets/app-library-10k.png)
 
 ![Auralis M1 音效板（真实 Tauri 桌面运行时，已导入 1 个音效）](docs/assets/app-soundboard-desktop.png)
 
