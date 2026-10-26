@@ -139,6 +139,23 @@ pub fn get_soundboard(state: State<'_, AppState>) -> SoundboardView {
 }
 
 #[tauri::command]
+pub fn relocate_audio_dialog() -> Result<Vec<String>, String> {
+    let files = rfd::FileDialog::new()
+        .set_title("重新定位音频文件")
+        .add_filter(
+            "音频文件",
+            &["wav", "mp3", "flac", "ogg", "m4a", "aac", "aif", "aiff"],
+        )
+        .add_filter("所有文件", &["*"])
+        .pick_files()
+        .ok_or_else(|| "未选择文件".to_string())?;
+    Ok(files
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect())
+}
+
+#[tauri::command]
 pub fn import_audio_dialog() -> Result<Vec<String>, String> {
     let files = rfd::FileDialog::new()
         .set_title("导入音频到音效板")
@@ -456,6 +473,36 @@ pub fn batch_remove_sounds(
     sound_ids: Vec<String>,
 ) -> Result<LibraryView, String> {
     state.remove_sounds(&sound_ids)?;
+    Ok(library(&state, None, None, None, None, None))
+}
+
+#[tauri::command]
+pub async fn relocate_sound(
+    state: State<'_, AppState>,
+    id: String,
+    path: String,
+) -> Result<LibraryView, String> {
+    let record = state
+        .find_sound(&id)?
+        .ok_or_else(|| "音效不在媒体库中".to_string())?;
+    if !Path::new(&path).is_file() {
+        return Err("选择的文件不存在".to_string());
+    }
+    let source = PathBuf::from(&path);
+    let decoded = tauri::async_runtime::spawn_blocking(move || decode_file(&source))
+        .await
+        .map_err(|error| format!("解码线程失败：{error}"))?
+        .map_err(|error| error.to_string())?;
+    state.update_sound_file(
+        &id,
+        &path,
+        decoded.duration_ms,
+        decoded.sound.sample_rate,
+        decoded.sound.channels,
+        &decoded.peaks,
+    )?;
+    state.audio.remove_sound(&id);
+    let _ = record;
     Ok(library(&state, None, None, None, None, None))
 }
 

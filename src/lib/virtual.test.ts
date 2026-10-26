@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampScrollTop, virtualRange } from "./virtual";
+import { clampScrollTop, gridColumns, virtualRange } from "./virtual";
 
 describe("virtualRange", () => {
   it("handles empty and invalid input", () => {
@@ -27,6 +27,13 @@ describe("virtualRange", () => {
     expect(range.start).toBe(92);
     expect(range.end).toBe(100);
     expect(range.totalHeight).toBe(4_000);
+  });
+
+  it("computes responsive grid columns", () => {
+    expect(gridColumns(0)).toBe(1);
+    expect(gridColumns(360)).toBe(1);
+    expect(gridColumns(720)).toBe(3);
+    expect(gridColumns(1_200)).toBe(6);
   });
 
   it("clamps scroll position to the valid range", () => {

@@ -29,3 +29,12 @@ export function virtualRange(
 export function clampScrollTop(scrollTop: number, totalHeight: number, viewportHeight: number): number {
   return Math.max(0, Math.min(scrollTop, Math.max(0, totalHeight - viewportHeight)));
 }
+
+export function gridColumns(
+  viewportWidth: number,
+  minCardWidth = 190,
+  gap = 10,
+): number {
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return 1;
+  return Math.max(1, Math.floor((viewportWidth + gap) / (minCardWidth + gap)));
+}

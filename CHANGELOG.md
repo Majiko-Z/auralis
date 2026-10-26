@@ -8,6 +8,22 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-10-26
+
+### Added
+
+- Third library view: responsive card grid with waveform, title, duration, collection, first tag and pad badge.
+- Card grid uses row-based windowing (responsive columns, fixed card row height) and shares batch selection with list/table.
+- Missing-file relocation: choose a replacement file, re-decode duration/format/peaks, update the stored path while preserving collection, tags and pad assignment.
+- Separate relocation file dialog and `relocate_sound` command.
+- Desktop QA covers missing-file relocation and card-grid rendering.
+
+### Changed
+
+- `gridColumns` helper with unit tests.
+- Relocation removes the stale in-memory audio cache before the next play.
+
+
 ## [0.8.0] - 2026-10-26
 
 ### Added

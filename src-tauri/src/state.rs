@@ -242,6 +242,20 @@ impl AppState {
         Ok(())
     }
 
+    pub fn update_sound_file(
+        &self,
+        id: &str,
+        path: &str,
+        duration_ms: i64,
+        sample_rate: u32,
+        channels: u16,
+        peaks: &[f32],
+    ) -> Result<(), String> {
+        self.with_store(|store| {
+            store.update_sound_file(id, path, duration_ms, sample_rate, channels, peaks)
+        })
+    }
+
     pub fn collections(&self) -> Result<Vec<CollectionRecord>, String> {
         self.with_store(|store| store.collections())
     }

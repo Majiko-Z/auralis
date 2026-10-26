@@ -9,7 +9,7 @@
  * the browser-preview fallback.
  */
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, unlinkSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -315,6 +315,31 @@ try {
     throw new Error(`Library import/assign/search failed: ${JSON.stringify(libraryCheck)}`);
   }
 
+  const relocatedPath = path.join(fixtureDir, "库测试-新位置.wav");
+  copyFileSync(libraryTonePath, relocatedPath);
+  unlinkSync(libraryTonePath);
+  const relocationCheck = await page.evaluate(async ({ soundId, nextPath }) => {
+    const library = await window.__TAURI_INTERNALS__.invoke("relocate_sound", {
+      id: soundId,
+      path: nextPath,
+    });
+    const entry = library.sounds.find((item) => item.sound.id === soundId);
+    return {
+      missing: entry?.sound.missing ?? true,
+      path: entry?.sound.path ?? "",
+      assignedSlot: entry?.assignedSlot ?? null,
+      tags: entry?.tags ?? [],
+    };
+  }, { soundId: libraryCheck.soundId, nextPath: relocatedPath });
+  if (
+    relocationCheck.missing ||
+    relocationCheck.path !== relocatedPath ||
+    relocationCheck.assignedSlot !== 5 ||
+    !relocationCheck.tags.includes("雨")
+  ) {
+    throw new Error(`Library relocation failed: ${JSON.stringify(relocationCheck)}`);
+  }
+
   const batchCheck = await page.evaluate(async ({ collectionId }) => {
     const invoke = window.__TAURI_INTERNALS__.invoke;
     const all = await invoke("get_library", { query: "", filter: "all" });
@@ -361,6 +386,15 @@ try {
   }
   await page.screenshot({ path: path.join(artifacts, "desktop-library-table.png"), fullPage: false });
 
+  await page.locator(".view-toggle button").filter({ hasText: "卡片" }).click();
+  await page.locator(".library-card").first().waitFor();
+  await page.waitForTimeout(200);
+  const gridCardCount = await page.locator(".library-card").count();
+  if (gridCardCount < 2) {
+    throw new Error(`Card grid did not render library items: ${gridCardCount}`);
+  }
+  await page.screenshot({ path: path.join(artifacts, "desktop-library-grid.png"), fullPage: false });
+
   const removedLibrary = await page.evaluate(async ({ soundId, collectionId }) => {
     const invoke = window.__TAURI_INTERNALS__.invoke;
     const library = await invoke("batch_remove_sounds", { soundIds: [soundId] });
@@ -389,6 +423,8 @@ try {
     batchCheck,
     batchBarVisible,
     tableRowCount,
+    gridCardCount,
+    relocationCheck,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
   };

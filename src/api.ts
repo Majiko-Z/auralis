@@ -168,6 +168,20 @@ export async function setSoundCollection(
   return invoke<LibraryView>("set_sound_collection", { soundId, collectionId });
 }
 
+export async function pickRelocationFile(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  const paths = await invoke<string[]>("relocate_audio_dialog");
+  return paths[0] ?? null;
+}
+
+export async function relocateSound(
+  id: string,
+  path: string,
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持重新定位");
+  return invoke<LibraryView>("relocate_sound", { id, path });
+}
+
 export async function batchMoveSounds(
   soundIds: string[],
   collectionId: string | null,

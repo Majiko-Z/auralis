@@ -501,6 +501,23 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn update_sound_file(
+        &self,
+        id: &str,
+        path: &str,
+        duration_ms: i64,
+        sample_rate: u32,
+        channels: u16,
+        peaks: &[f32],
+    ) -> Result<(), StorageError> {
+        let peaks = serde_json::to_string(peaks)?;
+        self.conn.execute(
+            "UPDATE sounds SET path = ?1, duration_ms = ?2, sample_rate = ?3, channels = ?4, peaks = ?5 WHERE id = ?6",
+            params![path, duration_ms, sample_rate, channels, peaks, id],
+        )?;
+        Ok(())
+    }
+
     pub fn collections(&self) -> Result<Vec<CollectionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT c.id, c.name, c.parent_id, COUNT(s.id) FROM collections c LEFT JOIN sounds s ON s.collection_id = c.id GROUP BY c.id ORDER BY c.position, c.name COLLATE NOCASE",
@@ -911,6 +928,42 @@ mod tests {
         assert_eq!(sounds.len(), 10_000);
         assert!(!found.is_empty());
         assert!(tags.is_empty());
+    }
+
+    #[test]
+    fn relocates_sound_file_metadata() {
+        let store = memory_store();
+        let sound = SoundRecord {
+            id: "relocate-1".into(),
+            path: "C:\\audio\\old.wav".into(),
+            title: "relocate".into(),
+            duration_ms: 900,
+            sample_rate: 44_100,
+            channels: 1,
+            peaks: vec![0.2],
+            added_at: 1_792_000_000,
+            collection_id: None,
+        };
+        store.add_sound(&sound).expect("add sound");
+        store
+            .update_sound_file(
+                "relocate-1",
+                "C:\\audio\\new.wav",
+                1800,
+                48_000,
+                2,
+                &[0.3, 0.9],
+            )
+            .expect("relocate");
+        let updated = store
+            .find_sound("relocate-1")
+            .expect("find")
+            .expect("sound");
+        assert_eq!(updated.path, "C:\\audio\\new.wav");
+        assert_eq!(updated.duration_ms, 1800);
+        assert_eq!(updated.sample_rate, 48_000);
+        assert_eq!(updated.channels, 2);
+        assert_eq!(updated.peaks, vec![0.3, 0.9]);
     }
 
     #[test]

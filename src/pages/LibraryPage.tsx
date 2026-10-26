@@ -17,14 +17,16 @@ import {
   importAudio,
   isDesktopRuntime,
   pickAudioFiles,
+  pickRelocationFile,
   playSound,
+  relocateSound,
   removeSound,
   setSoundCollection,
   setSoundTags,
   stopSound,
 } from "../api";
 import { formatUnixDate } from "../lib/format";
-import { virtualRange } from "../lib/virtual";
+import { gridColumns, virtualRange } from "../lib/virtual";
 import { Icon } from "../components/Icon";
 
 const FILTERS = [
@@ -77,7 +79,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [collectionFilter, setCollectionFilter] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sort, setSort] = useState("recent");
-  const [viewMode, setViewMode] = useState<"list" | "table">("list");
+  const [viewMode, setViewMode] = useState<"list" | "table" | "grid">("list");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchCollection, setBatchCollection] = useState("");
   const [batchTag, setBatchTag] = useState("");
@@ -99,13 +101,16 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(480);
-  const rowHeight = viewMode === "table" ? 40 : 54;
-  const virtual = virtualRange(
-    library.sounds.length,
-    rowHeight,
-    scrollTop,
-    viewportHeight,
-  );
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const listRowHeight = viewMode === "table" ? 40 : 54;
+  const gridRowHeight = 156;
+  const columns = gridColumns(viewportWidth);
+  const gridRows = Math.ceil(library.sounds.length / columns);
+  const virtual =
+    viewMode === "grid"
+      ? virtualRange(gridRows, gridRowHeight, scrollTop, viewportHeight)
+      : virtualRange(library.sounds.length, listRowHeight, scrollTop, viewportHeight);
+  const rowHeight = viewMode === "grid" ? gridRowHeight : listRowHeight;
   const collectionNames = useMemo(
     () => new Map(library.collections.map((collection) => [collection.id, collection.name])),
     [library.collections],
@@ -115,13 +120,16 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   useEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
-    const update = () => setViewportHeight(element.clientHeight);
+    const update = () => {
+      setViewportHeight(element.clientHeight);
+      setViewportWidth(element.clientWidth);
+    };
     update();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [viewMode]);
+  }, [library.sounds.length, viewMode]);
 
   useEffect(() => {
     if (viewportRef.current) viewportRef.current.scrollTop = 0;
@@ -202,6 +210,19 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       setBusy(false);
     }
   }, [data.storageError, data.storageReady, desktop, refresh]);
+
+  const handleRelocate = useCallback(async () => {
+    if (!selected) return;
+    try {
+      const path = await pickRelocationFile();
+      if (!path) return;
+      await relocateSound(selected.sound.id, path);
+      setMessage("已重新定位并重新解码，分区/标签/槽位保持不变。");
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [refresh, selected]);
 
   const handlePlay = useCallback(async () => {
     if (!selected || selected.sound.missing) return;
@@ -465,6 +486,14 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           >
             表格
           </button>
+          <button
+            type="button"
+            className={viewMode === "grid" ? "is-active" : ""}
+            aria-pressed={viewMode === "grid"}
+            onClick={() => setViewMode("grid")}
+          >
+            卡片
+          </button>
         </div>
         <button
           type="button"
@@ -646,7 +675,12 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                 ref={viewportRef}
                 style={
                   library.sounds.length <= 8
-                    ? { height: Math.max(180, library.sounds.length * rowHeight) }
+                    ? {
+                        height: Math.max(
+                          180,
+                          (viewMode === "grid" ? gridRows : library.sounds.length) * rowHeight,
+                        ),
+                      }
                     : undefined
                 }
                 onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
@@ -655,37 +689,71 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   className="library-virtual-spacer"
                   style={{ height: virtual.totalHeight }}
                 >
-                  {visibleRows.map((item, index) => (
-                    <div
-                      key={item.sound.id}
-                      className="library-virtual-row"
-                      style={{
-                        top: (virtual.start + index) * rowHeight,
-                        height: rowHeight,
-                      }}
-                    >
-                      {viewMode === "table" ? (
-                        <LibraryTableRow
-                          item={item}
-                          collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? "未分类" : "未分类"}
-                          selected={item.sound.id === selectedId}
-                          batchSelected={selectedIds.has(item.sound.id)}
-                          active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
-                          onSelect={() => setSelectedId(item.sound.id)}
-                          onToggleBatch={() => toggleBatch(item.sound.id)}
-                        />
-                      ) : (
-                        <LibraryRow
-                          item={item}
-                          selected={item.sound.id === selectedId}
-                          batchSelected={selectedIds.has(item.sound.id)}
-                          active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
-                          onSelect={() => setSelectedId(item.sound.id)}
-                          onToggleBatch={() => toggleBatch(item.sound.id)}
-                        />
-                      )}
-                    </div>
-                  ))}
+                  {viewMode === "grid"
+                    ? Array.from({ length: virtual.end - virtual.start }, (_, offset) => {
+                        const row = virtual.start + offset;
+                        const rowStart = row * columns;
+                        const rowItems = library.sounds.slice(rowStart, rowStart + columns);
+                        return (
+                          <div
+                            key={row}
+                            className="library-grid-virtual-row"
+                            style={{
+                              top: row * gridRowHeight,
+                              height: gridRowHeight - 10,
+                            }}
+                          >
+                            <div
+                              className="library-card-grid"
+                              style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                            >
+                              {rowItems.map((item) => (
+                                <LibraryCard
+                                  key={item.sound.id}
+                                  item={item}
+                                  collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? "未分类" : "未分类"}
+                                  selected={item.sound.id === selectedId}
+                                  batchSelected={selectedIds.has(item.sound.id)}
+                                  active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
+                                  onSelect={() => setSelectedId(item.sound.id)}
+                                  onToggleBatch={() => toggleBatch(item.sound.id)}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })
+                    : visibleRows.map((item, index) => (
+                        <div
+                          key={item.sound.id}
+                          className="library-virtual-row"
+                          style={{
+                            top: (virtual.start + index) * rowHeight,
+                            height: rowHeight,
+                          }}
+                        >
+                          {viewMode === "table" ? (
+                            <LibraryTableRow
+                              item={item}
+                              collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? "未分类" : "未分类"}
+                              selected={item.sound.id === selectedId}
+                              batchSelected={selectedIds.has(item.sound.id)}
+                              active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
+                              onSelect={() => setSelectedId(item.sound.id)}
+                              onToggleBatch={() => toggleBatch(item.sound.id)}
+                            />
+                          ) : (
+                            <LibraryRow
+                              item={item}
+                              selected={item.sound.id === selectedId}
+                              batchSelected={selectedIds.has(item.sound.id)}
+                              active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
+                              onSelect={() => setSelectedId(item.sound.id)}
+                              onToggleBatch={() => toggleBatch(item.sound.id)}
+                            />
+                          )}
+                        </div>
+                      ))}
                 </div>
               </div>
             </>
@@ -751,15 +819,22 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   </div>
                 </div>
                 <div className="library-detail-actions">
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() => void (activeVoice ? handleStop() : handlePlay())}
-                    disabled={selected.sound.missing}
-                  >
-                    <Icon name={activeVoice ? "stop" : "overview"} size={14} />
-                    {activeVoice ? "停止预览" : "播放预览"}
-                  </button>
+                  {selected.sound.missing ? (
+                    <button type="button" className="button button-primary" onClick={() => void handleRelocate()}>
+                      <Icon name="folder" size={14} />
+                      重新定位
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      onClick={() => void (activeVoice ? handleStop() : handlePlay())}
+                      disabled={selected.sound.missing}
+                    >
+                      <Icon name={activeVoice ? "stop" : "overview"} size={14} />
+                      {activeVoice ? "停止预览" : "播放预览"}
+                    </button>
+                  )}
                   <button type="button" className="button button-ghost" onClick={() => void handleRemove()}>
                     从库移除
                   </button>
@@ -934,6 +1009,72 @@ function LibraryTableRow({
       <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
         {item.assignedSlot === null ? "—" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
       </span>
+    </div>
+  );
+}
+
+function LibraryCard({
+  item,
+  collectionName,
+  selected,
+  batchSelected,
+  active,
+  onSelect,
+  onToggleBatch,
+}: {
+  item: LibrarySoundView;
+  collectionName: string;
+  selected: boolean;
+  batchSelected: boolean;
+  active: boolean;
+  onSelect: () => void;
+  onToggleBatch: () => void;
+}) {
+  const peaks = waveform(item.sound.peaks).slice(0, 28);
+  return (
+    <div
+      className={`library-card ${selected ? "is-selected" : ""} ${batchSelected ? "is-batch-selected" : ""} ${active ? "is-active" : ""} ${item.sound.missing ? "is-missing" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
+    >
+      <div className="library-card-top">
+        <label className="library-row-check" onClick={(event) => event.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={batchSelected}
+            onChange={onToggleBatch}
+            aria-label={`选择 ${item.sound.title}`}
+          />
+        </label>
+        <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
+          {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
+        </span>
+        {active ? <span className="library-row-live" aria-label="正在播放" /> : null}
+      </div>
+      <span className="library-card-wave" aria-hidden="true">
+        {peaks.map((peak, index) => (
+          <span key={index} style={{ height: `${Math.max(4, peak * 100)}%` }} />
+        ))}
+      </span>
+      <strong className="library-card-title" title={item.sound.title}>
+        {item.sound.title}
+      </strong>
+      <small className="library-card-meta">
+        {formatDuration(item.sound.durationMs)} · {formatRate(item.sound.sampleRate)}
+        {item.sound.missing ? " · 文件缺失" : ""}
+      </small>
+      <div className="library-card-foot">
+        <span>{collectionName}</span>
+        <span>{item.tags.length > 0 ? `#${item.tags[0]}` : "—"}</span>
+      </div>
     </div>
   );
 }
