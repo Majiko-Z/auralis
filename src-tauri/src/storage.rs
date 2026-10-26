@@ -318,6 +318,28 @@ impl SettingsStore {
         }
     }
 
+    pub fn voice_delay_ms(&self) -> Result<f32, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'voice_delay_ms'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value
+            .and_then(|value| value.parse::<f32>().ok())
+            .unwrap_or(0.0)
+            .clamp(0.0, 500.0))
+    }
+
+    pub fn set_voice_delay_ms(&self, delay_ms: f32) -> Result<(), StorageError> {
+        self.set_setting(
+            "voice_delay_ms",
+            &format!("{:.1}", delay_ms.clamp(0.0, 500.0)),
+        )
+    }
+
     pub fn voice_volume(&self) -> Result<f32, StorageError> {
         let value: Option<String> = self
             .conn

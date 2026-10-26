@@ -115,6 +115,10 @@ struct Mixer {
     master_volume: f32,
     output_rate: f64,
     output_channels: usize,
+    delay_ms: f32,
+    delay_ring: Vec<f32>,
+    delay_cursor: usize,
+    scratch: Vec<f32>,
 }
 
 impl Mixer {
@@ -125,7 +129,28 @@ impl Mixer {
             master_volume: master_volume.clamp(0.0, 1.0),
             output_rate: output_rate.max(1) as f64,
             output_channels: output_channels.max(1) as usize,
+            delay_ms: 0.0,
+            delay_ring: Vec::new(),
+            delay_cursor: 0,
+            scratch: Vec::new(),
         }
+    }
+
+    fn configure_output(&mut self, output_rate: u32, output_channels: u16) {
+        self.output_rate = output_rate.max(1) as f64;
+        self.output_channels = output_channels.max(1) as usize;
+        self.rebuild_delay();
+    }
+
+    fn set_delay_ms(&mut self, delay_ms: f32) {
+        self.delay_ms = delay_ms.clamp(0.0, 500.0);
+        self.rebuild_delay();
+    }
+
+    fn rebuild_delay(&mut self) {
+        let frames = ((self.output_rate * self.delay_ms as f64) / 1000.0).round() as usize;
+        self.delay_ring = vec![0.0; frames * self.output_channels];
+        self.delay_cursor = 0;
     }
 
     fn insert_sound(&mut self, id: String, sound: SoundData) {
@@ -178,6 +203,24 @@ impl Mixer {
     }
 
     fn render(&mut self, output: &mut [f32]) {
+        if self.delay_ring.is_empty() {
+            self.render_dry(output);
+            return;
+        }
+        let mut scratch = std::mem::take(&mut self.scratch);
+        scratch.resize(output.len(), 0.0);
+        self.render_dry(&mut scratch);
+        let ring_len = self.delay_ring.len();
+        for (index, sample) in output.iter_mut().enumerate() {
+            let delayed = self.delay_ring[self.delay_cursor];
+            self.delay_ring[self.delay_cursor] = scratch[index];
+            *sample = delayed;
+            self.delay_cursor = (self.delay_cursor + 1) % ring_len;
+        }
+        self.scratch = scratch;
+    }
+
+    fn render_dry(&mut self, output: &mut [f32]) {
         output.fill(0.0);
         if self.voices.is_empty() {
             return;
@@ -406,6 +449,16 @@ impl AudioEngine {
             *preferred = device;
         }
         self.reconnect()
+    }
+
+    pub fn set_delay_ms(&self, delay_ms: f32) -> Result<(), String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.set_delay_ms(delay_ms);
+        Ok(())
     }
 
     pub fn cache_sound(&self, id: &str, sound: SoundData) -> Result<(), String> {
@@ -647,8 +700,7 @@ fn build_output_stream(
     let output_rate = config.sample_rate.0;
     let output_channels = config.channels;
     if let Ok(mut guard) = mixer.lock() {
-        guard.output_rate = output_rate.max(1) as f64;
-        guard.output_channels = output_channels.max(1) as usize;
+        guard.configure_output(output_rate, output_channels);
     }
 
     let error_mixer = mixer.clone();

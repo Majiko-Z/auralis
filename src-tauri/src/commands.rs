@@ -510,8 +510,10 @@ pub fn configure_voice(
     enabled: bool,
     device: Option<String>,
     volume: f32,
+    delay_ms: Option<f32>,
 ) -> Result<VoiceStatus, String> {
-    state.set_voice_config(enabled, device.as_deref(), volume)
+    let delay_ms = delay_ms.unwrap_or_else(|| state.voice_status().delay_ms);
+    state.set_voice_config(enabled, device.as_deref(), volume, delay_ms)
 }
 
 #[tauri::command]

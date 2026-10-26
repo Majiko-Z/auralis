@@ -52,6 +52,7 @@ export interface VoiceStatus {
   enabled: boolean;
   volume: number;
   device: string | null;
+  delayMs: number;
   soundboardSend: boolean;
   audio: AudioInfo;
 }

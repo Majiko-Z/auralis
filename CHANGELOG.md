@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-10-26
+
+### Added
+
+- Voice-output delay compensation from 0–500 ms, persisted in SQLite.
+- Mixer-level delay ring for the voice bus; main output remains undelayed.
+- Settings delay slider and desktop assertion for the persisted delay.
+
+
 ## [0.17.0] - 2026-10-26
 
 ### Added

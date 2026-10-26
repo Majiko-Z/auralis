@@ -42,6 +42,7 @@ pub struct VoiceStatus {
     pub enabled: bool,
     pub volume: f32,
     pub device: Option<String>,
+    pub delay_ms: f32,
     pub soundboard_send: bool,
     pub audio: AudioInfo,
 }
@@ -115,8 +116,13 @@ impl AppState {
             .as_ref()
             .and_then(|store| store.voice_volume().ok())
             .unwrap_or(1.0);
+        let voice_delay = storage
+            .as_ref()
+            .and_then(|store| store.voice_delay_ms().ok())
+            .unwrap_or(0.0);
         let voice = if voice_enabled {
             let engine = AudioEngine::start(voice_volume, voice_device);
+            let _ = engine.set_delay_ms(voice_delay);
             if !engine.available() {
                 if let Some(error) = engine.info().error {
                     warnings.push(format!("语音输出不可用：{error}"));
@@ -432,7 +438,7 @@ impl AppState {
                 channels: 2,
                 error: None,
             });
-        let (volume, device, soundboard_send) = self
+        let (volume, device, delay_ms, soundboard_send) = self
             .storage
             .lock()
             .ok()
@@ -441,14 +447,16 @@ impl AppState {
                 Some((
                     store.voice_volume().ok()?,
                     store.voice_device().ok().flatten(),
+                    store.voice_delay_ms().ok()?,
                     store.soundboard_voice_enabled().ok()?,
                 ))
             })
-            .unwrap_or((1.0, None, true));
+            .unwrap_or((1.0, None, 0.0, true));
         VoiceStatus {
             enabled,
             volume,
             device,
+            delay_ms,
             soundboard_send,
             audio,
         }
@@ -488,8 +496,10 @@ impl AppState {
         enabled: bool,
         device: Option<&str>,
         volume: f32,
+        delay_ms: f32,
     ) -> Result<VoiceStatus, String> {
         let volume = volume.clamp(0.0, 1.0);
+        let delay_ms = delay_ms.clamp(0.0, 500.0);
         {
             let guard = self
                 .storage
@@ -509,13 +519,18 @@ impl AppState {
             store
                 .set_voice_volume(volume)
                 .map_err(|error| storage_error_message(&error))?;
+            store
+                .set_voice_delay_ms(delay_ms)
+                .map_err(|error| storage_error_message(&error))?;
         }
         let mut voice = self
             .voice
             .lock()
             .map_err(|_| "语音输出状态不可用".to_string())?;
         *voice = if enabled {
-            Some(AudioEngine::start(volume, device.map(str::to_string)))
+            let engine = AudioEngine::start(volume, device.map(str::to_string));
+            let _ = engine.set_delay_ms(delay_ms);
+            Some(engine)
         } else {
             None
         };

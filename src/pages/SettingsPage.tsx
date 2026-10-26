@@ -33,6 +33,7 @@ export function SettingsPage({
   const [voice, setVoice] = useState<VoiceStatus>(data.voice);
   const [voiceDevice, setVoiceDevice] = useState(data.voice.device ?? "");
   const [voiceVolume, setVoiceVolume] = useState(data.voice.volume);
+  const [voiceDelay, setVoiceDelay] = useState(data.voice.delayMs);
   const [savingVoice, setSavingVoice] = useState(false);
   const browser = data.runtime === "browser";
   const virtualInputs = devices.inputs.filter((device) => device.isVirtual);
@@ -92,14 +93,16 @@ export function SettingsPage({
     enabled: boolean,
     device = voiceDevice,
     volume = voiceVolume,
+    delay = voiceDelay,
   ) {
     setSavingVoice(true);
     setDeviceError(null);
     try {
-      const status = await configureVoice(enabled, device || null, volume);
+      const status = await configureVoice(enabled, device || null, volume, delay);
       setVoice(status);
       setVoiceDevice(status.device ?? "");
       setVoiceVolume(status.volume);
+      setVoiceDelay(status.delayMs);
       if (enabled && !status.audio.available) {
         setDeviceError(status.audio.error ?? "语音输出不可用");
       }
@@ -304,6 +307,20 @@ export function SettingsPage({
                 onChange={(event) => setVoiceVolume(Number(event.target.value))}
                 onPointerUp={() => void changeVoice(voice.enabled, voiceDevice, voiceVolume)}
                 onKeyUp={() => void changeVoice(voice.enabled, voiceDevice, voiceVolume)}
+                disabled={browser || savingVoice}
+              />
+            </label>
+            <label>
+              <span>延迟补偿 {Math.round(voiceDelay)} ms</span>
+              <input
+                type="range"
+                min="0"
+                max="500"
+                step="10"
+                value={voiceDelay}
+                onChange={(event) => setVoiceDelay(Number(event.target.value))}
+                onPointerUp={() => void changeVoice(voice.enabled, voiceDevice, voiceVolume, voiceDelay)}
+                onKeyUp={() => void changeVoice(voice.enabled, voiceDevice, voiceVolume, voiceDelay)}
                 disabled={browser || savingVoice}
               />
             </label>

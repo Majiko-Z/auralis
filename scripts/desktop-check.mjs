@@ -466,6 +466,7 @@ try {
       enabled: true,
       device: voiceDevice.name,
       volume: 0.4,
+      delayMs: 80,
     });
     const routeOff = await invoke("set_soundboard_voice_send", { enabled: false });
     const routeOn = await invoke("set_soundboard_voice_send", { enabled: true });
@@ -473,6 +474,7 @@ try {
       enabled: false,
       device: voiceDevice.name,
       volume: 0.4,
+      delayMs: 80,
     });
     return {
       outputs: devices.outputs.length,
@@ -484,6 +486,7 @@ try {
       voiceDevice: voiceDevice.name,
       voiceEnabled: voiceOn.enabled,
       voiceAvailable: voiceOn.audio.available,
+      delayMs: voiceOn.delayMs,
       routeOff: routeOff.soundboardSend,
       routeOn: routeOn.soundboardSend,
       voiceDisabled: !voiceOff.enabled,
@@ -495,6 +498,7 @@ try {
     !deviceCheck.resumed ||
     !deviceCheck.voiceEnabled ||
     !deviceCheck.voiceAvailable ||
+    deviceCheck.delayMs !== 80 ||
     deviceCheck.routeOff ||
     !deviceCheck.routeOn ||
     !deviceCheck.voiceDisabled

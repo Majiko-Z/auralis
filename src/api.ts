@@ -77,6 +77,7 @@ function browserPreview(): BootstrapPayload {
       enabled: false,
       volume: 1,
       device: null,
+      delayMs: 0,
       soundboardSend: true,
       audio: browserAudio(),
     },
@@ -304,9 +305,10 @@ export async function configureVoice(
   enabled: boolean,
   device: string | null,
   volume: number,
+  delayMs = 0,
 ): Promise<VoiceStatus> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
-  return invoke<VoiceStatus>("configure_voice", { enabled, device, volume });
+  return invoke<VoiceStatus>("configure_voice", { enabled, device, volume, delayMs });
 }
 
 export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceStatus> {
