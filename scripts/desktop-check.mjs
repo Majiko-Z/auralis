@@ -9,7 +9,7 @@
  * the browser-preview fallback.
  */
 import { spawn, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -402,6 +402,20 @@ try {
     return { total: library.total, collections: cleaned.collections.length };
   }, { soundId: libraryCheck.soundId, collectionId: libraryCheck.collectionId });
 
+  const dropDir = path.join(fixtureDir, "drop-folder");
+  mkdirSync(dropDir, { recursive: true });
+  copyFileSync(testTonePath, path.join(dropDir, "drop-a.wav"));
+  copyFileSync(relocatedPath, path.join(dropDir, "drop-b.wav"));
+  const directoryImport = await page.evaluate(async (dir) => {
+    return window.__TAURI_INTERNALS__.invoke("import_audio", {
+      paths: [dir],
+      assignSlots: false,
+    });
+  }, dropDir);
+  if (directoryImport.imported < 2) {
+    throw new Error(`Directory import failed: ${JSON.stringify(directoryImport)}`);
+  }
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -425,6 +439,7 @@ try {
     tableRowCount,
     gridCardCount,
     relocationCheck,
+    directoryImportCount: directoryImport.imported,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
   };

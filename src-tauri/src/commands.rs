@@ -171,6 +171,61 @@ pub fn import_audio_dialog() -> Result<Vec<String>, String> {
         .collect())
 }
 
+fn collect_audio_paths(paths: &[String], errors: &mut Vec<String>) -> Vec<String> {
+    let mut files = Vec::new();
+    for raw in paths {
+        let path = PathBuf::from(raw);
+        if path.is_dir() {
+            collect_dir(&path, &mut files, errors, 0);
+        } else if path.is_file() {
+            if supported_extension(&path) {
+                files.push(path.to_string_lossy().into_owned());
+            } else {
+                errors.push(format!(
+                    "{}：不支持的扩展名",
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or(raw)
+                ));
+            }
+        } else {
+            errors.push(format!(
+                "{}：文件或目录不存在",
+                path.file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(raw)
+            ));
+        }
+    }
+    files.sort();
+    files.dedup();
+    files
+}
+
+fn collect_dir(dir: &Path, files: &mut Vec<String>, errors: &mut Vec<String>, depth: usize) {
+    if depth > 12 || files.len() >= 2000 {
+        return;
+    }
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) => {
+            errors.push(format!("无法读取目录 {}：{error}", dir.display()));
+            return;
+        }
+    };
+    for entry in entries.flatten() {
+        if files.len() >= 2000 {
+            return;
+        }
+        let path = entry.path();
+        if path.is_dir() {
+            collect_dir(&path, files, errors, depth + 1);
+        } else if supported_extension(&path) {
+            files.push(path.to_string_lossy().into_owned());
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn import_audio(
     state: State<'_, AppState>,
@@ -186,13 +241,23 @@ pub async fn import_audio(
             errors: Vec::new(),
         });
     }
-    if paths.len() > 64 {
-        return Err("一次最多导入 64 个音频文件".to_string());
-    }
 
     let mut imported = 0usize;
     let mut unassigned = 0usize;
     let mut errors = Vec::new();
+    let mut paths = collect_audio_paths(&paths, &mut errors);
+    if paths.is_empty() {
+        return Ok(ImportResult {
+            board: board(&state),
+            imported,
+            unassigned,
+            errors,
+        });
+    }
+    if paths.len() > 2000 {
+        paths.truncate(2000);
+        errors.push("一次最多导入 2000 个音频文件，已截断".to_string());
+    }
 
     for raw_path in paths {
         let path = PathBuf::from(&raw_path);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type {
   BootstrapPayload,
   LibrarySoundView,
@@ -87,6 +88,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [creatingCollection, setCreatingCollection] = useState(false);
   const [tagDraft, setTagDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -186,6 +188,57 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   }, [desktop]);
 
   const refresh = useCallback(() => setRefreshTick((tick) => tick + 1), []);
+
+  const handleDroppedPaths = useCallback(async (paths: string[]) => {
+    if (!desktop || paths.length === 0) return;
+    if (!data.storageReady) {
+      setMessage(data.storageError ?? "媒体库不可用");
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await importAudio(paths, false);
+      setMessage(
+        result.imported > 0
+          ? `拖放导入 ${result.imported} 个音频到媒体库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
+          : `没有导入新的音频${result.errors.length ? `：${result.errors[0]}` : "。"}`,
+      );
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }, [data.storageError, data.storageReady, desktop, refresh]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        const payload = event.payload as { type: string; paths?: string[] };
+        if (payload.type === "enter" || payload.type === "over") {
+          setDragActive(true);
+        } else if (payload.type === "leave") {
+          setDragActive(false);
+        } else if (payload.type === "drop") {
+          setDragActive(false);
+          const paths = payload.paths ?? [];
+          if (paths.length > 0) void handleDroppedPaths(paths);
+        }
+      })
+      .then((dispose) => {
+        if (disposed) dispose();
+        else unlisten = dispose;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [desktop, handleDroppedPaths]);
 
   const handleImport = useCallback(async () => {
     if (!desktop || !data.storageReady) {
@@ -401,6 +454,15 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   return (
     <div className="page library-page">
+      {dragActive ? (
+        <div className="drop-overlay" role="status">
+          <div className="drop-overlay-card">
+            <Icon name="library" size={26} />
+            <strong>释放以导入媒体库</strong>
+            <span>支持音频文件与文件夹；原文件只被引用，不会复制或修改。</span>
+          </div>
+        </div>
+      ) : null}
       <header className="page-header">
         <div className="page-header-copy">
           <span className="eyebrow">M2 · MEDIA LIBRARY</span>

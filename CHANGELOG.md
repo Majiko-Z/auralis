@@ -8,6 +8,20 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-10-26
+
+### Added
+
+- Native file/folder drag-and-drop into the media library, with a monochrome drop overlay.
+- Recursive directory import (depth-limited, 2,000-file cap) for the import command.
+- Drop import keeps files as path references; no copies or mutations.
+- Desktop QA covers importing a directory containing two audio files.
+
+### Changed
+
+- Import path limit raised from 64 files to 2,000 files after directory expansion.
+
+
 ## [0.9.0] - 2026-10-26
 
 ### Added
