@@ -39,6 +39,13 @@ export interface AudioDevicesView {
   inputs: AudioDeviceInfo[];
 }
 
+export interface VoiceStatus {
+  enabled: boolean;
+  volume: number;
+  device: string | null;
+  audio: AudioInfo;
+}
+
 export interface SoundView {
   id: string;
   path: string;
@@ -148,6 +155,7 @@ export interface BootstrapPayload {
   soundboard: SoundboardView;
   masterVolume: number;
   globalHotkeysEnabled: boolean;
+  voice: VoiceStatus;
   storageReady: boolean;
   storageError: string | null;
   warnings: string[];

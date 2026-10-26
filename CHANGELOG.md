@@ -8,6 +8,21 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-10-26
+
+### Added
+
+- M3 dual-output routing slice: a second audio engine sends the same sound mix to a selected voice-output device.
+- Independent voice-output volume; main output volume remains separate.
+- Settings voice-output enable switch, device selector and volume slider; persisted in SQLite.
+- Voice output is cached/prewarmed alongside main output when enabled.
+- Desktop QA enables a voice output on a second device, verifies both engines are available, then disables it.
+
+### Changed
+
+- Play/stop/stop-all/remove/relocate now apply to both outputs when voice output is enabled.
+
+
 ## [0.14.1] - 2026-10-26
 
 ### Fixed

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import type { AudioDevicesView, AudioInfo, BootstrapPayload, ThemeMode, ThemeName } from "../types";
+import type { AudioDevicesView, AudioInfo, BootstrapPayload, ThemeMode, ThemeName, VoiceStatus } from "../types";
 import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { getAudioDevices, setOutputDevice } from "../api";
+import { configureVoice, getAudioDevices, setOutputDevice } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -30,6 +30,10 @@ export function SettingsPage({
   const [savingDevice, setSavingDevice] = useState(false);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [deviceError, setDeviceError] = useState<string | null>(null);
+  const [voice, setVoice] = useState<VoiceStatus>(data.voice);
+  const [voiceDevice, setVoiceDevice] = useState(data.voice.device ?? "");
+  const [voiceVolume, setVoiceVolume] = useState(data.voice.volume);
+  const [savingVoice, setSavingVoice] = useState(false);
   const browser = data.runtime === "browser";
   const virtualInputs = devices.inputs.filter((device) => device.isVirtual);
   const virtualOutputs = devices.outputs.filter((device) => device.isVirtual);
@@ -73,6 +77,28 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSavingDevice(false);
+    }
+  }
+
+  async function changeVoice(
+    enabled: boolean,
+    device = voiceDevice,
+    volume = voiceVolume,
+  ) {
+    setSavingVoice(true);
+    setDeviceError(null);
+    try {
+      const status = await configureVoice(enabled, device || null, volume);
+      setVoice(status);
+      setVoiceDevice(status.device ?? "");
+      setVoiceVolume(status.volume);
+      if (enabled && !status.audio.available) {
+        setDeviceError(status.audio.error ?? "语音输出不可用");
+      }
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingVoice(false);
     }
   }
 
@@ -206,6 +232,68 @@ export function SettingsPage({
               )}
             </div>
           </div>
+        </div>
+        <div className="voice-output">
+          <div className="voice-output-head">
+            <div>
+              <span className="tiny-label">SECOND OUTPUT / ROUTING</span>
+              <strong>语音输出</strong>
+              <small>同一混音并行送到第二个设备；独立音量，不修改主输出。</small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={voice.enabled}
+              aria-label="启用语音输出"
+              className={`switch ${voice.enabled ? "is-on" : ""}`}
+              disabled={browser || savingVoice}
+              onClick={() => void changeVoice(!voice.enabled)}
+            >
+              <span />
+            </button>
+          </div>
+          <div className="voice-output-controls">
+            <label>
+              <span>语音设备</span>
+              <select
+                value={voiceDevice}
+                onChange={(event) => {
+                  setVoiceDevice(event.target.value);
+                  void changeVoice(voice.enabled, event.target.value, voiceVolume);
+                }}
+                disabled={browser || savingVoice}
+              >
+                <option value="">跟随系统默认</option>
+                {devices.outputs.map((device) => (
+                  <option key={device.name} value={device.name}>
+                    {device.name}
+                    {device.isVirtual ? " · 虚拟" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>语音音量 {Math.round(voiceVolume * 100)}%</span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={voiceVolume}
+                onChange={(event) => setVoiceVolume(Number(event.target.value))}
+                onPointerUp={() => void changeVoice(voice.enabled, voiceDevice, voiceVolume)}
+                onKeyUp={() => void changeVoice(voice.enabled, voiceDevice, voiceVolume)}
+                disabled={browser || savingVoice}
+              />
+            </label>
+          </div>
+          <p className="panel-note">
+            {voice.enabled
+              ? voice.audio.available
+                ? `已启用：${voice.audio.deviceName} · ${voice.audio.sampleRate / 1000} kHz`
+                : `语音输出不可用：${voice.audio.error ?? "未知错误"}`
+              : "未启用。启用后同一音效会同时送到主输出与语音输出。"}
+          </p>
         </div>
         <div className={`virtual-cable-status ${virtualInputs.length + virtualOutputs.length > 0 ? "is-found" : ""}`}>
           <Icon name="shield" size={15} />

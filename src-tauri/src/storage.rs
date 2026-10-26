@@ -260,6 +260,64 @@ impl SettingsStore {
         }
     }
 
+    pub fn voice_enabled(&self) -> Result<bool, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'voice_enabled'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref() == Some("true"))
+    }
+
+    pub fn set_voice_enabled(&self, enabled: bool) -> Result<(), StorageError> {
+        self.set_setting("voice_enabled", if enabled { "true" } else { "false" })
+    }
+
+    pub fn voice_device(&self) -> Result<Option<String>, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'voice_device'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.filter(|name| !name.trim().is_empty()))
+    }
+
+    pub fn set_voice_device(&self, name: Option<&str>) -> Result<(), StorageError> {
+        match name {
+            Some(name) if !name.trim().is_empty() => self.set_setting("voice_device", name),
+            _ => {
+                self.conn
+                    .execute("DELETE FROM settings WHERE key = 'voice_device'", [])?;
+                Ok(())
+            }
+        }
+    }
+
+    pub fn voice_volume(&self) -> Result<f32, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'voice_volume'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value
+            .and_then(|value| value.parse::<f32>().ok())
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0))
+    }
+
+    pub fn set_voice_volume(&self, volume: f32) -> Result<(), StorageError> {
+        self.set_setting("voice_volume", &format!("{:.4}", volume.clamp(0.0, 1.0)))
+    }
+
     pub fn global_hotkeys_enabled(&self) -> Result<bool, StorageError> {
         let value: Option<String> = self
             .conn

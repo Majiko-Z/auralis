@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::audio::AudioEngine;
+use crate::audio::{AudioEngine, AudioInfo};
 use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
 use crate::storage::{
@@ -36,12 +36,22 @@ impl Default for InstallMeta {
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceStatus {
+    pub enabled: bool,
+    pub volume: f32,
+    pub device: Option<String>,
+    pub audio: AudioInfo,
+}
+
 pub struct AppState {
     pub paths: AppPaths,
     pub os: OsInfo,
     pub capabilities: Vec<CapabilityGate>,
     pub install_meta: InstallMeta,
     pub audio: AudioEngine,
+    pub voice: Mutex<Option<AudioEngine>>,
     pub storage: Mutex<Option<SettingsStore>>,
     pub storage_error: Option<String>,
     pub warnings: Vec<String>,
@@ -92,6 +102,30 @@ impl AppState {
             }
         }
 
+        let voice_enabled = storage
+            .as_ref()
+            .and_then(|store| store.voice_enabled().ok())
+            .unwrap_or(false);
+        let voice_device = storage
+            .as_ref()
+            .and_then(|store| store.voice_device().ok())
+            .flatten();
+        let voice_volume = storage
+            .as_ref()
+            .and_then(|store| store.voice_volume().ok())
+            .unwrap_or(1.0);
+        let voice = if voice_enabled {
+            let engine = AudioEngine::start(voice_volume, voice_device);
+            if !engine.available() {
+                if let Some(error) = engine.info().error {
+                    warnings.push(format!("语音输出不可用：{error}"));
+                }
+            }
+            Some(engine)
+        } else {
+            None
+        };
+
         let os = platform::os_info();
         let capabilities = platform::capabilities(&os);
 
@@ -101,6 +135,7 @@ impl AppState {
             capabilities,
             install_meta,
             audio,
+            voice: Mutex::new(voice),
             storage: Mutex::new(storage),
             storage_error,
             warnings,
@@ -233,6 +268,13 @@ impl AppState {
         Ok(())
     }
 
+    pub fn forget_audio_cache(&self, id: &str) {
+        self.audio.remove_sound(id);
+        if let Some(voice) = self.voice_engine() {
+            voice.remove_sound(id);
+        }
+    }
+
     pub fn remove_sound(&self, id: &str) -> Result<(), String> {
         let guard = self
             .storage
@@ -247,6 +289,9 @@ impl AppState {
             .remove_sound(id)
             .map_err(|error| storage_error_message(&error))?;
         self.audio.remove_sound(id);
+        if let Some(voice) = self.voice_engine() {
+            voice.remove_sound(id);
+        }
         Ok(())
     }
 
@@ -370,6 +415,99 @@ impl AppState {
             .set_master_volume(volume)
             .map(|_| ())
             .map_err(|error| error.to_string())
+    }
+
+    pub fn voice_status(&self) -> VoiceStatus {
+        let guard = self.voice.lock().ok();
+        let enabled = guard.as_ref().is_some_and(|voice| voice.is_some());
+        let audio = guard
+            .as_ref()
+            .and_then(|voice| voice.as_ref())
+            .map(|voice| voice.info())
+            .unwrap_or(AudioInfo {
+                available: false,
+                device_name: "语音输出未启用".to_string(),
+                sample_rate: 48_000,
+                channels: 2,
+                error: None,
+            });
+        let (volume, device) = self
+            .storage
+            .lock()
+            .ok()
+            .and_then(|storage| {
+                let store = storage.as_ref()?;
+                Some((
+                    store.voice_volume().ok()?,
+                    store.voice_device().ok().flatten(),
+                ))
+            })
+            .unwrap_or((1.0, None));
+        VoiceStatus {
+            enabled,
+            volume,
+            device,
+            audio,
+        }
+    }
+
+    pub fn voice_engine(&self) -> Option<AudioEngine> {
+        self.voice.lock().ok().and_then(|voice| voice.clone())
+    }
+
+    pub fn voice_volume(&self) -> f32 {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|storage| storage.as_ref().and_then(|store| store.voice_volume().ok()))
+            .unwrap_or(1.0)
+    }
+
+    pub fn set_voice_config(
+        &self,
+        enabled: bool,
+        device: Option<&str>,
+        volume: f32,
+    ) -> Result<VoiceStatus, String> {
+        let volume = volume.clamp(0.0, 1.0);
+        {
+            let guard = self
+                .storage
+                .lock()
+                .map_err(|_| "设置存储不可用".to_string())?;
+            let store = guard.as_ref().ok_or_else(|| {
+                self.storage_error
+                    .clone()
+                    .unwrap_or_else(|| "设置存储不可用".to_string())
+            })?;
+            store
+                .set_voice_enabled(enabled)
+                .map_err(|error| storage_error_message(&error))?;
+            store
+                .set_voice_device(device)
+                .map_err(|error| storage_error_message(&error))?;
+            store
+                .set_voice_volume(volume)
+                .map_err(|error| storage_error_message(&error))?;
+        }
+        let mut voice = self
+            .voice
+            .lock()
+            .map_err(|_| "语音输出状态不可用".to_string())?;
+        *voice = if enabled {
+            Some(AudioEngine::start(volume, device.map(str::to_string)))
+        } else {
+            None
+        };
+        drop(voice);
+        Ok(self.voice_status())
+    }
+
+    pub fn cache_sound(&self, id: &str, sound: crate::audio::SoundData) {
+        let _ = self.audio.cache_sound(id, sound.clone());
+        if let Some(voice) = self.voice_engine() {
+            let _ = voice.cache_sound(id, sound);
+        }
     }
 
     pub fn soundboard_slots(&self) -> Result<Vec<SlotRecord>, String> {

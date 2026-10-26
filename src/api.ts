@@ -8,6 +8,7 @@ import type {
   AudioInfo,
   PlaybackState,
   SoundboardView,
+  VoiceStatus,
   ThemeMode,
 } from "./types";
 import { readStoredTheme } from "./lib/theme";
@@ -71,6 +72,12 @@ function browserPreview(): BootstrapPayload {
     soundboard: emptyBoard(),
     masterVolume: 1,
     globalHotkeysEnabled: false,
+    voice: {
+      enabled: false,
+      volume: 1,
+      device: null,
+      audio: browserAudio(),
+    },
     paths: {
       dataRoot: "浏览器预览不写入本地数据",
       database: "—",
@@ -284,6 +291,20 @@ export async function playSlot(slot: number): Promise<PlaybackState> {
     throw new Error("浏览器预览不打开音频设备");
   }
   return invoke<PlaybackState>("play_slot", { slot });
+}
+
+export async function getVoiceStatus(): Promise<VoiceStatus> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  return invoke<VoiceStatus>("get_voice_status");
+}
+
+export async function configureVoice(
+  enabled: boolean,
+  device: string | null,
+  volume: number,
+): Promise<VoiceStatus> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  return invoke<VoiceStatus>("configure_voice", { enabled, device, volume });
 }
 
 export async function getAudioDevices(): Promise<AudioDevicesView> {

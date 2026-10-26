@@ -13,7 +13,7 @@ use crate::audio::{
     PlaybackState,
 };
 use crate::platform::{CapabilityGate, OsInfo};
-use crate::state::{AppState, InstallMeta};
+use crate::state::{AppState, InstallMeta, VoiceStatus};
 use crate::storage::{unix_seconds, CollectionRecord, SoundRecord, TagRecord, SOUNDBOARD_SLOTS};
 
 #[derive(Debug, Serialize)]
@@ -113,6 +113,7 @@ pub struct BootstrapPayload {
     pub soundboard: SoundboardView,
     pub master_volume: f32,
     pub global_hotkeys_enabled: bool,
+    pub voice: VoiceStatus,
 }
 
 #[tauri::command]
@@ -143,6 +144,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         soundboard,
         master_volume: state.audio.state().master_volume,
         global_hotkeys_enabled: state.global_hotkeys_enabled(),
+        voice: state.voice_status(),
     }
 }
 
@@ -385,9 +387,7 @@ pub async fn import_audio(
         // Short effects are prewarmed for low-latency triggering. Long files
         // wait until first play so importing a folder cannot balloon memory.
         if decoded.duration_ms <= 60_000 {
-            if let Err(error) = state.audio.cache_sound(&id, decoded.sound) {
-                errors.push(format!("{display_name}：预热音频失败（{error}）"));
-            }
+            state.cache_sound(&id, decoded.sound);
         }
 
         imported += 1;
@@ -441,20 +441,36 @@ async fn play_record(state: &AppState, record: SoundRecord) -> Result<PlaybackSt
     }
     let path = PathBuf::from(record.path);
     let audio = state.audio.clone();
+    let voice = state.voice_engine();
     let volume = state.audio.state().master_volume;
-    tauri::async_runtime::spawn_blocking(move || audio.play_sound(&record.id, &path, volume))
-        .await
-        .map_err(|error| format!("播放线程失败：{error}"))?
+    let voice_volume = state.voice_volume();
+    tauri::async_runtime::spawn_blocking(move || {
+        let primary = audio.play_sound(&record.id, &path, volume)?;
+        if let Some(voice) = voice {
+            let _ = voice.play_sound(&record.id, &path, voice_volume);
+        }
+        Ok(primary)
+    })
+    .await
+    .map_err(|error| format!("播放线程失败：{error}"))?
 }
 
 #[tauri::command]
 pub fn stop_sound(state: State<'_, AppState>, id: String) -> Result<PlaybackState, String> {
-    state.audio.stop_sound(&id)
+    state.audio.stop_sound(&id)?;
+    if let Some(voice) = state.voice_engine() {
+        let _ = voice.stop_sound(&id);
+    }
+    Ok(state.audio.state())
 }
 
 #[tauri::command]
 pub fn stop_all(state: State<'_, AppState>) -> Result<PlaybackState, String> {
-    state.audio.stop_all()
+    state.audio.stop_all()?;
+    if let Some(voice) = state.voice_engine() {
+        let _ = voice.stop_all();
+    }
+    Ok(state.audio.state())
 }
 
 #[tauri::command]
@@ -466,6 +482,21 @@ pub fn get_playback_state(state: State<'_, AppState>) -> PlaybackState {
 pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<PlaybackState, String> {
     state.set_master_volume(volume)?;
     Ok(state.audio.state())
+}
+
+#[tauri::command]
+pub fn get_voice_status(state: State<'_, AppState>) -> VoiceStatus {
+    state.voice_status()
+}
+
+#[tauri::command]
+pub fn configure_voice(
+    state: State<'_, AppState>,
+    enabled: bool,
+    device: Option<String>,
+    volume: f32,
+) -> Result<VoiceStatus, String> {
+    state.set_voice_config(enabled, device.as_deref(), volume)
 }
 
 #[tauri::command]
@@ -628,7 +659,7 @@ pub async fn relocate_sound(
         decoded.sound.channels,
         &decoded.peaks,
     )?;
-    state.audio.remove_sound(&id);
+    state.forget_audio_cache(&id);
     let _ = record;
     Ok(library(&state, None, None, None, None, None))
 }

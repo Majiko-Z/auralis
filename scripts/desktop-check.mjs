@@ -459,6 +459,19 @@ try {
       devices.outputs[0];
     const selected = await invoke("set_output_device", { name: chosen.name });
     const reset = await invoke("set_output_device", { name: null });
+    const voiceDevice =
+      devices.outputs.find((device) => device.name !== current.audio.deviceName) ??
+      devices.outputs[0];
+    const voiceOn = await invoke("configure_voice", {
+      enabled: true,
+      device: voiceDevice.name,
+      volume: 0.4,
+    });
+    const voiceOff = await invoke("configure_voice", {
+      enabled: false,
+      device: voiceDevice.name,
+      volume: 0.4,
+    });
     return {
       outputs: devices.outputs.length,
       inputs: devices.inputs.length,
@@ -466,9 +479,20 @@ try {
       selectedAvailable: selected.available,
       resumed: reset.available,
       virtualInputs: devices.inputs.filter((device) => device.isVirtual).length,
+      voiceDevice: voiceDevice.name,
+      voiceEnabled: voiceOn.enabled,
+      voiceAvailable: voiceOn.audio.available,
+      voiceDisabled: !voiceOff.enabled,
     };
   });
-  if (deviceCheck.outputs < 1 || !deviceCheck.selectedAvailable || !deviceCheck.resumed) {
+  if (
+    deviceCheck.outputs < 1 ||
+    !deviceCheck.selectedAvailable ||
+    !deviceCheck.resumed ||
+    !deviceCheck.voiceEnabled ||
+    !deviceCheck.voiceAvailable ||
+    !deviceCheck.voiceDisabled
+  ) {
     throw new Error(`Audio device inventory/selection failed: ${JSON.stringify(deviceCheck)}`);
   }
 

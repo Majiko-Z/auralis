@@ -62,6 +62,8 @@ pub fn run() {
             commands::reconnect_audio,
             commands::get_audio_devices,
             commands::set_output_device,
+            commands::get_voice_status,
+            commands::configure_voice,
             commands::set_master_volume,
             commands::clear_slot,
             commands::set_global_hotkeys_enabled

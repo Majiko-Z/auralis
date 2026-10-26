@@ -1449,6 +1449,75 @@ pre,
   color: var(--text-soft);
 }
 
+.voice-output {
+  padding-top: 13px;
+  margin-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.voice-output-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.voice-output-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.voice-output-head strong {
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.voice-output-head small {
+  color: var(--faint);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
+.voice-output-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 11px;
+}
+
+.voice-output-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.voice-output-controls select {
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  outline: 0;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 8px;
+}
+
+.voice-output-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--text);
+}
+
+.voice-output .panel-note {
+  margin-top: 9px;
+}
+
 .virtual-cable-status {
   display: flex;
   align-items: flex-start;
@@ -3507,7 +3576,8 @@ pre,
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .audio-device-grid {
+  .audio-device-grid,
+  .voice-output-controls {
     grid-template-columns: minmax(0, 1fr);
   }
 
