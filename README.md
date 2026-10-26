@@ -6,13 +6,13 @@
 
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
-![状态](https://img.shields.io/badge/status-M2.2%20batch%20complete-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.7.0-38E0C0)
+![状态](https://img.shields.io/badge/status-M2.3%20table%20virtualization-7C6CFF)
+![版本](https://img.shields.io/badge/version-0.8.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
 
-**M2 媒体库已支持批量整理与排序。**
+**M2.3 媒体库已支持表格视图与窗口化虚拟渲染。**
 
 已经具备：
 
@@ -29,6 +29,7 @@
 - M2.1 整理层：扁平分区、标签、分区/标签组合筛选；FTS5 trigram 3+ 字符搜索，短词与无 FTS 环境自动回退。
 - M2.2 批量整理：多选、全选可见、批量移动分区/加标签/移除；按最近加入、标题或时长排序。
 - 批量移除只删索引/槽位引用，原文件不动；批量移动/移除使用事务。
+- M2.3 视图：列表/表格切换、固定行高窗口化渲染、6 行 overscan；标签批量查询消除 N+1。
 - 单实例保护：重复启动只聚焦已有窗口，避免多个实例重复注册热键或写数据库。
 - SQLite schema v3：collections/tags/FTS 与 v1/v2 迁移。
 - Symphonia 解码 WAV / MP3 / FLAC / OGG / M4A(AAC)，默认输出通过 cpal 的 WASAPI 后端播放；文件只引用路径。
@@ -37,12 +38,12 @@
 
 尚未实现（不伪造状态）：
 
-- M2.3 后续：多级分区树/拖拽、批量编辑、表格/虚拟化、10k 性能、文件监视/重定位、视频音轨、FFmpeg 扩展包。
+- M2.4 后续：多级分区树/拖拽、表格列宽/列排序、10k UI 帧率、文件监视/重定位、视频音轨、FFmpeg 扩展包。
 - M3：双输出路由、设备占用、应用采集。
 
 M1 尚未包含可重映射热键、每槽裁剪/淡入淡出；这些在后续批次继续。
 
-![Auralis M2 批量选择（真实 Tauri 桌面运行时）](docs/assets/app-library-batch-desktop.png)
+![Auralis M2.3 表格视图（真实 Tauri 桌面运行时）](docs/assets/app-library-table-desktop.png)
 
 ![Auralis M1 音效板（真实 Tauri 桌面运行时，已导入 1 个音效）](docs/assets/app-soundboard-desktop.png)
 
@@ -67,7 +68,8 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 | 媒体库列表 / 搜索 / 分配 | ✅ 0.5 | ✅ 0.5 |
 | 扁平分区 / 标签 / FTS 3+ | ✅ 0.6.1 | ✅ 0.6.1 |
 | 批量多选 / 移动 / 标签 / 排序 | ✅ 0.7 | ✅ 0.7 |
-| 多级树 / 表格 / 虚拟化 / 10k | ⏳ M2.3 | ⏳ M2.3 |
+| 表格 / 窗口化虚拟渲染 | ✅ 0.8 | ✅ 0.8 |
+| 多级树 / 10k UI 帧率 | ⏳ M2.4 | ⏳ M2.4 |
 | 全局热键 / 后台触发 | ✅ 0.3 | ✅ 0.3 |
 | 默认输出设备丢失/恢复 | ✅ 0.4 | ✅ 0.4 |
 | 系统整体回环采集 | ✅ M3 | ✅ M3 |
@@ -135,6 +137,9 @@ npm run install:smoke
 | [M2.1 交叉审查](docs/12-m2-1-cross-review.md) | 整理层审查、已修复项与 M2.2 backlog |
 | [M2.2 QA 报告](docs/13-qa-m2-2.md) | 批量多选/移动/标签/移除、排序与安装回归 |
 | [M2.2 交叉审查](docs/14-m2-2-cross-review.md) | 批量事务、选择收敛与 M2.3 规模风险 |
+| [功能缺口审计](docs/15-feature-gap-audit.md) | 对照 M0–M5 的已完成/未完成清单与优先事项 |
+| [M2.3 QA 报告](docs/16-qa-m2-3.md) | 表格/虚拟化、10k 后端基准与安装回归 |
+| [M2.3 交叉审查](docs/17-m2-3-cross-review.md) | 窗口化风险、10k UI 未测项与下一步 |
 | [可视化 UI 概念稿](design/ui-concept.html) | 可交互的桌面端高保真概念界面（浏览器打开） |
 | [黑白工业印花图标](design/icon-showcase.html) | `Ψ×` 印刷徽记、反白版、套准线、条码与尺寸展示 |
 | [架构决策记录](docs/adr/) | 关键技术取舍的上下文与后果 |
@@ -169,7 +174,7 @@ auralis/
 
 ## 下一步
 
-1. M2.3：多级分区/重命名/拖拽、表格/虚拟化、10k 性能、文件健康与扩展格式。
+1. M2.4：10k UI 帧率、表格列宽/列排序、文件健康、多级分区/拖拽、视频/FFmpeg。
 2. M3：双输出路由、设备占用、应用采集与虚拟音频线引导。
 3. M1.1 并行：可重映射热键、每槽裁剪/淡入淡出、100 文件/30 分钟压力测试。
 

@@ -8,6 +8,21 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-10-26
+
+### Added
+
+- Library list/table view switch; table columns for title, duration, format, collection, tags and pad.
+- Windowed virtual rendering for the library list/table (fixed row height, overscan, scroll reset on filter/sort/view changes).
+- `virtualRange`/`clampScrollTop` helpers with unit tests.
+- Ignored 10k benchmark test; measured on this machine: all sounds 23.0 ms, bulk tags 0.13 ms, FTS lookup 0.51 ms.
+
+### Changed
+
+- Library tags are fetched in one grouped query per refresh instead of one query per sound (removes N+1 for 10k).
+- Batch selection and keyboard row selection work in both list and table views.
+
+
 ## [0.7.0] - 2026-10-26
 
 ### Added

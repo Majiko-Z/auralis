@@ -250,6 +250,11 @@ impl AppState {
         self.with_store(|store| store.tags())
     }
 
+    pub fn tags_by_sound(&self) -> std::collections::HashMap<String, Vec<String>> {
+        self.with_store(|store| store.tags_by_sound())
+            .unwrap_or_default()
+    }
+
     pub fn sound_tags(&self, sound_id: &str) -> Vec<String> {
         self.with_store(|store| store.sound_tags(sound_id))
             .unwrap_or_default()

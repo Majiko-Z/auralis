@@ -513,6 +513,7 @@ fn library(
         .collect();
     let collections = state.collections().unwrap_or_default();
     let tags = state.tags().unwrap_or_default();
+    let tags_by_sound = state.tags_by_sound();
     let normalized_query = query.unwrap_or_default().trim().to_lowercase();
     let normalized_filter = filter.unwrap_or("all");
     let normalized_collection = collection_filter.unwrap_or("all");
@@ -535,7 +536,7 @@ fn library(
 
     for sound in sounds {
         let view = sound_view(&sound);
-        let sound_tags = state.sound_tags(&sound.id);
+        let sound_tags = tags_by_sound.get(&sound.id).cloned().unwrap_or_default();
         total += 1;
         if view.missing {
             missing_count += 1;

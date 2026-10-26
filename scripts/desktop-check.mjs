@@ -351,6 +351,16 @@ try {
   if (!batchBarVisible) throw new Error("Batch bar did not appear after selecting library rows");
   await page.screenshot({ path: path.join(artifacts, "desktop-library-batch.png"), fullPage: false });
 
+  await page.locator(".view-toggle button").filter({ hasText: "表格" }).click();
+  await page.locator(".library-table-head").waitFor();
+  await page.locator(".library-table-row").first().waitFor();
+  await page.waitForTimeout(200);
+  const tableRowCount = await page.locator(".library-table-row").count();
+  if (tableRowCount < 2) {
+    throw new Error(`Table view did not render library rows: ${tableRowCount}`);
+  }
+  await page.screenshot({ path: path.join(artifacts, "desktop-library-table.png"), fullPage: false });
+
   const removedLibrary = await page.evaluate(async ({ soundId, collectionId }) => {
     const invoke = window.__TAURI_INTERNALS__.invoke;
     const library = await invoke("batch_remove_sounds", { soundIds: [soundId] });
@@ -378,6 +388,7 @@ try {
     libraryCheck,
     batchCheck,
     batchBarVisible,
+    tableRowCount,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
   };

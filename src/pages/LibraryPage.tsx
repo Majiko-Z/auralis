@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   BootstrapPayload,
   LibrarySoundView,
@@ -24,6 +24,7 @@ import {
   stopSound,
 } from "../api";
 import { formatUnixDate } from "../lib/format";
+import { virtualRange } from "../lib/virtual";
 import { Icon } from "../components/Icon";
 
 const FILTERS = [
@@ -76,6 +77,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [collectionFilter, setCollectionFilter] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sort, setSort] = useState("recent");
+  const [viewMode, setViewMode] = useState<"list" | "table">("list");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchCollection, setBatchCollection] = useState("");
   const [batchTag, setBatchTag] = useState("");
@@ -94,6 +96,37 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const activeVoice = selected
     ? playback?.voices.find((voice) => voice.soundId === selected.sound.id)
     : undefined;
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(480);
+  const rowHeight = viewMode === "table" ? 40 : 54;
+  const virtual = virtualRange(
+    library.sounds.length,
+    rowHeight,
+    scrollTop,
+    viewportHeight,
+  );
+  const collectionNames = useMemo(
+    () => new Map(library.collections.map((collection) => [collection.id, collection.name])),
+    [library.collections],
+  );
+  const visibleRows = library.sounds.slice(virtual.start, virtual.end);
+
+  useEffect(() => {
+    const element = viewportRef.current;
+    if (!element) return;
+    const update = () => setViewportHeight(element.clientHeight);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (viewportRef.current) viewportRef.current.scrollTop = 0;
+    setScrollTop(0);
+  }, [collectionFilter, filter, query, sort, tagFilter, viewMode]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -415,6 +448,24 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             <option value="duration">时长</option>
           </select>
         </label>
+        <div className="view-toggle" role="group" aria-label="媒体库视图">
+          <button
+            type="button"
+            className={viewMode === "list" ? "is-active" : ""}
+            aria-pressed={viewMode === "list"}
+            onClick={() => setViewMode("list")}
+          >
+            列表
+          </button>
+          <button
+            type="button"
+            className={viewMode === "table" ? "is-active" : ""}
+            aria-pressed={viewMode === "table"}
+            onClick={() => setViewMode("table")}
+          >
+            表格
+          </button>
+        </div>
         <button
           type="button"
           className="button button-primary library-import"
@@ -578,17 +629,66 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
               ) : null}
             </div>
           ) : (
-            library.sounds.map((item) => (
-              <LibraryRow
-                key={item.sound.id}
-                item={item}
-                selected={item.sound.id === selectedId}
-                batchSelected={selectedIds.has(item.sound.id)}
-                active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
-                onSelect={() => setSelectedId(item.sound.id)}
-                onToggleBatch={() => toggleBatch(item.sound.id)}
-              />
-            ))
+            <>
+              {viewMode === "table" ? (
+                <div className="library-table-head" aria-hidden="true">
+                  <span />
+                  <span>标题</span>
+                  <span>时长</span>
+                  <span>格式</span>
+                  <span>分区</span>
+                  <span>标签</span>
+                  <span>槽位</span>
+                </div>
+              ) : null}
+              <div
+                className={`library-viewport ${viewMode}`}
+                ref={viewportRef}
+                style={
+                  library.sounds.length <= 8
+                    ? { height: Math.max(180, library.sounds.length * rowHeight) }
+                    : undefined
+                }
+                onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+              >
+                <div
+                  className="library-virtual-spacer"
+                  style={{ height: virtual.totalHeight }}
+                >
+                  {visibleRows.map((item, index) => (
+                    <div
+                      key={item.sound.id}
+                      className="library-virtual-row"
+                      style={{
+                        top: (virtual.start + index) * rowHeight,
+                        height: rowHeight,
+                      }}
+                    >
+                      {viewMode === "table" ? (
+                        <LibraryTableRow
+                          item={item}
+                          collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? "未分类" : "未分类"}
+                          selected={item.sound.id === selectedId}
+                          batchSelected={selectedIds.has(item.sound.id)}
+                          active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
+                          onSelect={() => setSelectedId(item.sound.id)}
+                          onToggleBatch={() => toggleBatch(item.sound.id)}
+                        />
+                      ) : (
+                        <LibraryRow
+                          item={item}
+                          selected={item.sound.id === selectedId}
+                          batchSelected={selectedIds.has(item.sound.id)}
+                          active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
+                          onSelect={() => setSelectedId(item.sound.id)}
+                          onToggleBatch={() => toggleBatch(item.sound.id)}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
         </section>
 
@@ -778,6 +878,62 @@ function LibraryRow({
         {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
       </span>
       {active ? <span className="library-row-live" aria-label="正在播放" /> : null}
+    </div>
+  );
+}
+
+function LibraryTableRow({
+  item,
+  collectionName,
+  selected,
+  batchSelected,
+  active,
+  onSelect,
+  onToggleBatch,
+}: {
+  item: LibrarySoundView;
+  collectionName: string;
+  selected: boolean;
+  batchSelected: boolean;
+  active: boolean;
+  onSelect: () => void;
+  onToggleBatch: () => void;
+}) {
+  return (
+    <div
+      className={`library-table-row ${selected ? "is-selected" : ""} ${batchSelected ? "is-batch-selected" : ""} ${active ? "is-active" : ""} ${item.sound.missing ? "is-missing" : ""}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
+      onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
+    >
+      <label className="library-row-check" onClick={(event) => event.stopPropagation()}>
+        <input
+          type="checkbox"
+          checked={batchSelected}
+          onChange={onToggleBatch}
+          aria-label={`选择 ${item.sound.title}`}
+        />
+      </label>
+      <span className="library-table-title" title={item.sound.path}>
+        <strong>{item.sound.title}</strong>
+        <small>{item.sound.missing ? "文件缺失" : item.sound.path}</small>
+      </span>
+      <span className="library-table-meta">{formatDuration(item.sound.durationMs)}</span>
+      <span className="library-table-meta">{formatRate(item.sound.sampleRate)}</span>
+      <span className="library-table-meta library-table-collection">{collectionName}</span>
+      <span className="library-table-tags">
+        {item.tags.length > 0 ? item.tags.slice(0, 2).map((tag) => `#${tag}`).join(" ") : "—"}
+      </span>
+      <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
+        {item.assignedSlot === null ? "—" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
+      </span>
     </div>
   );
 }

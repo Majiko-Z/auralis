@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -586,6 +587,21 @@ impl SettingsStore {
         Ok(rows)
     }
 
+    pub fn tags_by_sound(&self) -> Result<HashMap<String, Vec<String>>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT st.sound_id, t.name FROM sound_tags st JOIN tags t ON st.tag_id = t.id ORDER BY t.name COLLATE NOCASE",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        let mut map: HashMap<String, Vec<String>> = HashMap::new();
+        for row in rows {
+            let (sound_id, tag) = row?;
+            map.entry(sound_id).or_default().push(tag);
+        }
+        Ok(map)
+    }
+
     pub fn sound_tags(&self, sound_id: &str) -> Result<Vec<String>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT t.name FROM tags t JOIN sound_tags st ON st.tag_id = t.id WHERE st.sound_id = ?1 ORDER BY t.name COLLATE NOCASE",
@@ -849,6 +865,54 @@ mod tests {
         assert!(store.slots().expect("slots")[0].sound.is_none());
         assert_eq!(store.sound_count().expect("count"), 1);
     }
+    #[test]
+    #[ignore = "manual 10k library benchmark"]
+    fn benchmark_10k_library() {
+        use std::time::Instant;
+        let store = memory_store();
+        let tx = store.conn.unchecked_transaction().expect("tx");
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT INTO sounds (id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id) VALUES (?1, ?2, ?3, ?4, 48000, 2, '[]', ?5, NULL)",
+                )
+                .expect("prepare");
+            for index in 0..10_000 {
+                stmt.execute(params![
+                    format!("scale-{index}"),
+                    format!("C:\\audio\\scale-{index}.wav"),
+                    format!("素材{index:05}"),
+                    500 + index % 2000,
+                    1_792_000_000 + index
+                ])
+                .expect("insert");
+            }
+        }
+        tx.commit().expect("commit");
+
+        let started = Instant::now();
+        let sounds = store.all_sounds().expect("all sounds");
+        let all_elapsed = started.elapsed();
+
+        let started = Instant::now();
+        let tags = store.tags_by_sound().expect("tags by sound");
+        let tags_elapsed = started.elapsed();
+
+        let started = Instant::now();
+        let found = store
+            .search_sounds("素材09999")
+            .expect("fts")
+            .expect("fts available");
+        let search_elapsed = started.elapsed();
+
+        eprintln!(
+            "10k library: all={all_elapsed:?}, tags={tags_elapsed:?}, search={search_elapsed:?}"
+        );
+        assert_eq!(sounds.len(), 10_000);
+        assert!(!found.is_empty());
+        assert!(tags.is_empty());
+    }
+
     #[test]
     fn batch_moves_and_removes_sounds() {
         let store = memory_store();
