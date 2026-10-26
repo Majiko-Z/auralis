@@ -189,6 +189,32 @@ try {
         path: path.join(artifacts, `${theme}-${size.width}-soundboard.png`),
         fullPage: false,
       });
+
+      await page.locator(".nav-item").filter({ hasText: "媒体库" }).click();
+      await page.locator(".library-page").waitFor();
+      const libraryLayout = await page.evaluate(() => {
+        const main = document.querySelector(".main-scroll");
+        const pageEl = document.querySelector(".library-page");
+        const layout = document.querySelector(".library-layout");
+        return {
+          mainOverflow: main ? main.scrollWidth > main.clientWidth + 1 : true,
+          pageOverflow: pageEl ? pageEl.scrollWidth > pageEl.clientWidth + 1 : true,
+          layoutOverflow: layout ? layout.scrollWidth > layout.clientWidth + 1 : true,
+          pageRight: pageEl?.getBoundingClientRect().right ?? 0,
+          viewportWidth: window.innerWidth,
+        };
+      });
+      checks.push({ theme, size, view: "library", layout: libraryLayout });
+      if (libraryLayout.mainOverflow || libraryLayout.pageOverflow || libraryLayout.layoutOverflow) {
+        failures.push(`${theme}/${size.width}/library: horizontal overflow ${JSON.stringify(libraryLayout)}`);
+      }
+      if (libraryLayout.pageRight > libraryLayout.viewportWidth + 1) {
+        failures.push(`${theme}/${size.width}/library: content extends beyond viewport ${JSON.stringify(libraryLayout)}`);
+      }
+      await page.screenshot({
+        path: path.join(artifacts, `${theme}-${size.width}-library.png`),
+        fullPage: false,
+      });
     }
   }
 

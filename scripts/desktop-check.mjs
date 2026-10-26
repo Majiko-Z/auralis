@@ -62,6 +62,8 @@ const fixtureDir = path.join(artifacts, `audio-${Date.now()}`);
 await mkdir(fixtureDir, { recursive: true });
 const testTonePath = path.join(fixtureDir, "音效测试.wav");
 writeTestTone(testTonePath);
+const libraryTonePath = path.join(fixtureDir, "库测试.wav");
+writeTestTone(libraryTonePath);
 
 const app = spawn(exe, [], {
   cwd: path.dirname(exe),
@@ -259,6 +261,41 @@ try {
     throw new Error(`Audio reconnect failed: ${JSON.stringify(reconnectedAudio.audio)}`);
   }
 
+  const libraryCheck = await page.evaluate(async ({ wavPath }) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const imported = await invoke("import_audio", { paths: [wavPath], assignSlots: false });
+    const before = await invoke("get_library", { query: "", filter: "all" });
+    const entry = before.sounds.find((item) => item.sound.title === "库测试");
+    if (!entry) return { imported: imported.imported, found: false };
+    const assigned = await invoke("assign_sound_slot", {
+      soundId: entry.sound.id,
+      slot: 5,
+    });
+    const assignedEntry = assigned.sounds.find((item) => item.sound.id === entry.sound.id);
+    const searched = await invoke("get_library", { query: "库测试", filter: "all" });
+    return {
+      imported: imported.imported,
+      found: true,
+      soundId: entry.sound.id,
+      assignedSlot: assignedEntry?.assignedSlot ?? null,
+      searchHits: searched.sounds.length,
+    };
+  }, { wavPath: libraryTonePath });
+  if (!libraryCheck.found || libraryCheck.imported < 1 || libraryCheck.assignedSlot !== 5 || libraryCheck.searchHits !== 1) {
+    throw new Error(`Library import/assign/search failed: ${JSON.stringify(libraryCheck)}`);
+  }
+
+  await page.locator(".nav-item").filter({ hasText: "媒体库" }).click();
+  await page.locator(".library-page").waitFor();
+  await page.locator(".library-row").first().waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(artifacts, "desktop-library.png"), fullPage: false });
+
+  const removedLibrary = await page.evaluate(async (soundId) => {
+    const library = await window.__TAURI_INTERNALS__.invoke("remove_sound", { id: soundId });
+    return library.total;
+  }, libraryCheck.soundId);
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -276,6 +313,8 @@ try {
     globalHotkeysStatus: globalHotkeyStatus,
     globalHotkeyTriggered: hotkeyTriggered,
     reconnectedAudio: reconnectedAudio.audio,
+    libraryCheck,
+    libraryTotalAfterRemove: removedLibrary,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

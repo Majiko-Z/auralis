@@ -9,6 +9,7 @@ import { Topbar } from "./components/Topbar";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SoundboardPage } from "./pages/SoundboardPage";
+import { LibraryPage } from "./pages/LibraryPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { Icon } from "./components/Icon";
 
@@ -156,6 +157,8 @@ function Workspace({ data }: { data: BootstrapPayload }) {
               onToggleGlobalHotkeys={toggleGlobalHotkeys}
               globalHotkeySettingError={hotkeySettingError}
             />
+          ) : page === "library" ? (
+            <LibraryPage data={data} />
           ) : meta ? (
             <PlaceholderPage meta={meta} data={data} onNavigate={navigate} />
           ) : (

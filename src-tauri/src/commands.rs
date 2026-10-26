@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -7,7 +8,7 @@ use uuid::Uuid;
 use crate::audio::{decode_file, supported_extension, AudioInfo, PlaybackState};
 use crate::platform::{CapabilityGate, OsInfo};
 use crate::state::{AppState, InstallMeta};
-use crate::storage::{SoundRecord, SOUNDBOARD_SLOTS};
+use crate::storage::{unix_seconds, SoundRecord, SOUNDBOARD_SLOTS};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +29,7 @@ pub struct SoundView {
     pub channels: u16,
     pub peaks: Vec<f32>,
     pub missing: bool,
+    pub added_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -35,6 +37,23 @@ pub struct SoundView {
 pub struct PadView {
     pub slot: i64,
     pub sound: Option<SoundView>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibrarySoundView {
+    pub sound: SoundView,
+    pub assigned_slot: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryView {
+    pub sounds: Vec<LibrarySoundView>,
+    pub total: i64,
+    pub assigned: i64,
+    pub unassigned: i64,
+    pub missing: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -135,7 +154,9 @@ pub fn import_audio_dialog() -> Result<Vec<String>, String> {
 pub async fn import_audio(
     state: State<'_, AppState>,
     paths: Vec<String>,
+    assign_slots: Option<bool>,
 ) -> Result<ImportResult, String> {
+    let assign_slots = assign_slots.unwrap_or(true);
     if paths.is_empty() {
         return Ok(ImportResult {
             board: board(&state),
@@ -221,6 +242,7 @@ pub async fn import_audio(
             sample_rate: decoded.sound.sample_rate,
             channels: decoded.sound.channels,
             peaks: decoded.peaks,
+            added_at: unix_seconds(),
         };
         if let Err(error) = state.add_sound(&record) {
             errors.push(format!("{display_name}：写入媒体库失败（{error}）"));
@@ -235,19 +257,23 @@ pub async fn import_audio(
         }
 
         imported += 1;
-        match state.first_empty_slot() {
-            Ok(Some(slot)) => {
-                if let Err(error) = state.assign_slot(slot, &id) {
-                    errors.push(format!("{display_name}：绑定槽位失败（{error}）"));
+        if assign_slots {
+            match state.first_empty_slot() {
+                Ok(Some(slot)) => {
+                    if let Err(error) = state.assign_slot(slot, &id) {
+                        errors.push(format!("{display_name}：绑定槽位失败（{error}）"));
+                    }
+                }
+                Ok(None) => {
+                    unassigned += 1;
+                }
+                Err(error) => {
+                    unassigned += 1;
+                    errors.push(format!("{display_name}：查找空槽位失败（{error}）"));
                 }
             }
-            Ok(None) => {
-                unassigned += 1;
-            }
-            Err(error) => {
-                unassigned += 1;
-                errors.push(format!("{display_name}：查找空槽位失败（{error}）"));
-            }
+        } else {
+            unassigned += 1;
         }
     }
 
@@ -324,6 +350,34 @@ pub fn set_global_hotkeys_enabled(
 }
 
 #[tauri::command]
+pub fn get_library(
+    state: State<'_, AppState>,
+    query: Option<String>,
+    filter: Option<String>,
+) -> LibraryView {
+    library(&state, query.as_deref(), filter.as_deref())
+}
+
+#[tauri::command]
+pub fn assign_sound_slot(
+    state: State<'_, AppState>,
+    sound_id: String,
+    slot: i64,
+) -> Result<LibraryView, String> {
+    if state.find_sound(&sound_id)?.is_none() {
+        return Err("音效不在媒体库中".to_string());
+    }
+    state.assign_sound_to_slot(slot, &sound_id)?;
+    Ok(library(&state, None, None))
+}
+
+#[tauri::command]
+pub fn remove_sound(state: State<'_, AppState>, id: String) -> Result<LibraryView, String> {
+    state.remove_sound(&id)?;
+    Ok(library(&state, None, None))
+}
+
+#[tauri::command]
 pub fn clear_slot(state: State<'_, AppState>, slot: i64) -> Result<SoundboardView, String> {
     state.clear_slot(slot)?;
     Ok(board(&state))
@@ -357,5 +411,59 @@ fn sound_view(sound: &SoundRecord) -> SoundView {
         channels: sound.channels,
         peaks: sound.peaks.clone(),
         missing: !Path::new(&sound.path).is_file(),
+        added_at: sound.added_at,
+    }
+}
+
+fn library(state: &AppState, query: Option<&str>, filter: Option<&str>) -> LibraryView {
+    let sounds = state.all_sounds().unwrap_or_default();
+    let slots = state.soundboard_slots().unwrap_or_default();
+    let assigned: HashMap<String, i64> = slots
+        .into_iter()
+        .filter_map(|slot| slot.sound.map(|sound| (sound.id, slot.slot)))
+        .collect();
+    let normalized_query = query.unwrap_or_default().trim().to_lowercase();
+    let normalized_filter = filter.unwrap_or("all");
+    let mut total = 0i64;
+    let mut assigned_count = 0i64;
+    let mut unassigned_count = 0i64;
+    let mut missing_count = 0i64;
+    let mut views = Vec::new();
+
+    for sound in sounds {
+        let view = sound_view(&sound);
+        total += 1;
+        if view.missing {
+            missing_count += 1;
+        }
+        let slot = assigned.get(&sound.id).copied();
+        if slot.is_some() {
+            assigned_count += 1;
+        } else {
+            unassigned_count += 1;
+        }
+        let matches_filter = match normalized_filter {
+            "assigned" => slot.is_some(),
+            "unassigned" => slot.is_none(),
+            "missing" => view.missing,
+            _ => true,
+        };
+        let matches_query = normalized_query.is_empty()
+            || view.title.to_lowercase().contains(&normalized_query)
+            || view.path.to_lowercase().contains(&normalized_query);
+        if matches_filter && matches_query {
+            views.push(LibrarySoundView {
+                sound: view,
+                assigned_slot: slot,
+            });
+        }
+    }
+
+    LibraryView {
+        sounds: views,
+        total,
+        assigned: assigned_count,
+        unassigned: unassigned_count,
+        missing: missing_count,
     }
 }

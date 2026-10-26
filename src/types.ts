@@ -37,6 +37,7 @@ export interface SoundView {
   channels: number;
   peaks: number[];
   missing: boolean;
+  addedAt: number;
 }
 
 export interface PadView {
@@ -60,6 +61,19 @@ export interface PlaybackState {
   masterVolume: number;
   voices: ActiveVoice[];
   audio: AudioInfo;
+}
+
+export interface LibrarySoundView {
+  sound: SoundView;
+  assignedSlot: number | null;
+}
+
+export interface LibraryView {
+  sounds: LibrarySoundView[];
+  total: number;
+  assigned: number;
+  unassigned: number;
+  missing: number;
 }
 
 export interface ImportResult {

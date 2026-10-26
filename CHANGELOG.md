@@ -8,6 +8,21 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-10-26
+
+### Added
+
+- M2 media-library vertical slice: all imported sounds, search by title/path, filters for assigned/unassigned/missing, detail inspector.
+- Import-to-library without consuming a soundboard slot; assign an existing sound to any pad; remove from library without deleting the source file.
+- `get_library`, `assign_sound_slot`, `remove_sound` commands and `added_at` metadata.
+- Single-instance guard that focuses the existing window instead of allowing duplicate hotkey registrations/data writers.
+
+### Changed
+
+- Soundboard import remains auto-assign; library import uses `assignSlots: false`.
+- New library route and responsive two-column layout.
+
+
 ## [0.4.0] - 2026-10-26
 
 ### Added

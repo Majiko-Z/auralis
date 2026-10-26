@@ -25,12 +25,22 @@ pub fn run() {
     let state = AppState::initialize(paths);
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
             commands::set_theme,
             commands::get_soundboard,
+            commands::get_library,
+            commands::assign_sound_slot,
+            commands::remove_sound,
             commands::import_audio_dialog,
             commands::import_audio,
             commands::play_sound,

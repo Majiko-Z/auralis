@@ -35,6 +35,7 @@ pub struct SoundRecord {
     pub sample_rate: u32,
     pub channels: u16,
     pub peaks: Vec<f32>,
+    pub added_at: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -255,7 +256,7 @@ impl SettingsStore {
         // The column name is selected by the caller from the two hard-coded
         // methods above, never from user input.
         let sql = format!(
-            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks FROM sounds WHERE {column} = ?1"
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at FROM sounds WHERE {column} = ?1"
         );
         let row = self
             .conn
@@ -268,6 +269,7 @@ impl SettingsStore {
                     row.get::<_, u32>(4)?,
                     row.get::<_, u16>(5)?,
                     row.get::<_, String>(6)?,
+                    row.get::<_, i64>(7)?,
                 ))
             })
             .optional()?;
@@ -338,6 +340,52 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn all_sounds(&self) -> Result<Vec<SoundRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at FROM sounds ORDER BY added_at DESC, title COLLATE NOCASE ASC",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                    row.get::<_, u32>(4)?,
+                    row.get::<_, u16>(5)?,
+                    row.get::<_, String>(6)?,
+                    row.get::<_, i64>(7)?,
+                ))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        rows.into_iter().map(sound_from_row).collect()
+    }
+
+    pub fn assign_sound_to_slot(&self, slot: i64, sound_id: &str) -> Result<(), StorageError> {
+        if !(0..SOUNDBOARD_SLOTS).contains(&slot) {
+            return Err(StorageError::InvalidSlot(slot));
+        }
+        self.conn.execute(
+            "UPDATE soundboard_slots SET sound_id = NULL WHERE sound_id = ?1",
+            params![sound_id],
+        )?;
+        self.conn.execute(
+            "UPDATE soundboard_slots SET sound_id = ?1 WHERE slot = ?2",
+            params![sound_id, slot],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_sound(&self, id: &str) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE soundboard_slots SET sound_id = NULL WHERE sound_id = ?1",
+            params![id],
+        )?;
+        self.conn
+            .execute("DELETE FROM sounds WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     pub fn sound_count(&self) -> Result<i64, StorageError> {
         Ok(self
             .conn
@@ -346,7 +394,7 @@ impl SettingsStore {
 }
 
 fn sound_from_row(
-    row: (String, String, String, i64, u32, u16, String),
+    row: (String, String, String, i64, u32, u16, String, i64),
 ) -> Result<SoundRecord, StorageError> {
     Ok(SoundRecord {
         id: row.0,
@@ -356,6 +404,7 @@ fn sound_from_row(
         sample_rate: row.4,
         channels: row.5,
         peaks: serde_json::from_str(&row.6)?,
+        added_at: row.7,
     })
 }
 
@@ -459,6 +508,7 @@ mod tests {
             sample_rate: 48_000,
             channels: 2,
             peaks: vec![0.1, 0.8, 0.3],
+            added_at: 1_792_000_000,
         };
         store.add_sound(&sound).expect("add sound");
         store.assign_slot(0, &sound.id).expect("assign");

@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type {
   BootstrapPayload,
   ImportResult,
+  LibraryView,
   AudioInfo,
   PlaybackState,
   SoundboardView,
@@ -112,11 +113,41 @@ export async function pickAudioFiles(): Promise<string[]> {
   return invoke<string[]>("import_audio_dialog");
 }
 
-export async function importAudio(paths: string[]): Promise<ImportResult> {
+export async function importAudio(
+  paths: string[],
+  assignSlots = true,
+): Promise<ImportResult> {
   if (!isTauriRuntime()) {
     throw new Error("浏览器预览不支持导入音频");
   }
-  return invoke<ImportResult>("import_audio", { paths });
+  return invoke<ImportResult>("import_audio", { paths, assignSlots });
+}
+
+export async function getLibrary(
+  query = "",
+  filter = "all",
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) {
+    return { sounds: [], total: 0, assigned: 0, unassigned: 0, missing: 0 };
+  }
+  return invoke<LibraryView>("get_library", { query, filter });
+}
+
+export async function assignSoundSlot(
+  soundId: string,
+  slot: number,
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不支持媒体库");
+  }
+  return invoke<LibraryView>("assign_sound_slot", { soundId, slot });
+}
+
+export async function removeSound(id: string): Promise<LibraryView> {
+  if (!isTauriRuntime()) {
+    throw new Error("浏览器预览不支持媒体库");
+  }
+  return invoke<LibraryView>("remove_sound", { id });
 }
 
 export async function playSound(id: string): Promise<PlaybackState> {

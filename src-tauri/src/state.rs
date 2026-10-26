@@ -162,6 +162,53 @@ impl AppState {
             .map_err(|error| storage_error_message(&error))
     }
 
+    pub fn all_sounds(&self) -> Result<Vec<SoundRecord>, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .all_sounds()
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn assign_sound_to_slot(&self, slot: i64, sound_id: &str) -> Result<(), String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .assign_sound_to_slot(slot, sound_id)
+            .map_err(|error| storage_error_message(&error))
+    }
+
+    pub fn remove_sound(&self, id: &str) -> Result<(), String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        store
+            .remove_sound(id)
+            .map_err(|error| storage_error_message(&error))?;
+        self.audio.remove_sound(id);
+        Ok(())
+    }
+
     pub fn sound_at_slot(&self, slot: i64) -> Result<Option<SoundRecord>, String> {
         let guard = self
             .storage

@@ -157,6 +157,11 @@ impl Mixer {
         self.voices.clear();
     }
 
+    fn remove_sound(&mut self, id: &str) {
+        self.voices.retain(|voice| voice.sound_id != id);
+        self.sounds.remove(id);
+    }
+
     fn render(&mut self, output: &mut [f32]) {
         output.fill(0.0);
         if self.voices.is_empty() {
@@ -444,6 +449,12 @@ impl AudioEngine {
             .map_err(|_| "音频混音器不可用".to_string())?;
         mixer.set_master_volume(volume);
         Ok(mixer.snapshot(self.info()))
+    }
+
+    pub fn remove_sound(&self, id: &str) {
+        if let Ok(mut mixer) = self.inner.mixer.lock() {
+            mixer.remove_sound(id);
+        }
     }
 
     pub fn state(&self) -> PlaybackState {
