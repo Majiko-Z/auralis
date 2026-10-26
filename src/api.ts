@@ -126,11 +126,52 @@ export async function importAudio(
 export async function getLibrary(
   query = "",
   filter = "all",
+  collectionId: string | null = null,
+  tag: string | null = null,
 ): Promise<LibraryView> {
   if (!isTauriRuntime()) {
-    return { sounds: [], total: 0, assigned: 0, unassigned: 0, missing: 0 };
+    return {
+      sounds: [],
+      collections: [],
+      tags: [],
+      total: 0,
+      assigned: 0,
+      unassigned: 0,
+      missing: 0,
+    };
   }
-  return invoke<LibraryView>("get_library", { query, filter });
+  return invoke<LibraryView>("get_library", {
+    query,
+    filter,
+    collectionId,
+    tag,
+  });
+}
+
+export async function createCollection(name: string): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
+  return invoke<LibraryView>("create_collection", { name });
+}
+
+export async function deleteCollection(id: string): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
+  return invoke<LibraryView>("delete_collection", { id });
+}
+
+export async function setSoundCollection(
+  soundId: string,
+  collectionId: string | null,
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
+  return invoke<LibraryView>("set_sound_collection", { soundId, collectionId });
+}
+
+export async function setSoundTags(
+  soundId: string,
+  tags: string[],
+): Promise<LibraryView> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持标签");
+  return invoke<LibraryView>("set_sound_tags", { soundId, tags });
 }
 
 export async function assignSoundSlot(

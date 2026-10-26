@@ -9,7 +9,8 @@ use crate::audio::AudioEngine;
 use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
 use crate::storage::{
-    is_valid_theme, unix_seconds, SettingsStore, SlotRecord, SoundRecord, StorageError,
+    is_valid_theme, unix_seconds, CollectionRecord, SettingsStore, SlotRecord, SoundRecord,
+    StorageError, TagRecord,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -207,6 +208,63 @@ impl AppState {
             .map_err(|error| storage_error_message(&error))?;
         self.audio.remove_sound(id);
         Ok(())
+    }
+
+    pub fn collections(&self) -> Result<Vec<CollectionRecord>, String> {
+        self.with_store(|store| store.collections())
+    }
+
+    pub fn tags(&self) -> Result<Vec<TagRecord>, String> {
+        self.with_store(|store| store.tags())
+    }
+
+    pub fn sound_tags(&self, sound_id: &str) -> Vec<String> {
+        self.with_store(|store| store.sound_tags(sound_id))
+            .unwrap_or_default()
+    }
+
+    pub fn search_sounds(&self, query: &str) -> Option<Vec<SoundRecord>> {
+        self.with_store(|store| store.search_sounds(query))
+            .ok()
+            .flatten()
+    }
+
+    pub fn create_collection(&self, name: &str) -> Result<String, String> {
+        self.with_store(|store| store.create_collection(name))
+    }
+
+    pub fn delete_collection(&self, id: &str) -> Result<(), String> {
+        self.with_store(|store| store.delete_collection(id))
+    }
+
+    pub fn set_sound_collection(
+        &self,
+        sound_id: &str,
+        collection_id: Option<&str>,
+    ) -> Result<(), String> {
+        self.with_store(|store| store.set_sound_collection(sound_id, collection_id))
+    }
+
+    pub fn set_sound_tags(&self, sound_id: &str, tags: &[String]) -> Result<Vec<String>, String> {
+        self.with_store(|store| store.set_sound_tags(sound_id, tags))
+    }
+
+    fn with_store<T>(
+        &self,
+        operation: impl FnOnce(
+            &crate::storage::SettingsStore,
+        ) -> Result<T, crate::storage::StorageError>,
+    ) -> Result<T, String> {
+        let guard = self
+            .storage
+            .lock()
+            .map_err(|_| "设置存储不可用".to_string())?;
+        let store = guard.as_ref().ok_or_else(|| {
+            self.storage_error
+                .clone()
+                .unwrap_or_else(|| "设置存储不可用".to_string())
+        })?;
+        operation(store).map_err(|error| storage_error_message(&error))
     }
 
     pub fn sound_at_slot(&self, slot: i64) -> Result<Option<SoundRecord>, String> {

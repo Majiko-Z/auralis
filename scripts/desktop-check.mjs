@@ -272,16 +272,46 @@ try {
       slot: 5,
     });
     const assignedEntry = assigned.sounds.find((item) => item.sound.id === entry.sound.id);
+    const created = await invoke("create_collection", { name: "环境" });
+    const collection = created.collections.find((item) => item.name === "环境");
+    const moved = await invoke("set_sound_collection", {
+      soundId: entry.sound.id,
+      collectionId: collection.id,
+    });
+    const movedEntry = moved.sounds.find((item) => item.sound.id === entry.sound.id);
+    const tagged = await invoke("set_sound_tags", {
+      soundId: entry.sound.id,
+      tags: ["雨", "环境"],
+    });
+    const taggedEntry = tagged.sounds.find((item) => item.sound.id === entry.sound.id);
     const searched = await invoke("get_library", { query: "库测试", filter: "all" });
+    const collectionFiltered = await invoke("get_library", {
+      query: "",
+      filter: "all",
+      collectionId: collection.id,
+      tag: "雨",
+    });
     return {
       imported: imported.imported,
       found: true,
       soundId: entry.sound.id,
       assignedSlot: assignedEntry?.assignedSlot ?? null,
       searchHits: searched.sounds.length,
+      collectionId: collection.id,
+      collectionName: movedEntry?.collectionId === collection.id ? "环境" : null,
+      tags: taggedEntry?.tags ?? [],
+      collectionFilterHits: collectionFiltered.sounds.length,
     };
   }, { wavPath: libraryTonePath });
-  if (!libraryCheck.found || libraryCheck.imported < 1 || libraryCheck.assignedSlot !== 5 || libraryCheck.searchHits !== 1) {
+  if (
+    !libraryCheck.found ||
+    libraryCheck.imported < 1 ||
+    libraryCheck.assignedSlot !== 5 ||
+    libraryCheck.searchHits !== 1 ||
+    libraryCheck.collectionName !== "环境" ||
+    !libraryCheck.tags.includes("雨") ||
+    libraryCheck.collectionFilterHits !== 1
+  ) {
     throw new Error(`Library import/assign/search failed: ${JSON.stringify(libraryCheck)}`);
   }
 
@@ -291,10 +321,12 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(artifacts, "desktop-library.png"), fullPage: false });
 
-  const removedLibrary = await page.evaluate(async (soundId) => {
-    const library = await window.__TAURI_INTERNALS__.invoke("remove_sound", { id: soundId });
-    return library.total;
-  }, libraryCheck.soundId);
+  const removedLibrary = await page.evaluate(async ({ soundId, collectionId }) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const library = await invoke("remove_sound", { id: soundId });
+    const cleaned = await invoke("delete_collection", { id: collectionId });
+    return { total: library.total, collections: cleaned.collections.length };
+  }, { soundId: libraryCheck.soundId, collectionId: libraryCheck.collectionId });
 
   const result = {
     generatedAt: new Date().toISOString(),
@@ -314,7 +346,8 @@ try {
     globalHotkeyTriggered: hotkeyTriggered,
     reconnectedAudio: reconnectedAudio.audio,
     libraryCheck,
-    libraryTotalAfterRemove: removedLibrary,
+    libraryTotalAfterRemove: removedLibrary.total,
+    libraryCollectionsAfterDelete: removedLibrary.collections,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");
   console.log(JSON.stringify(result, null, 2));

@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::audio::{decode_file, supported_extension, AudioInfo, PlaybackState};
 use crate::platform::{CapabilityGate, OsInfo};
 use crate::state::{AppState, InstallMeta};
-use crate::storage::{unix_seconds, SoundRecord, SOUNDBOARD_SLOTS};
+use crate::storage::{unix_seconds, CollectionRecord, SoundRecord, TagRecord, SOUNDBOARD_SLOTS};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,12 +44,16 @@ pub struct PadView {
 pub struct LibrarySoundView {
     pub sound: SoundView,
     pub assigned_slot: Option<i64>,
+    pub collection_id: Option<String>,
+    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryView {
     pub sounds: Vec<LibrarySoundView>,
+    pub collections: Vec<CollectionRecord>,
+    pub tags: Vec<TagRecord>,
     pub total: i64,
     pub assigned: i64,
     pub unassigned: i64,
@@ -243,6 +247,7 @@ pub async fn import_audio(
             channels: decoded.sound.channels,
             peaks: decoded.peaks,
             added_at: unix_seconds(),
+            collection_id: None,
         };
         if let Err(error) = state.add_sound(&record) {
             errors.push(format!("{display_name}：写入媒体库失败（{error}）"));
@@ -354,8 +359,16 @@ pub fn get_library(
     state: State<'_, AppState>,
     query: Option<String>,
     filter: Option<String>,
+    collection_id: Option<String>,
+    tag: Option<String>,
 ) -> LibraryView {
-    library(&state, query.as_deref(), filter.as_deref())
+    library(
+        &state,
+        query.as_deref(),
+        filter.as_deref(),
+        collection_id.as_deref(),
+        tag.as_deref(),
+    )
 }
 
 #[tauri::command]
@@ -368,13 +381,51 @@ pub fn assign_sound_slot(
         return Err("音效不在媒体库中".to_string());
     }
     state.assign_sound_to_slot(slot, &sound_id)?;
-    Ok(library(&state, None, None))
+    Ok(library(&state, None, None, None, None))
 }
 
 #[tauri::command]
 pub fn remove_sound(state: State<'_, AppState>, id: String) -> Result<LibraryView, String> {
     state.remove_sound(&id)?;
-    Ok(library(&state, None, None))
+    Ok(library(&state, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn create_collection(state: State<'_, AppState>, name: String) -> Result<LibraryView, String> {
+    state.create_collection(&name)?;
+    Ok(library(&state, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn delete_collection(state: State<'_, AppState>, id: String) -> Result<LibraryView, String> {
+    state.delete_collection(&id)?;
+    Ok(library(&state, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn set_sound_collection(
+    state: State<'_, AppState>,
+    sound_id: String,
+    collection_id: Option<String>,
+) -> Result<LibraryView, String> {
+    if state.find_sound(&sound_id)?.is_none() {
+        return Err("音效不在媒体库中".to_string());
+    }
+    state.set_sound_collection(&sound_id, collection_id.as_deref())?;
+    Ok(library(&state, None, None, None, None))
+}
+
+#[tauri::command]
+pub fn set_sound_tags(
+    state: State<'_, AppState>,
+    sound_id: String,
+    tags: Vec<String>,
+) -> Result<LibraryView, String> {
+    if state.find_sound(&sound_id)?.is_none() {
+        return Err("音效不在媒体库中".to_string());
+    }
+    state.set_sound_tags(&sound_id, &tags)?;
+    Ok(library(&state, None, None, None, None))
 }
 
 #[tauri::command]
@@ -415,15 +466,35 @@ fn sound_view(sound: &SoundRecord) -> SoundView {
     }
 }
 
-fn library(state: &AppState, query: Option<&str>, filter: Option<&str>) -> LibraryView {
+fn library(
+    state: &AppState,
+    query: Option<&str>,
+    filter: Option<&str>,
+    collection_filter: Option<&str>,
+    tag_filter: Option<&str>,
+) -> LibraryView {
     let sounds = state.all_sounds().unwrap_or_default();
     let slots = state.soundboard_slots().unwrap_or_default();
     let assigned: HashMap<String, i64> = slots
         .into_iter()
         .filter_map(|slot| slot.sound.map(|sound| (sound.id, slot.slot)))
         .collect();
+    let collections = state.collections().unwrap_or_default();
+    let tags = state.tags().unwrap_or_default();
     let normalized_query = query.unwrap_or_default().trim().to_lowercase();
     let normalized_filter = filter.unwrap_or("all");
+    let normalized_collection = collection_filter.unwrap_or("all");
+    let normalized_tag = tag_filter.unwrap_or("all");
+    let fts_ids = if normalized_query.chars().count() >= 3 {
+        state.search_sounds(&normalized_query).map(|matches| {
+            matches
+                .into_iter()
+                .map(|sound| sound.id)
+                .collect::<std::collections::HashSet<_>>()
+        })
+    } else {
+        None
+    };
     let mut total = 0i64;
     let mut assigned_count = 0i64;
     let mut unassigned_count = 0i64;
@@ -432,6 +503,7 @@ fn library(state: &AppState, query: Option<&str>, filter: Option<&str>) -> Libra
 
     for sound in sounds {
         let view = sound_view(&sound);
+        let sound_tags = state.sound_tags(&sound.id);
         total += 1;
         if view.missing {
             missing_count += 1;
@@ -448,19 +520,35 @@ fn library(state: &AppState, query: Option<&str>, filter: Option<&str>) -> Libra
             "missing" => view.missing,
             _ => true,
         };
+        let matches_collection = match normalized_collection {
+            "all" => true,
+            "unfiled" => sound.collection_id.is_none(),
+            id => sound.collection_id.as_deref() == Some(id),
+        };
+        let matches_tag =
+            normalized_tag == "all" || sound_tags.iter().any(|tag| tag == normalized_tag);
         let matches_query = normalized_query.is_empty()
-            || view.title.to_lowercase().contains(&normalized_query)
-            || view.path.to_lowercase().contains(&normalized_query);
-        if matches_filter && matches_query {
+            || fts_ids
+                .as_ref()
+                .map(|ids| ids.contains(&sound.id))
+                .unwrap_or_else(|| {
+                    view.title.to_lowercase().contains(&normalized_query)
+                        || view.path.to_lowercase().contains(&normalized_query)
+                });
+        if matches_filter && matches_collection && matches_tag && matches_query {
             views.push(LibrarySoundView {
                 sound: view,
                 assigned_slot: slot,
+                collection_id: sound.collection_id,
+                tags: sound_tags,
             });
         }
     }
 
     LibraryView {
         sounds: views,
+        collections,
+        tags,
         total,
         assigned: assigned_count,
         unassigned: unassigned_count,

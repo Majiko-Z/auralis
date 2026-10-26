@@ -8,6 +8,30 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-10-26
+
+### Fixed
+
+- Removing the last occurrence of a tag now deletes the orphan tag instead of leaving a zero-count tag filter.
+- Creating a collection with a case-insensitive duplicate name is rejected with an explicit error.
+
+
+## [0.6.0] - 2026-10-26
+
+### Added
+
+- Media-library collections (create/filter/delete; deleting returns sounds to Unfiled) with schema v3 migration.
+- Sound tags: add/remove tags in the inspector, tag filters with counts, persisted in SQLite.
+- FTS5 trigram search over title/path, plus in-memory fallback for short queries or SQLite builds without FTS5.
+- Collection and tag metadata on library items, and collection assignment from the inspector.
+- Desktop QA covers collection creation, collection/tag assignment, FTS search, filtered counts, and cleanup.
+
+### Changed
+
+- SQLite schema moves from v2 to v3; existing v1/v2 data migrates without losing sounds, slots or settings.
+- Library search now tries FTS5 for three-or-more-character queries and falls back to the prior memory filter.
+
+
 ## [0.5.0] - 2026-10-26
 
 ### Added

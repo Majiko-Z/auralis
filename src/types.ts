@@ -63,13 +63,29 @@ export interface PlaybackState {
   audio: AudioInfo;
 }
 
+export interface CollectionRecord {
+  id: string;
+  name: string;
+  parentId: string | null;
+  count: number;
+}
+
+export interface TagRecord {
+  name: string;
+  count: number;
+}
+
 export interface LibrarySoundView {
   sound: SoundView;
   assignedSlot: number | null;
+  collectionId: string | null;
+  tags: string[];
 }
 
 export interface LibraryView {
   sounds: LibrarySoundView[];
+  collections: CollectionRecord[];
+  tags: TagRecord[];
   total: number;
   assigned: number;
   unassigned: number;

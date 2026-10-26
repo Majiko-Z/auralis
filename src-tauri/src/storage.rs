@@ -1,9 +1,10 @@
 use std::path::Path;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 pub const SOUNDBOARD_SLOTS: i64 = 16;
 const VALID_THEMES: [&str; 3] = ["system", "light", "dark"];
 
@@ -19,6 +20,12 @@ pub enum StorageError {
     InvalidSlot(i64),
     #[error("invalid volume: {0}")]
     InvalidVolume(f32),
+    #[error("collection name is empty")]
+    InvalidCollection,
+    #[error("collection name already exists")]
+    DuplicateCollection,
+    #[error("tag is too long or too many tags")]
+    InvalidTag,
     #[error("invalid JSON in media metadata: {0}")]
     Json(#[from] serde_json::Error),
     #[error("database I/O error: {0}")]
@@ -36,6 +43,23 @@ pub struct SoundRecord {
     pub channels: u16,
     pub peaks: Vec<f32>,
     pub added_at: i64,
+    pub collection_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionRecord {
+    pub id: String,
+    pub name: String,
+    pub parent_id: Option<String>,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TagRecord {
+    pub name: String,
+    pub count: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -112,6 +136,58 @@ impl SettingsStore {
                 )?;
             }
             self.conn.pragma_update(None, "user_version", 2)?;
+        }
+
+        if current < 3 {
+            self.conn.execute_batch(
+                r#"
+                CREATE TABLE IF NOT EXISTS collections (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    parent_id TEXT REFERENCES collections(id) ON DELETE CASCADE,
+                    position INTEGER NOT NULL DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                );
+                ALTER TABLE sounds ADD COLUMN collection_id TEXT REFERENCES collections(id) ON DELETE SET NULL;
+                CREATE TABLE IF NOT EXISTS tags (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL UNIQUE COLLATE NOCASE
+                );
+                CREATE TABLE IF NOT EXISTS sound_tags (
+                    sound_id TEXT NOT NULL REFERENCES sounds(id) ON DELETE CASCADE,
+                    tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+                    PRIMARY KEY (sound_id, tag_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_sounds_collection ON sounds(collection_id);
+                CREATE INDEX IF NOT EXISTS idx_sound_tags_tag ON sound_tags(tag_id);
+                "#,
+            )?;
+            // FTS5 is an accelerator, not a hard dependency. If the bundled
+            // SQLite build lacks trigram/FTS5, the library falls back to
+            // in-memory filtering.
+            let _ = self.conn.execute_batch(
+                r#"
+                CREATE VIRTUAL TABLE IF NOT EXISTS sounds_fts USING fts5(
+                    title,
+                    path,
+                    content='sounds',
+                    content_rowid='rowid',
+                    tokenize='trigram'
+                );
+                CREATE TRIGGER IF NOT EXISTS sounds_fts_ai AFTER INSERT ON sounds BEGIN
+                    INSERT INTO sounds_fts(rowid, title, path) VALUES (new.rowid, new.title, new.path);
+                END;
+                CREATE TRIGGER IF NOT EXISTS sounds_fts_ad AFTER DELETE ON sounds BEGIN
+                    INSERT INTO sounds_fts(sounds_fts, rowid, title, path) VALUES ('delete', old.rowid, old.title, old.path);
+                END;
+                CREATE TRIGGER IF NOT EXISTS sounds_fts_au AFTER UPDATE ON sounds BEGIN
+                    INSERT INTO sounds_fts(sounds_fts, rowid, title, path) VALUES ('delete', old.rowid, old.title, old.path);
+                    INSERT INTO sounds_fts(rowid, title, path) VALUES (new.rowid, new.title, new.path);
+                END;
+                INSERT INTO sounds_fts(sounds_fts) VALUES ('rebuild');
+                "#,
+            );
+            self.conn.pragma_update(None, "user_version", 3)?;
         }
 
         Ok(())
@@ -223,18 +299,19 @@ impl SettingsStore {
         let peaks = serde_json::to_string(&sound.peaks)?;
         self.conn.execute(
             r#"
-            INSERT INTO sounds (id, path, title, duration_ms, sample_rate, channels, peaks, added_at)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            INSERT INTO sounds (id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
             "#,
             params![
-                sound.id,
-                sound.path,
-                sound.title,
+                &sound.id,
+                &sound.path,
+                &sound.title,
                 sound.duration_ms,
                 sound.sample_rate,
                 sound.channels,
                 peaks,
-                unix_seconds()
+                sound.added_at,
+                sound.collection_id
             ],
         )?;
         Ok(())
@@ -256,7 +333,7 @@ impl SettingsStore {
         // The column name is selected by the caller from the two hard-coded
         // methods above, never from user input.
         let sql = format!(
-            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at FROM sounds WHERE {column} = ?1"
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id FROM sounds WHERE {column} = ?1"
         );
         let row = self
             .conn
@@ -270,6 +347,7 @@ impl SettingsStore {
                     row.get::<_, u16>(5)?,
                     row.get::<_, String>(6)?,
                     row.get::<_, i64>(7)?,
+                    row.get::<_, Option<String>>(8)?,
                 ))
             })
             .optional()?;
@@ -342,7 +420,7 @@ impl SettingsStore {
 
     pub fn all_sounds(&self) -> Result<Vec<SoundRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at FROM sounds ORDER BY added_at DESC, title COLLATE NOCASE ASC",
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id FROM sounds ORDER BY added_at DESC, title COLLATE NOCASE ASC",
         )?;
         let rows = stmt
             .query_map([], |row| {
@@ -355,6 +433,7 @@ impl SettingsStore {
                     row.get::<_, u16>(5)?,
                     row.get::<_, String>(6)?,
                     row.get::<_, i64>(7)?,
+                    row.get::<_, Option<String>>(8)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -386,6 +465,188 @@ impl SettingsStore {
         Ok(())
     }
 
+    pub fn collections(&self) -> Result<Vec<CollectionRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT c.id, c.name, c.parent_id, COUNT(s.id) FROM collections c LEFT JOIN sounds s ON s.collection_id = c.id GROUP BY c.id ORDER BY c.position, c.name COLLATE NOCASE",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(CollectionRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    parent_id: row.get(2)?,
+                    count: row.get(3)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn create_collection(&self, name: &str) -> Result<String, StorageError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(StorageError::InvalidCollection);
+        }
+        let duplicate: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT id FROM collections WHERE name = ?1 COLLATE NOCASE",
+                params![name],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if duplicate.is_some() {
+            return Err(StorageError::DuplicateCollection);
+        }
+        let id = Uuid::new_v4().to_string();
+        let next: i64 = self
+            .conn
+            .query_row(
+                "SELECT COALESCE(MAX(position), -1) + 1 FROM collections",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+        self.conn.execute(
+            "INSERT INTO collections (id, name, parent_id, position, created_at) VALUES (?1, ?2, NULL, ?3, ?4)",
+            params![id, name, next, unix_seconds()],
+        )?;
+        Ok(id)
+    }
+
+    pub fn delete_collection(&self, id: &str) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sounds SET collection_id = NULL WHERE collection_id = ?1",
+            params![id],
+        )?;
+        self.conn
+            .execute("DELETE FROM collections WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn set_sound_collection(
+        &self,
+        sound_id: &str,
+        collection_id: Option<&str>,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sounds SET collection_id = ?1 WHERE id = ?2",
+            params![collection_id, sound_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn tags(&self) -> Result<Vec<TagRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.name, COUNT(st.sound_id) FROM tags t LEFT JOIN sound_tags st ON st.tag_id = t.id GROUP BY t.id ORDER BY t.name COLLATE NOCASE",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(TagRecord {
+                    name: row.get(0)?,
+                    count: row.get(1)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn sound_tags(&self, sound_id: &str) -> Result<Vec<String>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.name FROM tags t JOIN sound_tags st ON st.tag_id = t.id WHERE st.sound_id = ?1 ORDER BY t.name COLLATE NOCASE",
+        )?;
+        let rows = stmt
+            .query_map(params![sound_id], |row| row.get(0))?
+            .collect::<Result<Vec<String>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn set_sound_tags(
+        &self,
+        sound_id: &str,
+        tags: &[String],
+    ) -> Result<Vec<String>, StorageError> {
+        let mut normalized = Vec::new();
+        for tag in tags {
+            let tag = tag.trim();
+            if tag.is_empty() {
+                continue;
+            }
+            if tag.chars().count() > 32 {
+                return Err(StorageError::InvalidTag);
+            }
+            if normalized
+                .iter()
+                .any(|existing: &String| existing.eq_ignore_ascii_case(tag))
+            {
+                continue;
+            }
+            normalized.push(tag.to_string());
+            if normalized.len() >= 12 {
+                break;
+            }
+        }
+        self.conn.execute(
+            "DELETE FROM sound_tags WHERE sound_id = ?1",
+            params![sound_id],
+        )?;
+        for tag in &normalized {
+            let existing: Option<String> = self
+                .conn
+                .query_row(
+                    "SELECT id FROM tags WHERE name = ?1 COLLATE NOCASE",
+                    params![tag],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let tag_id = match existing {
+                Some(id) => id,
+                None => {
+                    let id = Uuid::new_v4().to_string();
+                    self.conn.execute(
+                        "INSERT INTO tags (id, name) VALUES (?1, ?2)",
+                        params![id, tag],
+                    )?;
+                    id
+                }
+            };
+            self.conn.execute(
+                "INSERT OR IGNORE INTO sound_tags (sound_id, tag_id) VALUES (?1, ?2)",
+                params![sound_id, tag_id],
+            )?;
+        }
+        self.conn.execute(
+            "DELETE FROM tags WHERE NOT EXISTS (SELECT 1 FROM sound_tags WHERE sound_tags.tag_id = tags.id)",
+            [],
+        )?;
+        self.sound_tags(sound_id)
+    }
+
+    pub fn search_sounds(&self, query: &str) -> Result<Option<Vec<SoundRecord>>, StorageError> {
+        if query.chars().count() < 3 {
+            return Ok(None);
+        }
+        let escaped = format!("\"{}\"", query.replace('"', "\"\""));
+        let mut stmt = match self.conn.prepare(
+            "SELECT s.id, s.path, s.title, s.duration_ms, s.sample_rate, s.channels, s.peaks, s.added_at, s.collection_id FROM sounds s JOIN sounds_fts f ON f.rowid = s.rowid WHERE sounds_fts MATCH ?1 ORDER BY s.added_at DESC",
+        ) {
+            Ok(stmt) => stmt,
+            Err(_) => return Ok(None),
+        };
+        let rows = match stmt.query_map(params![escaped], sound_row) {
+            Ok(rows) => rows,
+            Err(_) => return Ok(None),
+        };
+        let mut sounds = Vec::new();
+        for row in rows {
+            match row {
+                Ok(sound) => sounds.push(sound),
+                Err(_) => return Ok(None),
+            }
+        }
+        Ok(Some(sounds))
+    }
+
     pub fn sound_count(&self) -> Result<i64, StorageError> {
         Ok(self
             .conn
@@ -393,8 +654,32 @@ impl SettingsStore {
     }
 }
 
+fn sound_row(row: &Row<'_>) -> Result<SoundRecord, rusqlite::Error> {
+    Ok(SoundRecord {
+        id: row.get(0)?,
+        path: row.get(1)?,
+        title: row.get(2)?,
+        duration_ms: row.get(3)?,
+        sample_rate: row.get(4)?,
+        channels: row.get(5)?,
+        peaks: serde_json::from_str(&row.get::<_, String>(6)?).unwrap_or_default(),
+        added_at: row.get(7)?,
+        collection_id: row.get(8)?,
+    })
+}
+
 fn sound_from_row(
-    row: (String, String, String, i64, u32, u16, String, i64),
+    row: (
+        String,
+        String,
+        String,
+        i64,
+        u32,
+        u16,
+        String,
+        i64,
+        Option<String>,
+    ),
 ) -> Result<SoundRecord, StorageError> {
     Ok(SoundRecord {
         id: row.0,
@@ -405,6 +690,7 @@ fn sound_from_row(
         channels: row.5,
         peaks: serde_json::from_str(&row.6)?,
         added_at: row.7,
+        collection_id: row.8,
     })
 }
 
@@ -491,9 +777,9 @@ mod tests {
         )
         .expect("create v1 schema");
         let store = SettingsStore { conn };
-        store.migrate().expect("migrate v1 to v2");
+        store.migrate().expect("migrate v1 to v3");
         assert_eq!(store.theme().expect("theme"), "dark");
-        assert_eq!(store.schema_version().expect("schema"), 2);
+        assert_eq!(store.schema_version().expect("schema"), 3);
         assert_eq!(store.slots().expect("slots").len(), 16);
     }
 
@@ -509,6 +795,7 @@ mod tests {
             channels: 2,
             peaks: vec![0.1, 0.8, 0.3],
             added_at: 1_792_000_000,
+            collection_id: None,
         };
         store.add_sound(&sound).expect("add sound");
         store.assign_slot(0, &sound.id).expect("assign");
@@ -526,5 +813,55 @@ mod tests {
         store.clear_slot(0).expect("clear");
         assert!(store.slots().expect("slots")[0].sound.is_none());
         assert_eq!(store.sound_count().expect("count"), 1);
+    }
+    #[test]
+    fn collections_tags_and_fts_roundtrip() {
+        let store = memory_store();
+        let sound = SoundRecord {
+            id: "sound-fts".into(),
+            path: "C:\\audio\\库测试.wav".into(),
+            title: "库测试".into(),
+            duration_ms: 900,
+            sample_rate: 48_000,
+            channels: 2,
+            peaks: vec![0.2, 0.7],
+            added_at: 1_792_000_100,
+            collection_id: None,
+        };
+        store.add_sound(&sound).expect("add sound");
+        let collection = store.create_collection("环境").expect("collection");
+        store
+            .set_sound_collection("sound-fts", Some(&collection))
+            .expect("move to collection");
+        assert_eq!(store.collections().expect("collections")[0].count, 1);
+        let tags = store
+            .set_sound_tags("sound-fts", &["雨".into(), "环境".into()])
+            .expect("tags");
+        assert_eq!(tags, vec!["环境".to_string(), "雨".to_string()]);
+        assert_eq!(store.tags().expect("tag list")[0].count, 1);
+        let found = store
+            .search_sounds("库测试")
+            .expect("fts query")
+            .expect("fts available");
+        assert_eq!(found.len(), 1);
+        store
+            .delete_collection(&collection)
+            .expect("delete collection");
+        assert!(store
+            .find_sound("sound-fts")
+            .expect("find sound")
+            .expect("sound")
+            .collection_id
+            .is_none());
+        let other = store
+            .create_collection("环境")
+            .expect("recreate collection");
+        assert!(matches!(
+            store.create_collection("环境"),
+            Err(StorageError::DuplicateCollection)
+        ));
+        store.delete_collection(&other).expect("delete other");
+        store.set_sound_tags("sound-fts", &[]).expect("clear tags");
+        assert!(store.tags().expect("tags").is_empty());
     }
 }

@@ -7,6 +7,8 @@ import type {
 } from "../types";
 import {
   assignSoundSlot,
+  createCollection,
+  deleteCollection,
   getLibrary,
   getPlaybackState,
   importAudio,
@@ -14,6 +16,8 @@ import {
   pickAudioFiles,
   playSound,
   removeSound,
+  setSoundCollection,
+  setSoundTags,
   stopSound,
 } from "../api";
 import { formatUnixDate } from "../lib/format";
@@ -30,6 +34,8 @@ type Filter = (typeof FILTERS)[number]["id"];
 
 const emptyLibrary: LibraryView = {
   sounds: [],
+  collections: [],
+  tags: [],
   total: 0,
   assigned: 0,
   unassigned: 0,
@@ -64,6 +70,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [slotToAssign, setSlotToAssign] = useState(0);
+  const [collectionFilter, setCollectionFilter] = useState<string | null>(null);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
+  const [newCollection, setNewCollection] = useState("");
+  const [creatingCollection, setCreatingCollection] = useState(false);
+  const [tagDraft, setTagDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
@@ -81,7 +92,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (!desktop) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      void getLibrary(query, filter)
+      void getLibrary(query, filter, collectionFilter, tagFilter)
         .then((next) => {
           if (!active) return;
           setLibrary(next);
@@ -100,7 +111,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [desktop, filter, query, refreshTick]);
+  }, [collectionFilter, desktop, filter, query, refreshTick, tagFilter]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -189,6 +200,76 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     }
   }, [refresh, selected]);
 
+  const handleCreateCollection = useCallback(async () => {
+    const name = newCollection.trim();
+    if (!name) return;
+    setCreatingCollection(true);
+    try {
+      await createCollection(name);
+      setNewCollection("");
+      setMessage(`已创建分区“${name}”。`);
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setCreatingCollection(false);
+    }
+  }, [newCollection, refresh]);
+
+  const handleDeleteCollection = useCallback(async () => {
+    if (!collectionFilter || collectionFilter === "unfiled") return;
+    const collection = library.collections.find((item) => item.id === collectionFilter);
+    if (!collection) return;
+    if (!window.confirm(`删除分区“${collection.name}”？素材会回到未分类，不会被删除。`)) return;
+    try {
+      await deleteCollection(collection.id);
+      setCollectionFilter(null);
+      setMessage("分区已删除，素材回到未分类。");
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [collectionFilter, library.collections, refresh]);
+
+  const handleMoveCollection = useCallback(async (collectionId: string) => {
+    if (!selected) return;
+    try {
+      await setSoundCollection(selected.sound.id, collectionId || null);
+      setMessage("分区已更新。");
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [refresh, selected]);
+
+  const handleAddTag = useCallback(async () => {
+    if (!selected || !tagDraft.trim()) return;
+    const next = [...selected.tags, tagDraft.trim()];
+    try {
+      await setSoundTags(selected.sound.id, next);
+      setTagDraft("");
+      setMessage("标签已更新。");
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [refresh, selected, tagDraft]);
+
+  const handleRemoveTag = useCallback(async (tag: string) => {
+    if (!selected) return;
+    try {
+      await setSoundTags(
+        selected.sound.id,
+        selected.tags.filter((item) => item !== tag),
+      );
+      if (tagFilter === tag) setTagFilter(null);
+      setMessage("标签已更新。");
+      refresh();
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [refresh, selected, tagFilter]);
+
   const empty = library.sounds.length === 0;
 
   return (
@@ -264,6 +345,85 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </button>
       </div>
 
+      <div className="collection-bar" role="group" aria-label="媒体库分区">
+        <span className="collection-caption">COLLECTIONS</span>
+        <button
+          type="button"
+          className={collectionFilter === null ? "is-active" : ""}
+          onClick={() => setCollectionFilter(null)}
+        >
+          全部
+        </button>
+        <button
+          type="button"
+          className={collectionFilter === "unfiled" ? "is-active" : ""}
+          onClick={() => setCollectionFilter("unfiled")}
+        >
+          未分类
+        </button>
+        {library.collections.map((collection) => (
+          <button
+            key={collection.id}
+            type="button"
+            className={collectionFilter === collection.id ? "is-active" : ""}
+            onClick={() => setCollectionFilter(collection.id)}
+          >
+            {collection.name}
+            <em>{collection.count}</em>
+          </button>
+        ))}
+        {collectionFilter && collectionFilter !== "unfiled" ? (
+          <button
+            type="button"
+            className="collection-delete"
+            onClick={() => void handleDeleteCollection()}
+            aria-label="删除当前分区"
+          >
+            <Icon name="close" size={10} />
+          </button>
+        ) : null}
+        <form
+          className="collection-create"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleCreateCollection();
+          }}
+        >
+          <input
+            value={newCollection}
+            onChange={(event) => setNewCollection(event.target.value)}
+            placeholder="新分区…"
+            aria-label="新分区名称"
+            maxLength={32}
+          />
+          <button type="submit" disabled={!newCollection.trim() || creatingCollection} aria-label="创建分区">
+            <Icon name="plus" size={12} />
+          </button>
+        </form>
+      </div>
+
+      {library.tags.length > 0 ? (
+        <div className="tag-filter-bar" role="group" aria-label="媒体库标签">
+          <span className="collection-caption">TAGS</span>
+          {library.tags.map((tag) => (
+            <button
+              key={tag.name}
+              type="button"
+              className={tagFilter === tag.name ? "is-active" : ""}
+              onClick={() => setTagFilter(tagFilter === tag.name ? null : tag.name)}
+            >
+              #{tag.name}
+              <em>{tag.count}</em>
+            </button>
+          ))}
+          {tagFilter ? (
+            <button type="button" className="collection-delete" onClick={() => setTagFilter(null)}>
+              清除
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="library-stats">
         <span>{library.total} 个素材</span>
         <span>{library.assigned} 个已分配</span>
@@ -323,6 +483,38 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   <span className="tiny-label">SOURCE PATH</span>
                   <code title={selected.sound.path}>{selected.sound.path}</code>
                 </div>
+                <div className="library-tags">
+                  <span className="tiny-label">TAGS</span>
+                  <div className="library-tag-list">
+                    {selected.tags.length === 0 ? <span className="library-tag-empty">未添加标签</span> : null}
+                    {selected.tags.map((tag) => (
+                      <span key={tag} className="library-tag">
+                        #{tag}
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveTag(tag)}
+                          aria-label={`移除标签 ${tag}`}
+                        >
+                          <Icon name="close" size={9} />
+                        </button>
+                      </span>
+                    ))}
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void handleAddTag();
+                      }}
+                    >
+                      <input
+                        value={tagDraft}
+                        onChange={(event) => setTagDraft(event.target.value)}
+                        placeholder="添加标签…"
+                        maxLength={32}
+                        aria-label="添加标签"
+                      />
+                    </form>
+                  </div>
+                </div>
                 <div className="library-detail-actions">
                   <button
                     type="button"
@@ -348,6 +540,20 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   <Icon name="soundboard" size={18} />
                 </div>
                 <p className="panel-copy">同一个音效只保留一个槽位；分配后会替换原槽位。</p>
+                <label className="collection-select">
+                  <span>分区</span>
+                  <select
+                    value={selected.collectionId ?? ""}
+                    onChange={(event) => void handleMoveCollection(event.target.value)}
+                  >
+                    <option value="">未分类</option>
+                    {library.collections.map((collection) => (
+                      <option key={collection.id} value={collection.id}>
+                        {collection.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <div className="assign-row">
                   <select
                     value={slotToAssign}
