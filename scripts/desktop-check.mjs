@@ -550,6 +550,27 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-device-usage.png"), fullPage: false });
 
+  const appCapture = await page.evaluate(async (sessions) => {
+    const target = sessions.find((session) => session.direction === "output");
+    if (!target) throw new Error("No output session available for app capture");
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const started = await invoke("start_app_capture", { pid: target.pid });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const status = await invoke("get_app_capture_status");
+    const stopped = await invoke("stop_app_capture");
+    return {
+      pid: target.pid,
+      processName: target.processName,
+      started: started.running,
+      running: status.running,
+      frames: status.frames,
+      stopped: !stopped.running,
+    };
+  }, audioSessions);
+  if (!appCapture.started || !appCapture.running || !appCapture.stopped) {
+    throw new Error(`Application capture failed: ${JSON.stringify(appCapture)}`);
+  }
+
   const loopback = await page.evaluate(async () => {
     const invoke = window.__TAURI_INTERNALS__.invoke;
     const started = await invoke("start_loopback");
@@ -610,6 +631,7 @@ try {
     libraryCollectionsAfterDelete: removedLibrary.collections,
     deviceCheck,
     audioSessions,
+    appCapture,
     loopback,
   };
   await writeFile(path.join(artifacts, "desktop-check.json"), `${JSON.stringify(result, null, 2)}\n`, "utf8");

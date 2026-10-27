@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本 | 0.27.0 |
+| 版本 | 0.28.0 |
 | 日期 | 2026-10-27 |
 | 格式 | CycloneDX 1.5 JSON |
 | 结论 | 可复现 SBOM 已生成；签名/许可证完整性与 Windows 10 真机仍未完成 |
@@ -14,7 +14,7 @@
   - `src-tauri/Cargo.lock` 的 crate。
 - 输出 `artifacts/sbom/auralis-sbom.json`：
   - application 元数据；
-  - 633 个组件（85 npm、548 cargo）；
+  - 635 个组件（85 npm、550 cargo）；
   - purl：`pkg:npm/...` / `pkg:cargo/...`；
   - 去重并按 purl 排序。
 - npm 条目若 lockfile 带 license 字段则写入；Cargo 条目暂不带许可证字段。
@@ -26,7 +26,7 @@
 | 生成命令 | `npm run sbom` |
 | 组件数 | 633 |
 | npm | 85 |
-| cargo | 548 |
+| cargo | 550 |
 | 输出大小 | 约 99 KB |
 | 可解析 | JSON 合法、可直接被 CycloneDX 工具读取 |
 

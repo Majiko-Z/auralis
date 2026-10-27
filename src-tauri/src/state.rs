@@ -9,6 +9,7 @@ use crate::audio::{AudioEngine, AudioInfo};
 use crate::capture::{LoopbackCapture, LoopbackStatus};
 use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
+use crate::process_wasapi::{AppCaptureStatus, ProcessCapture};
 use crate::storage::{
     is_valid_theme, unix_seconds, CollectionRecord, SettingsStore, SlotRecord, SoundRecord,
     StorageError, TagRecord,
@@ -60,6 +61,7 @@ pub struct AppState {
     pub audio: AudioEngine,
     pub voice: Mutex<Option<AudioEngine>>,
     pub capture: Mutex<Option<LoopbackCapture>>,
+    pub app_capture: Mutex<Option<ProcessCapture>>,
     pub storage: Mutex<Option<SettingsStore>>,
     pub storage_error: Option<String>,
     pub warnings: Vec<String>,
@@ -176,6 +178,7 @@ impl AppState {
             audio,
             voice: Mutex::new(voice),
             capture: Mutex::new(capture),
+            app_capture: Mutex::new(None),
             storage: Mutex::new(storage),
             storage_error,
             warnings,
@@ -473,6 +476,38 @@ impl AppState {
             .map_err(|error| error.to_string())
     }
 
+    pub fn app_capture_status(&self) -> AppCaptureStatus {
+        self.app_capture
+            .lock()
+            .ok()
+            .and_then(|capture| capture.as_ref().map(ProcessCapture::status))
+            .unwrap_or_default()
+    }
+
+    pub fn start_app_capture(&self, pid: u32) -> Result<AppCaptureStatus, String> {
+        let system = self.capture.lock().ok().and_then(|mut guard| guard.take());
+        drop(system);
+        let mut capture = self
+            .app_capture
+            .lock()
+            .map_err(|_| "应用采集状态不可用".to_string())?;
+        *capture = Some(ProcessCapture::start(pid)?);
+        Ok(capture
+            .as_ref()
+            .map(ProcessCapture::status)
+            .unwrap_or_default())
+    }
+
+    pub fn stop_app_capture(&self) -> AppCaptureStatus {
+        let capture = self
+            .app_capture
+            .lock()
+            .ok()
+            .and_then(|mut guard| guard.take());
+        drop(capture);
+        self.app_capture_status()
+    }
+
     pub fn loopback_status(&self) -> LoopbackStatus {
         self.capture
             .lock()
@@ -482,6 +517,12 @@ impl AppState {
     }
 
     pub fn start_loopback(&self) -> Result<LoopbackStatus, String> {
+        let app = self
+            .app_capture
+            .lock()
+            .ok()
+            .and_then(|mut guard| guard.take());
+        drop(app);
         let mut capture = self
             .capture
             .lock()

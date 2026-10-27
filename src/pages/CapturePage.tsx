@@ -1,7 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
-import type { BootstrapPayload, LoopbackStatus } from "../types";
-import { getLoopbackStatus, isDesktopRuntime, startLoopback, stopLoopback } from "../api";
+import type { AppCaptureStatus, AudioSessionInfo, BootstrapPayload, LoopbackStatus } from "../types";
+import {
+  getAppCaptureStatus,
+  getAudioSessions,
+  getLoopbackStatus,
+  isDesktopRuntime,
+  startAppCapture,
+  startLoopback,
+  stopAppCapture,
+  stopLoopback,
+} from "../api";
 import { Icon } from "../components/Icon";
+
+const idleApp: AppCaptureStatus = {
+  running: false,
+  pid: 0,
+  peak: 0,
+  frames: 0,
+  error: null,
+};
 
 const idle: LoopbackStatus = {
   running: false,
@@ -18,6 +35,10 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
   const [status, setStatus] = useState<LoopbackStatus>(idle);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appStatus, setAppStatus] = useState<AppCaptureStatus>(idleApp);
+  const [sessions, setSessions] = useState<AudioSessionInfo[]>([]);
+  const [appPid, setAppPid] = useState(0);
+  const [appBusy, setAppBusy] = useState(false);
   const capability = data.capabilities.find((item) => item.id === "per-application-capture");
 
   const refresh = useCallback(async () => {
@@ -37,6 +58,36 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     const timer = window.setInterval(() => void refresh(), 500);
     return () => window.clearInterval(timer);
   }, [desktop, refresh]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    const load = () => {
+      void getAudioSessions().then((list) => {
+        setSessions(list);
+        setAppPid((current) => current || list.find((item) => item.direction === "output")?.pid || 0);
+      });
+      void getAppCaptureStatus().then(setAppStatus);
+    };
+    load();
+    const timer = window.setInterval(load, 3000);
+    return () => window.clearInterval(timer);
+  }, [desktop]);
+
+  async function toggleApp() {
+    setAppBusy(true);
+    setError(null);
+    try {
+      const next = appStatus.running
+        ? await stopAppCapture()
+        : await startAppCapture(appPid);
+      setAppStatus(next);
+      if (next.error) setError(next.error);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setAppBusy(false);
+    }
+  }
 
   async function toggle() {
     setBusy(true);
@@ -122,38 +173,82 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
         <section className="panel capture-panel">
           <div className="panel-head">
             <div>
-              <span className="card-index">02 / APPLICATION SESSIONS</span>
+              <span className="card-index">02 / APPLICATION LOOPBACK</span>
               <h2>应用级采集</h2>
             </div>
-            <span className="panel-meta">M3 / PENDING</span>
+            <span className="panel-meta">M3 / {appStatus.running ? "LIVE" : "IDLE"}</span>
           </div>
           <p className="section-copy">
-            按进程树采集单个应用需要 Windows 11 22H2+ 的进程回环接口；当前只做能力门控，不提供选择器。
+            按进程树采集单个应用的音频；启动应用采集会停止系统整体回环，两者共用一个语音输出路由。
           </p>
-          <dl className="capture-facts">
-            <div>
-              <dt>系统能力</dt>
-              <dd>{capability?.available ? "可用" : "不可用"}</dd>
-            </div>
-            <div>
-              <dt>最低要求</dt>
-              <dd>{capability?.minimum ?? "Windows 11 22H2（Build 22621）"}</dd>
-            </div>
-            <div>
-              <dt>当前系统</dt>
-              <dd>{capability?.current ?? data.os.label}</dd>
-            </div>
-            <div>
-              <dt>替代路径</dt>
-              <dd>{capability?.alternative ?? "系统整体回环"}</dd>
-            </div>
-          </dl>
-          {!capability?.available && capability?.reason ? (
-            <p className="panel-note">{capability.reason}</p>
-          ) : null}
-          <p className="panel-note">
-            未实现前不会显示“按应用采集”开关，避免把系统回环误称为应用采集。
-          </p>
+          {capability?.available ? (
+            <>
+              <label className="app-picker">
+                <span>目标应用</span>
+                <select
+                  value={appPid}
+                  onChange={(event) => setAppPid(Number(event.target.value))}
+                  disabled={appStatus.running || !desktop || appBusy}
+                >
+                  {sessions
+                    .filter((session) => session.direction === "output")
+                    .filter((session, index, list) => list.findIndex((item) => item.pid === session.pid) === index)
+                    .map((session) => (
+                      <option key={session.pid} value={session.pid}>
+                        {session.processName} · PID {session.pid}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <div className="capture-meter" aria-label={`应用峰值 ${Math.round(appStatus.peak * 100)}%`}>
+                <span style={{ width: `${Math.round(appStatus.peak * 100)}%` }} />
+              </div>
+              <div className="capture-readout">
+                <span>PEAK {Math.round(appStatus.peak * 100)}%</span>
+                <span>{appStatus.frames} FRAMES</span>
+                <span>{appStatus.pid ? `PID ${appStatus.pid}` : "未选择"}</span>
+              </div>
+              <div className="capture-actions">
+                <button
+                  type="button"
+                  className={`button ${appStatus.running ? "button-ghost" : "button-primary"}`}
+                  onClick={() => void toggleApp()}
+                  disabled={!desktop || appBusy || (!appStatus.running && appPid === 0)}
+                >
+                  <Icon name={appStatus.running ? "stop" : "capture"} size={13} />
+                  {appBusy ? "处理中…" : appStatus.running ? "停止应用采集" : "开始应用采集"}
+                </button>
+                <small>
+                  {appStatus.running
+                    ? "正在采集目标进程树；需要已开启语音输出与系统声音路由才会送到语音设备。"
+                    : "选择应用后开始；应用无音频时 FRAMES 仍可能增长。"}
+                </small>
+              </div>
+            </>
+          ) : (
+            <>
+              <dl className="capture-facts">
+                <div>
+                  <dt>系统能力</dt>
+                  <dd>不可用</dd>
+                </div>
+                <div>
+                  <dt>最低要求</dt>
+                  <dd>{capability?.minimum ?? "Windows 11 22H2（Build 22621）"}</dd>
+                </div>
+                <div>
+                  <dt>当前系统</dt>
+                  <dd>{capability?.current ?? data.os.label}</dd>
+                </div>
+                <div>
+                  <dt>替代路径</dt>
+                  <dd>{capability?.alternative ?? "系统整体回环"}</dd>
+                </div>
+              </dl>
+              {capability?.reason ? <p className="panel-note">{capability.reason}</p> : null}
+            </>
+          )}
+          {appStatus.error ? <p className="inline-error">{appStatus.error}</p> : null}
         </section>
       </div>
 

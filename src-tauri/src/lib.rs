@@ -5,6 +5,7 @@ mod commands;
 mod occupancy;
 mod paths;
 mod platform;
+mod process_wasapi;
 mod state;
 mod storage;
 
@@ -66,6 +67,9 @@ pub fn run() {
             commands::get_audio_devices,
             commands::get_audio_sessions,
             commands::set_output_device,
+            commands::get_app_capture_status,
+            commands::start_app_capture,
+            commands::stop_app_capture,
             commands::get_loopback_status,
             commands::start_loopback,
             commands::stop_loopback,

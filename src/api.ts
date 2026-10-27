@@ -7,6 +7,7 @@ import type {
   AudioDevicesView,
   AudioInfo,
   AudioSessionInfo,
+  AppCaptureStatus,
   LoopbackStatus,
   PlaybackState,
   SoundboardView,
@@ -340,6 +341,29 @@ export async function setSystemVoiceRoute(enabled: boolean): Promise<VoiceStatus
 export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceStatus> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
   return invoke<VoiceStatus>("set_soundboard_voice_send", { enabled });
+}
+
+const emptyAppCapture: AppCaptureStatus = {
+  running: false,
+  pid: 0,
+  peak: 0,
+  frames: 0,
+  error: "浏览器预览不打开应用采集",
+};
+
+export async function getAppCaptureStatus(): Promise<AppCaptureStatus> {
+  if (!isTauriRuntime()) return emptyAppCapture;
+  return invoke<AppCaptureStatus>("get_app_capture_status");
+}
+
+export async function startAppCapture(pid: number): Promise<AppCaptureStatus> {
+  if (!isTauriRuntime()) return emptyAppCapture;
+  return invoke<AppCaptureStatus>("start_app_capture", { pid });
+}
+
+export async function stopAppCapture(): Promise<AppCaptureStatus> {
+  if (!isTauriRuntime()) return emptyAppCapture;
+  return invoke<AppCaptureStatus>("stop_app_capture");
 }
 
 const emptyLoopback: LoopbackStatus = {

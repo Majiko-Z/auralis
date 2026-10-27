@@ -499,6 +499,26 @@ pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<Play
 }
 
 #[tauri::command]
+pub fn get_app_capture_status(
+    state: State<'_, AppState>,
+) -> crate::process_wasapi::AppCaptureStatus {
+    state.app_capture_status()
+}
+
+#[tauri::command]
+pub fn start_app_capture(
+    state: State<'_, AppState>,
+    pid: u32,
+) -> Result<crate::process_wasapi::AppCaptureStatus, String> {
+    state.start_app_capture(pid)
+}
+
+#[tauri::command]
+pub fn stop_app_capture(state: State<'_, AppState>) -> crate::process_wasapi::AppCaptureStatus {
+    state.stop_app_capture()
+}
+
+#[tauri::command]
 pub fn get_loopback_status(state: State<'_, AppState>) -> crate::capture::LoopbackStatus {
     state.loopback_status()
 }

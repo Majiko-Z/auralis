@@ -44,6 +44,14 @@ export interface LoopbackStatus {
   error: string | null;
 }
 
+export interface AppCaptureStatus {
+  running: boolean;
+  pid: number;
+  peak: number;
+  frames: number;
+  error: string | null;
+}
+
 export interface AudioSessionInfo {
   direction: "output" | "input" | string;
   device: string;

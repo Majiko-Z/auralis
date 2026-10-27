@@ -2338,6 +2338,28 @@ pre,
   font-size: 7px;
 }
 
+.app-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 11px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.app-picker select {
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  outline: 0;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 8px;
+}
+
 .capture-actions {
   display: flex;
   align-items: center;

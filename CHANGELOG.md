@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-10-27
+
+### Added
+
+- M3 application-level loopback via the `wasapi` crate on Windows 11 22H2+.
+- App picker from real audio sessions, start/stop, peak and frame counters.
+- App capture shares the system-audio tap and voice route; starting app capture stops the whole-system loopback.
+- Real process-loopback smoke test and desktop app-capture assertion.
+
+
 ## [0.27.0] - 2026-10-27
 
 ### Added
