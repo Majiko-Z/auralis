@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceRoute } from "../api";
+import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceRoute } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -110,6 +110,16 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSavingVoice(false);
+    }
+  }
+
+  async function restartOnboarding() {
+    setDeviceError(null);
+    try {
+      await setOnboardingSeen(false);
+      window.location.reload();
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
     }
   }
 
@@ -543,6 +553,15 @@ export function SettingsPage({
           <button type="button" className="button button-primary" onClick={copyDiagnostics}>
             <Icon name="copy" size={15} />
             {copyState === "copied" ? "已复制" : "复制诊断信息"}
+          </button>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => void restartOnboarding()}
+            disabled={browser}
+          >
+            <Icon name="info" size={14} />
+            重看首启引导
           </button>
           <span className="copy-status" role="status" aria-live="polite">
             {copyState === "failed"

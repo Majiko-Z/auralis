@@ -254,6 +254,14 @@ try {
           viewportWidth: window.innerWidth,
         };
       });
+      for (let i = 0; i < 12; i += 1) await page.keyboard.press("Tab");
+      const focusStayedInPalette = await page.evaluate(
+        () => Boolean(document.activeElement?.closest(".palette")),
+      );
+      if (!focusStayedInPalette) {
+        failures.push(`${theme}/${size.width}/palette: focus escaped the dialog`);
+      }
+      await page.keyboard.press("Shift+Tab");
       checks.push({ theme, size, view: "palette", layout: paletteLayout });
       if (!paletteLayout.visible || paletteLayout.left < 0 || paletteLayout.right > paletteLayout.viewportWidth + 1) {
         failures.push(`${theme}/${size.width}/palette: out of viewport ${JSON.stringify(paletteLayout)}`);

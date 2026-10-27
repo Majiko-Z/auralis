@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-10-27
+
+### Added
+
+- M4 focus trap for the command palette and onboarding dialogs; Tab/Shift+Tab stay inside and Escape closes.
+- M4 "replay onboarding" action in Settings; resets the persisted first-run flag and reloads.
+- M5 CycloneDX 1.5 SBOM generator covering npm and Cargo lockfiles.
+
+
 ## [0.22.0] - 2026-10-27
 
 ### Added

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { PageId } from "../types";
 import { Icon, type IconName } from "./Icon";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 
 type Command = {
   id: string;
@@ -27,6 +28,8 @@ export function CommandPalette({
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialogRef, onClose);
 
   const commands = useMemo<Command[]>(
     () => [
@@ -48,18 +51,6 @@ export function CommandPalette({
       `${command.label} ${command.hint} ${command.keywords}`.toLowerCase().includes(normalized),
     );
   }, [commands, query]);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
 
   useEffect(() => {
     setIndex((current) => Math.min(current, Math.max(filtered.length - 1, 0)));
@@ -93,6 +84,7 @@ export function CommandPalette({
     <div className="palette-overlay" role="presentation" onMouseDown={onClose}>
       <div
         className="palette"
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="命令面板"

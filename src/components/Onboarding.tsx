@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 import type { PageId } from "../types";
 import { Icon } from "./Icon";
 
@@ -29,15 +30,7 @@ export function Onboarding({
   onFinish: (destination?: PageId) => void;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    dialogRef.current?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onFinish();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onFinish]);
+  useFocusTrap(dialogRef, onFinish);
 
   return (
     <div className="onboarding-overlay" role="presentation">

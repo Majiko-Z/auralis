@@ -1,7 +1,7 @@
 {
   "name": "auralis",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.23.0",
   "type": "module",
   "description": "Auralis — local-first soundboard and audio routing workspace for Windows",
   "scripts": {
@@ -18,6 +18,7 @@
     "scale:check": "node scripts/library-scale-check.mjs",
     "install:smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-smoke.ps1",
     "release:manifest": "node scripts/release-manifest.mjs",
+    "sbom": "node scripts/sbom.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
