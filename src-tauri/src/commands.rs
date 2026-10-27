@@ -521,6 +521,14 @@ pub fn get_voice_status(state: State<'_, AppState>) -> VoiceStatus {
 }
 
 #[tauri::command]
+pub fn set_system_voice_volume(
+    state: State<'_, AppState>,
+    volume: f32,
+) -> Result<VoiceStatus, String> {
+    state.set_system_voice_volume(volume)
+}
+
+#[tauri::command]
 pub fn set_system_voice_route(
     state: State<'_, AppState>,
     enabled: bool,

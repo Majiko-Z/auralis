@@ -91,7 +91,13 @@ impl SystemTap {
         self.push(&vec![0.0; count], rate, channels);
     }
 
-    pub fn mix_into(&self, output: &mut [f32], output_rate: u32, output_channels: usize) -> bool {
+    pub fn mix_into(
+        &self,
+        output: &mut [f32],
+        output_rate: u32,
+        output_channels: usize,
+        gain: f32,
+    ) -> bool {
         let rate = self.rate.load(Ordering::Relaxed);
         let channels = self.channels.load(Ordering::Relaxed) as usize;
         if rate != output_rate || channels == 0 || channels != output_channels {
@@ -111,7 +117,7 @@ impl SystemTap {
             let base = frame * output_channels;
             for channel in 0..output_channels {
                 if let Some(sample) = ring.pop_front() {
-                    output[base + channel] += sample;
+                    output[base + channel] += sample * gain;
                 }
             }
         }
@@ -327,10 +333,10 @@ mod tests {
         let tap = SystemTap::new();
         tap.push(&[0.25, -0.25, 0.5, -0.5], 48_000, 2);
         let mut output = vec![0.0; 4];
-        assert!(tap.mix_into(&mut output, 48_000, 2));
+        assert!(tap.mix_into(&mut output, 48_000, 2, 1.0));
         assert_eq!(output, vec![0.25, -0.25, 0.5, -0.5]);
         let mut wrong = vec![0.0; 2];
-        assert!(!tap.mix_into(&mut wrong, 44_100, 2));
+        assert!(!tap.mix_into(&mut wrong, 44_100, 2, 1.0));
     }
 
     #[test]

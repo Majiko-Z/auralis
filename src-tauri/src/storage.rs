@@ -276,6 +276,28 @@ impl SettingsStore {
         }
     }
 
+    pub fn system_voice_volume(&self) -> Result<f32, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'system_voice_volume'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value
+            .and_then(|value| value.parse::<f32>().ok())
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0))
+    }
+
+    pub fn set_system_voice_volume(&self, volume: f32) -> Result<(), StorageError> {
+        self.set_setting(
+            "system_voice_volume",
+            &format!("{:.4}", volume.clamp(0.0, 1.0)),
+        )
+    }
+
     pub fn system_voice_enabled(&self) -> Result<bool, StorageError> {
         let value: Option<String> = self
             .conn

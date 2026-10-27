@@ -120,6 +120,7 @@ struct Mixer {
     delay_cursor: usize,
     scratch: Vec<f32>,
     system_route: bool,
+    system_gain: f32,
 }
 
 impl Mixer {
@@ -135,6 +136,7 @@ impl Mixer {
             delay_cursor: 0,
             scratch: Vec::new(),
             system_route: false,
+            system_gain: 1.0,
         }
     }
 
@@ -284,6 +286,7 @@ impl Mixer {
                 output,
                 self.output_rate as u32,
                 self.output_channels,
+                self.system_gain,
             );
         }
 
@@ -459,6 +462,16 @@ impl AudioEngine {
             *preferred = device;
         }
         self.reconnect()
+    }
+
+    pub fn set_system_gain(&self, gain: f32) -> Result<(), String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.system_gain = gain.clamp(0.0, 1.0);
+        Ok(())
     }
 
     pub fn set_system_route(&self, enabled: bool) -> Result<(), String> {

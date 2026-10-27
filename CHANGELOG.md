@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-10-27
+
+### Added
+
+- Per-source system-audio gain for the loopback route, persisted and applied at the mixer.
+- Feedback guard: system-audio routing is rejected when the voice device equals the Windows default output.
+- Settings slider for system-audio gain; desktop assertions for 55% gain.
+
+
 ## [0.23.0] - 2026-10-27
 
 ### Added

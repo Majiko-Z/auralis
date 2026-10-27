@@ -46,6 +46,7 @@ pub struct VoiceStatus {
     pub delay_ms: f32,
     pub soundboard_send: bool,
     pub system_route: bool,
+    pub system_volume: f32,
     pub audio: AudioInfo,
 }
 
@@ -127,10 +128,15 @@ impl AppState {
             .as_ref()
             .and_then(|store| store.system_voice_enabled().ok())
             .unwrap_or(false);
+        let system_volume = storage
+            .as_ref()
+            .and_then(|store| store.system_voice_volume().ok())
+            .unwrap_or(1.0);
         let voice = if voice_enabled {
             let engine = AudioEngine::start(voice_volume, voice_device);
             let _ = engine.set_delay_ms(voice_delay);
             let _ = engine.set_system_route(system_route);
+            let _ = engine.set_system_gain(system_volume);
             if !engine.available() {
                 if let Some(error) = engine.info().error {
                     warnings.push(format!("语音输出不可用：{error}"));
@@ -498,7 +504,7 @@ impl AppState {
                 channels: 2,
                 error: None,
             });
-        let (volume, device, delay_ms, soundboard_send, system_route) = self
+        let (volume, device, delay_ms, soundboard_send, system_route, system_volume) = self
             .storage
             .lock()
             .ok()
@@ -510,9 +516,10 @@ impl AppState {
                     store.voice_delay_ms().ok()?,
                     store.soundboard_voice_enabled().ok()?,
                     store.system_voice_enabled().ok()?,
+                    store.system_voice_volume().ok()?,
                 ))
             })
-            .unwrap_or((1.0, None, 0.0, true, false));
+            .unwrap_or((1.0, None, 0.0, true, false, 1.0));
         VoiceStatus {
             enabled,
             volume,
@@ -520,6 +527,7 @@ impl AppState {
             delay_ms,
             soundboard_send,
             system_route,
+            system_volume,
             audio,
         }
     }
@@ -544,8 +552,19 @@ impl AppState {
     pub fn set_system_voice_route(&self, enabled: bool) -> Result<VoiceStatus, String> {
         if enabled {
             let device = self.voice_status().device;
-            if device.is_none() {
+            let Some(device) = device else {
                 return Err("系统声音路由需要先固定语音输出设备，不能跟随系统默认".to_string());
+            };
+            let default_output = crate::audio::list_audio_devices()
+                .outputs
+                .into_iter()
+                .find(|output| output.is_default)
+                .map(|output| output.name);
+            if default_output.as_deref() == Some(device.as_str()) {
+                return Err(
+                    "语音输出等于系统默认输出，系统声音路由会形成回授；请换到虚拟音频线或其他设备"
+                        .to_string(),
+                );
             }
             if self.voice_engine().is_none() {
                 return Err("请先启用语音输出".to_string());
@@ -568,6 +587,15 @@ impl AppState {
                 voice.set_system_route(false)?;
             }
             self.set_system_voice_enabled(false)?;
+        }
+        Ok(self.voice_status())
+    }
+
+    pub fn set_system_voice_volume(&self, volume: f32) -> Result<VoiceStatus, String> {
+        let volume = volume.clamp(0.0, 1.0);
+        self.with_store(|store| store.set_system_voice_volume(volume))?;
+        if let Some(voice) = self.voice_engine() {
+            voice.set_system_gain(volume)?;
         }
         Ok(self.voice_status())
     }
@@ -643,6 +671,17 @@ impl AppState {
             let engine = AudioEngine::start(volume, device.map(str::to_string));
             let _ = engine.set_delay_ms(delay_ms);
             let _ = engine.set_system_route(was_system_route);
+            let _ = engine.set_system_gain(
+                self.storage
+                    .lock()
+                    .ok()
+                    .and_then(|storage| {
+                        storage
+                            .as_ref()
+                            .and_then(|store| store.system_voice_volume().ok())
+                    })
+                    .unwrap_or(1.0),
+            );
             Some(engine)
         } else {
             None

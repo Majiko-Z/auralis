@@ -1,6 +1,6 @@
 [package]
 name = "auralis"
-version = "0.23.0"
+version = "0.24.0"
 description = "Auralis — local-first soundboard and audio routing workspace"
 authors = ["Auralis Contributors"]
 edition = "2021"

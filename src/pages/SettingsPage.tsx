@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceRoute } from "../api";
+import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceRoute, setSystemVoiceVolume } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -34,6 +34,7 @@ export function SettingsPage({
   const [voiceDevice, setVoiceDevice] = useState(data.voice.device ?? "");
   const [voiceVolume, setVoiceVolume] = useState(data.voice.volume);
   const [voiceDelay, setVoiceDelay] = useState(data.voice.delayMs);
+  const [systemVolume, setSystemVolume] = useState(data.voice.systemVolume);
   const [savingVoice, setSavingVoice] = useState(false);
   const browser = data.runtime === "browser";
   const virtualInputs = devices.inputs.filter((device) => device.isVirtual);
@@ -103,6 +104,7 @@ export function SettingsPage({
       setVoiceDevice(status.device ?? "");
       setVoiceVolume(status.volume);
       setVoiceDelay(status.delayMs);
+      setSystemVolume(status.systemVolume);
       if (enabled && !status.audio.available) {
         setDeviceError(status.audio.error ?? "语音输出不可用");
       }
@@ -129,6 +131,20 @@ export function SettingsPage({
     try {
       const status = await setSystemVoiceRoute(enabled);
       setVoice(status);
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingVoice(false);
+    }
+  }
+
+  async function changeSystemVolume(volume: number) {
+    setSavingVoice(true);
+    setDeviceError(null);
+    try {
+      const status = await setSystemVoiceVolume(volume);
+      setVoice(status);
+      setSystemVolume(status.systemVolume);
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -386,6 +402,20 @@ export function SettingsPage({
               <span />
             </button>
           </div>
+          <label className="voice-system-gain">
+            <span>系统声音音量 {Math.round(systemVolume * 100)}%</span>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={systemVolume}
+              onChange={(event) => setSystemVolume(Number(event.target.value))}
+              onPointerUp={() => void changeSystemVolume(systemVolume)}
+              onKeyUp={() => void changeSystemVolume(systemVolume)}
+              disabled={browser || savingVoice || !voice.enabled}
+            />
+          </label>
           <p className="panel-note">
             {voice.systemRoute
               ? "系统声音正在送入语音输出；回环采集已自动启动。"

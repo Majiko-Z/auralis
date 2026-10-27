@@ -484,6 +484,7 @@ try {
       delayMs: 80,
     });
     const systemOn = await invoke("set_system_voice_route", { enabled: true });
+    const systemGain = await invoke("set_system_voice_volume", { volume: 0.55 });
     const systemOff = await invoke("set_system_voice_route", { enabled: false });
     const routeOff = await invoke("set_soundboard_voice_send", { enabled: false });
     const routeOn = await invoke("set_soundboard_voice_send", { enabled: true });
@@ -505,6 +506,7 @@ try {
       voiceAvailable: voiceOn.audio.available,
       delayMs: voiceOn.delayMs,
       systemRouteOn: systemOn.systemRoute,
+      systemVolume: systemGain.systemVolume,
       systemRouteOff: systemOff.systemRoute,
       routeOff: routeOff.soundboardSend,
       routeOn: routeOn.soundboardSend,
@@ -519,6 +521,7 @@ try {
     !deviceCheck.voiceAvailable ||
     deviceCheck.delayMs !== 80 ||
     !deviceCheck.systemRouteOn ||
+    deviceCheck.systemVolume !== 0.55 ||
     deviceCheck.systemRouteOff ||
     deviceCheck.routeOff ||
     !deviceCheck.routeOn ||
