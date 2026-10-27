@@ -2360,6 +2360,98 @@ pre,
   font-size: 8px;
 }
 
+.app-add-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 10px;
+  align-items: end;
+}
+
+.app-gain {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.app-gain input[type="range"] {
+  width: 100%;
+  accent-color: var(--text);
+}
+
+.app-actions {
+  margin-bottom: 9px;
+}
+
+.app-capture-list {
+  border-top: 1px solid var(--line);
+}
+
+.app-capture-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.app-capture-row:last-child {
+  border-bottom: 0;
+}
+
+.app-capture-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.app-capture-copy strong {
+  color: var(--text-soft);
+  font-size: 9px;
+  font-weight: 550;
+}
+
+.app-capture-copy small {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+}
+
+.mini-meter {
+  width: 100%;
+  height: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.mini-meter span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
 .capture-actions {
   display: flex;
   align-items: center;

@@ -61,7 +61,7 @@ pub struct AppState {
     pub audio: AudioEngine,
     pub voice: Mutex<Option<AudioEngine>>,
     pub capture: Mutex<Option<LoopbackCapture>>,
-    pub app_capture: Mutex<Option<ProcessCapture>>,
+    pub app_captures: Mutex<Vec<ProcessCapture>>,
     pub storage: Mutex<Option<SettingsStore>>,
     pub storage_error: Option<String>,
     pub warnings: Vec<String>,
@@ -178,7 +178,7 @@ impl AppState {
             audio,
             voice: Mutex::new(voice),
             capture: Mutex::new(capture),
-            app_capture: Mutex::new(None),
+            app_captures: Mutex::new(Vec::new()),
             storage: Mutex::new(storage),
             storage_error,
             warnings,
@@ -476,36 +476,44 @@ impl AppState {
             .map_err(|error| error.to_string())
     }
 
-    pub fn app_capture_status(&self) -> AppCaptureStatus {
-        self.app_capture
+    pub fn app_capture_statuses(&self) -> Vec<AppCaptureStatus> {
+        self.app_captures
             .lock()
-            .ok()
-            .and_then(|capture| capture.as_ref().map(ProcessCapture::status))
+            .map(|captures| captures.iter().map(ProcessCapture::status).collect())
             .unwrap_or_default()
     }
 
-    pub fn start_app_capture(&self, pid: u32) -> Result<AppCaptureStatus, String> {
+    pub fn start_app_capture(&self, pid: u32, gain: f32) -> Result<Vec<AppCaptureStatus>, String> {
         let system = self.capture.lock().ok().and_then(|mut guard| guard.take());
         drop(system);
-        let mut capture = self
-            .app_capture
+        let mut captures = self
+            .app_captures
             .lock()
             .map_err(|_| "应用采集状态不可用".to_string())?;
-        *capture = Some(ProcessCapture::start(pid)?);
-        Ok(capture
-            .as_ref()
-            .map(ProcessCapture::status)
-            .unwrap_or_default())
+        captures.retain(|capture| capture.status().pid != pid);
+        captures.push(ProcessCapture::start(pid, gain)?);
+        Ok(captures.iter().map(ProcessCapture::status).collect())
     }
 
-    pub fn stop_app_capture(&self) -> AppCaptureStatus {
-        let capture = self
-            .app_capture
+    pub fn stop_app_capture(&self, pid: u32) -> Vec<AppCaptureStatus> {
+        let removed = self.app_captures.lock().ok().and_then(|mut captures| {
+            let index = captures
+                .iter()
+                .position(|capture| capture.status().pid == pid)?;
+            Some(captures.remove(index))
+        });
+        drop(removed);
+        self.app_capture_statuses()
+    }
+
+    pub fn stop_all_app_captures(&self) -> Vec<AppCaptureStatus> {
+        let captures = self
+            .app_captures
             .lock()
             .ok()
-            .and_then(|mut guard| guard.take());
-        drop(capture);
-        self.app_capture_status()
+            .map(|mut guard| std::mem::take(&mut *guard));
+        drop(captures);
+        self.app_capture_statuses()
     }
 
     pub fn loopback_status(&self) -> LoopbackStatus {
@@ -517,12 +525,12 @@ impl AppState {
     }
 
     pub fn start_loopback(&self) -> Result<LoopbackStatus, String> {
-        let app = self
-            .app_capture
+        let apps = self
+            .app_captures
             .lock()
             .ok()
-            .and_then(|mut guard| guard.take());
-        drop(app);
+            .map(|mut guard| std::mem::take(&mut *guard));
+        drop(apps);
         let mut capture = self
             .capture
             .lock()

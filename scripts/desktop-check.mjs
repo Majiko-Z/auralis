@@ -551,23 +551,34 @@ try {
   await page.screenshot({ path: path.join(artifacts, "desktop-device-usage.png"), fullPage: false });
 
   const appCapture = await page.evaluate(async (sessions) => {
-    const target = sessions.find((session) => session.direction === "output");
-    if (!target) throw new Error("No output session available for app capture");
+    const targets = sessions
+      .filter((session) => session.direction === "output")
+      .filter((session, index, list) => list.findIndex((item) => item.pid === session.pid) === index)
+      .slice(0, 2);
+    if (targets.length === 0) throw new Error("No output session available for app capture");
     const invoke = window.__TAURI_INTERNALS__.invoke;
-    const started = await invoke("start_app_capture", { pid: target.pid });
+    let started = [];
+    for (const [index, target] of targets.entries()) {
+      started = await invoke("start_app_capture", { pid: target.pid, gain: index === 0 ? 0.7 : 0.4 });
+    }
     await new Promise((resolve) => setTimeout(resolve, 600));
-    const status = await invoke("get_app_capture_status");
-    const stopped = await invoke("stop_app_capture");
+    const statuses = await invoke("get_app_captures");
+    const stopped = await invoke("stop_all_app_captures");
     return {
-      pid: target.pid,
-      processName: target.processName,
-      started: started.running,
-      running: status.running,
-      frames: status.frames,
-      stopped: !stopped.running,
+      requested: targets.map((target) => ({ pid: target.pid, name: target.processName })),
+      started: started.length,
+      running: statuses.filter((status) => status.running).length,
+      gains: statuses.map((status) => status.gain),
+      frames: statuses.reduce((sum, status) => sum + status.frames, 0),
+      stopped: stopped.length,
     };
   }, audioSessions);
-  if (!appCapture.started || !appCapture.running || !appCapture.stopped) {
+  if (
+    appCapture.started !== appCapture.requested.length ||
+    appCapture.running !== appCapture.requested.length ||
+    appCapture.stopped !== 0 ||
+    !appCapture.gains.includes(0.7)
+  ) {
     throw new Error(`Application capture failed: ${JSON.stringify(appCapture)}`);
   }
 

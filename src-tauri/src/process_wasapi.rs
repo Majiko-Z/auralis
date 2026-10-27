@@ -16,6 +16,7 @@ pub struct AppCaptureStatus {
     pub pid: u32,
     pub peak: f32,
     pub frames: u64,
+    pub gain: f32,
     pub error: Option<String>,
 }
 
@@ -26,6 +27,7 @@ impl Default for AppCaptureStatus {
             pid: 0,
             peak: 0.0,
             frames: 0,
+            gain: 1.0,
             error: None,
         }
     }
@@ -38,17 +40,18 @@ pub struct ProcessCapture {
 }
 
 impl ProcessCapture {
-    pub fn start(pid: u32) -> Result<Self, String> {
+    pub fn start(pid: u32, gain: f32) -> Result<Self, String> {
         let running = Arc::new(AtomicBool::new(true));
         let status = Arc::new(Mutex::new(AppCaptureStatus {
             pid,
+            gain: gain.clamp(0.0, 1.0),
             ..Default::default()
         }));
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let thread_running = running.clone();
         let thread_status = status.clone();
         let handle = thread::spawn(move || {
-            if let Err(error) = run(pid, &thread_running, &thread_status, &ready_tx) {
+            if let Err(error) = run(pid, gain, &thread_running, &thread_status, &ready_tx) {
                 if let Ok(mut status) = thread_status.lock() {
                     status.running = false;
                     status.error = Some(error);
@@ -96,6 +99,7 @@ impl Drop for ProcessCapture {
 
 fn run(
     pid: u32,
+    gain: f32,
     running: &AtomicBool,
     status: &Mutex<AppCaptureStatus>,
     ready: &mpsc::Sender<Result<(), String>>,
@@ -147,7 +151,7 @@ fn run(
         for chunk in bytes.chunks_exact(4) {
             let sample = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
             peak = peak.max(sample.abs());
-            converted.push(sample);
+            converted.push(sample * gain);
         }
         system_tap().push(&converted, 48_000, 2);
         if let Ok(mut status) = status.lock() {

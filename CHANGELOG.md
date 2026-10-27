@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-10-27
+
+### Added
+
+- Multiple concurrent application loopback captures, each with an independent gain.
+- App capture list with per-app frame/peak/state and stop controls; stop-all.
+- Starting system loopback stops all app captures; starting app capture stops system loopback.
+- Desktop assertion starts two app captures with different gains and stops all.
+
+
 ## [0.28.0] - 2026-10-27
 
 ### Added

@@ -49,6 +49,7 @@ export interface AppCaptureStatus {
   pid: number;
   peak: number;
   frames: number;
+  gain: number;
   error: string | null;
 }
 

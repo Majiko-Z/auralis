@@ -343,27 +343,24 @@ export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceSta
   return invoke<VoiceStatus>("set_soundboard_voice_send", { enabled });
 }
 
-const emptyAppCapture: AppCaptureStatus = {
-  running: false,
-  pid: 0,
-  peak: 0,
-  frames: 0,
-  error: "浏览器预览不打开应用采集",
-};
-
-export async function getAppCaptureStatus(): Promise<AppCaptureStatus> {
-  if (!isTauriRuntime()) return emptyAppCapture;
-  return invoke<AppCaptureStatus>("get_app_capture_status");
+export async function getAppCaptures(): Promise<AppCaptureStatus[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AppCaptureStatus[]>("get_app_captures");
 }
 
-export async function startAppCapture(pid: number): Promise<AppCaptureStatus> {
-  if (!isTauriRuntime()) return emptyAppCapture;
-  return invoke<AppCaptureStatus>("start_app_capture", { pid });
+export async function startAppCapture(pid: number, gain: number): Promise<AppCaptureStatus[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AppCaptureStatus[]>("start_app_capture", { pid, gain });
 }
 
-export async function stopAppCapture(): Promise<AppCaptureStatus> {
-  if (!isTauriRuntime()) return emptyAppCapture;
-  return invoke<AppCaptureStatus>("stop_app_capture");
+export async function stopAppCapture(pid: number): Promise<AppCaptureStatus[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AppCaptureStatus[]>("stop_app_capture", { pid });
+}
+
+export async function stopAllAppCaptures(): Promise<AppCaptureStatus[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AppCaptureStatus[]>("stop_all_app_captures");
 }
 
 const emptyLoopback: LoopbackStatus = {
