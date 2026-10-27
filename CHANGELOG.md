@@ -8,6 +8,14 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-10-27
+
+### Added
+
+- Per-application delay (0–500 ms) in addition to per-app gain.
+- App capture list shows each app's gain and delay; desktop asserts 0/80 ms.
+
+
 ## [0.29.0] - 2026-10-27
 
 ### Added

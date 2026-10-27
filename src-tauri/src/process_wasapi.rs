@@ -17,6 +17,7 @@ pub struct AppCaptureStatus {
     pub peak: f32,
     pub frames: u64,
     pub gain: f32,
+    pub delay_ms: f32,
     pub error: Option<String>,
 }
 
@@ -28,6 +29,7 @@ impl Default for AppCaptureStatus {
             peak: 0.0,
             frames: 0,
             gain: 1.0,
+            delay_ms: 0.0,
             error: None,
         }
     }
@@ -40,18 +42,26 @@ pub struct ProcessCapture {
 }
 
 impl ProcessCapture {
-    pub fn start(pid: u32, gain: f32) -> Result<Self, String> {
+    pub fn start(pid: u32, gain: f32, delay_ms: f32) -> Result<Self, String> {
         let running = Arc::new(AtomicBool::new(true));
         let status = Arc::new(Mutex::new(AppCaptureStatus {
             pid,
             gain: gain.clamp(0.0, 1.0),
+            delay_ms: delay_ms.clamp(0.0, 500.0),
             ..Default::default()
         }));
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let thread_running = running.clone();
         let thread_status = status.clone();
         let handle = thread::spawn(move || {
-            if let Err(error) = run(pid, gain, &thread_running, &thread_status, &ready_tx) {
+            if let Err(error) = run(
+                pid,
+                gain,
+                delay_ms,
+                &thread_running,
+                &thread_status,
+                &ready_tx,
+            ) {
                 if let Ok(mut status) = thread_status.lock() {
                     status.running = false;
                     status.error = Some(error);
@@ -100,6 +110,7 @@ impl Drop for ProcessCapture {
 fn run(
     pid: u32,
     gain: f32,
+    delay_ms: f32,
     running: &AtomicBool,
     status: &Mutex<AppCaptureStatus>,
     ready: &mpsc::Sender<Result<(), String>>,
@@ -130,6 +141,9 @@ fn run(
     let _ = ready.send(Ok(()));
 
     let mut buffer = vec![0u8; 48_000 * 2 * 4];
+    let delay_frames = ((48_000.0 * delay_ms as f64) / 1000.0).round() as usize;
+    let mut delay_ring = vec![0.0f32; delay_frames * 2];
+    let mut delay_cursor = 0usize;
     while running.load(Ordering::SeqCst) {
         std::thread::sleep(Duration::from_millis(10));
         let Ok(Some(packet)) = capture.get_next_packet_size() else {
@@ -153,7 +167,18 @@ fn run(
             peak = peak.max(sample.abs());
             converted.push(sample * gain);
         }
-        system_tap().push(&converted, 48_000, 2);
+        if delay_ring.is_empty() {
+            system_tap().push(&converted, 48_000, 2);
+        } else {
+            let mut delayed = Vec::with_capacity(converted.len());
+            for sample in &converted {
+                let next = delay_ring[delay_cursor];
+                delay_ring[delay_cursor] = *sample;
+                delayed.push(next);
+                delay_cursor = (delay_cursor + 1) % delay_ring.len();
+            }
+            system_tap().push(&delayed, 48_000, 2);
+        }
         if let Ok(mut status) = status.lock() {
             status.peak = peak.clamp(0.0, 1.0);
             status.frames += frames as u64;

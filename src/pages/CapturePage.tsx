@@ -37,6 +37,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
   const [sessions, setSessions] = useState<AudioSessionInfo[]>([]);
   const [appPid, setAppPid] = useState(0);
   const [appGain, setAppGain] = useState(0.8);
+  const [appDelay, setAppDelay] = useState(0);
   const [appBusy, setAppBusy] = useState(false);
   const capability = data.capabilities.find((item) => item.id === "per-application-capture");
 
@@ -91,7 +92,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setAppBusy(true);
     setError(null);
     try {
-      setAppCaptures(await startAppCapture(appPid, appGain));
+      setAppCaptures(await startAppCapture(appPid, appGain, appDelay));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -231,6 +232,18 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                     disabled={!desktop || appBusy}
                   />
                 </label>
+                <label className="app-gain">
+                  <span>延迟 {appDelay} ms</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="500"
+                    step="10"
+                    value={appDelay}
+                    onChange={(event) => setAppDelay(Number(event.target.value))}
+                    disabled={!desktop || appBusy}
+                  />
+                </label>
               </div>
               <div className="capture-actions app-actions">
                 <button
@@ -263,7 +276,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                         <strong>PID {capture.pid}</strong>
                         <small>
                           {capture.frames} FRAMES · PEAK {Math.round(capture.peak * 100)}% · GAIN{" "}
-                          {Math.round(capture.gain * 100)}%
+                          {Math.round(capture.gain * 100)}% · DELAY {Math.round(capture.delayMs)} ms
                         </small>
                         <div className="mini-meter">
                           <span style={{ width: `${Math.round(capture.peak * 100)}%` }} />

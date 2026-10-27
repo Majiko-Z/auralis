@@ -559,7 +559,11 @@ try {
     const invoke = window.__TAURI_INTERNALS__.invoke;
     let started = [];
     for (const [index, target] of targets.entries()) {
-      started = await invoke("start_app_capture", { pid: target.pid, gain: index === 0 ? 0.7 : 0.4 });
+      started = await invoke("start_app_capture", {
+        pid: target.pid,
+        gain: index === 0 ? 0.7 : 0.4,
+        delayMs: index === 0 ? 0 : 80,
+      });
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
     const statuses = await invoke("get_app_captures");
@@ -569,6 +573,7 @@ try {
       started: started.length,
       running: statuses.filter((status) => status.running).length,
       gains: statuses.map((status) => status.gain),
+      delays: statuses.map((status) => status.delayMs),
       frames: statuses.reduce((sum, status) => sum + status.frames, 0),
       stopped: stopped.length,
     };
@@ -577,7 +582,8 @@ try {
     appCapture.started !== appCapture.requested.length ||
     appCapture.running !== appCapture.requested.length ||
     appCapture.stopped !== 0 ||
-    !appCapture.gains.includes(0.7)
+    !appCapture.gains.includes(0.7) ||
+    !appCapture.delays.includes(80)
   ) {
     throw new Error(`Application capture failed: ${JSON.stringify(appCapture)}`);
   }

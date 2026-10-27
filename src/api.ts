@@ -348,9 +348,13 @@ export async function getAppCaptures(): Promise<AppCaptureStatus[]> {
   return invoke<AppCaptureStatus[]>("get_app_captures");
 }
 
-export async function startAppCapture(pid: number, gain: number): Promise<AppCaptureStatus[]> {
+export async function startAppCapture(
+  pid: number,
+  gain: number,
+  delayMs: number,
+): Promise<AppCaptureStatus[]> {
   if (!isTauriRuntime()) return [];
-  return invoke<AppCaptureStatus[]>("start_app_capture", { pid, gain });
+  return invoke<AppCaptureStatus[]>("start_app_capture", { pid, gain, delayMs });
 }
 
 export async function stopAppCapture(pid: number): Promise<AppCaptureStatus[]> {

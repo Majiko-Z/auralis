@@ -483,7 +483,12 @@ impl AppState {
             .unwrap_or_default()
     }
 
-    pub fn start_app_capture(&self, pid: u32, gain: f32) -> Result<Vec<AppCaptureStatus>, String> {
+    pub fn start_app_capture(
+        &self,
+        pid: u32,
+        gain: f32,
+        delay_ms: f32,
+    ) -> Result<Vec<AppCaptureStatus>, String> {
         let system = self.capture.lock().ok().and_then(|mut guard| guard.take());
         drop(system);
         let mut captures = self
@@ -491,7 +496,7 @@ impl AppState {
             .lock()
             .map_err(|_| "应用采集状态不可用".to_string())?;
         captures.retain(|capture| capture.status().pid != pid);
-        captures.push(ProcessCapture::start(pid, gain)?);
+        captures.push(ProcessCapture::start(pid, gain, delay_ms)?);
         Ok(captures.iter().map(ProcessCapture::status).collect())
     }
 

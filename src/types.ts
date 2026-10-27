@@ -50,6 +50,7 @@ export interface AppCaptureStatus {
   peak: number;
   frames: number;
   gain: number;
+  delayMs: number;
   error: string | null;
 }
 
