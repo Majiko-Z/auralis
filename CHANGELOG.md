@@ -8,6 +8,14 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-10-27
+
+### Added
+
+- Independent mute for the system-audio source, persisted separately from its gain.
+- Settings switch next to system gain; desktop assertions for mute/unmute.
+
+
 ## [0.25.0] - 2026-10-27
 
 ### Added

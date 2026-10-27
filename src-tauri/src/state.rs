@@ -47,6 +47,7 @@ pub struct VoiceStatus {
     pub soundboard_send: bool,
     pub system_route: bool,
     pub system_volume: f32,
+    pub system_muted: bool,
     pub audio: AudioInfo,
 }
 
@@ -132,11 +133,15 @@ impl AppState {
             .as_ref()
             .and_then(|store| store.system_voice_volume().ok())
             .unwrap_or(1.0);
+        let system_muted = storage
+            .as_ref()
+            .and_then(|store| store.system_voice_muted().ok())
+            .unwrap_or(false);
         let voice = if voice_enabled {
             let engine = AudioEngine::start(voice_volume, voice_device);
             let _ = engine.set_delay_ms(voice_delay);
             let _ = engine.set_system_route(system_route);
-            let _ = engine.set_system_gain(system_volume);
+            let _ = engine.set_system_gain(if system_muted { 0.0 } else { system_volume });
             if !engine.available() {
                 if let Some(error) = engine.info().error {
                     warnings.push(format!("语音输出不可用：{error}"));
@@ -504,22 +509,23 @@ impl AppState {
                 channels: 2,
                 error: None,
             });
-        let (volume, device, delay_ms, soundboard_send, system_route, system_volume) = self
-            .storage
-            .lock()
-            .ok()
-            .and_then(|storage| {
-                let store = storage.as_ref()?;
-                Some((
-                    store.voice_volume().ok()?,
-                    store.voice_device().ok().flatten(),
-                    store.voice_delay_ms().ok()?,
-                    store.soundboard_voice_enabled().ok()?,
-                    store.system_voice_enabled().ok()?,
-                    store.system_voice_volume().ok()?,
-                ))
-            })
-            .unwrap_or((1.0, None, 0.0, true, false, 1.0));
+        let (volume, device, delay_ms, soundboard_send, system_route, system_volume, system_muted) =
+            self.storage
+                .lock()
+                .ok()
+                .and_then(|storage| {
+                    let store = storage.as_ref()?;
+                    Some((
+                        store.voice_volume().ok()?,
+                        store.voice_device().ok().flatten(),
+                        store.voice_delay_ms().ok()?,
+                        store.soundboard_voice_enabled().ok()?,
+                        store.system_voice_enabled().ok()?,
+                        store.system_voice_volume().ok()?,
+                        store.system_voice_muted().ok()?,
+                    ))
+                })
+                .unwrap_or((1.0, None, 0.0, true, false, 1.0, false));
         VoiceStatus {
             enabled,
             volume,
@@ -528,6 +534,7 @@ impl AppState {
             soundboard_send,
             system_route,
             system_volume,
+            system_muted,
             audio,
         }
     }
@@ -594,8 +601,18 @@ impl AppState {
     pub fn set_system_voice_volume(&self, volume: f32) -> Result<VoiceStatus, String> {
         let volume = volume.clamp(0.0, 1.0);
         self.with_store(|store| store.set_system_voice_volume(volume))?;
+        let muted = self.voice_status().system_muted;
         if let Some(voice) = self.voice_engine() {
-            voice.set_system_gain(volume)?;
+            voice.set_system_gain(if muted { 0.0 } else { volume })?;
+        }
+        Ok(self.voice_status())
+    }
+
+    pub fn set_system_voice_mute(&self, muted: bool) -> Result<VoiceStatus, String> {
+        self.with_store(|store| store.set_system_voice_muted(muted))?;
+        let volume = self.voice_status().system_volume;
+        if let Some(voice) = self.voice_engine() {
+            voice.set_system_gain(if muted { 0.0 } else { volume })?;
         }
         Ok(self.voice_status())
     }
@@ -671,17 +688,19 @@ impl AppState {
             let engine = AudioEngine::start(volume, device.map(str::to_string));
             let _ = engine.set_delay_ms(delay_ms);
             let _ = engine.set_system_route(was_system_route);
-            let _ = engine.set_system_gain(
-                self.storage
-                    .lock()
-                    .ok()
-                    .and_then(|storage| {
-                        storage
-                            .as_ref()
-                            .and_then(|store| store.system_voice_volume().ok())
-                    })
-                    .unwrap_or(1.0),
-            );
+            let (gain, muted) = self
+                .storage
+                .lock()
+                .ok()
+                .and_then(|storage| {
+                    let store = storage.as_ref()?;
+                    Some((
+                        store.system_voice_volume().ok()?,
+                        store.system_voice_muted().ok()?,
+                    ))
+                })
+                .unwrap_or((1.0, false));
+            let _ = engine.set_system_gain(if muted { 0.0 } else { gain });
             Some(engine)
         } else {
             None

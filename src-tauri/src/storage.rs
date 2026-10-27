@@ -276,6 +276,22 @@ impl SettingsStore {
         }
     }
 
+    pub fn system_voice_muted(&self) -> Result<bool, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'system_voice_muted'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref() == Some("true"))
+    }
+
+    pub fn set_system_voice_muted(&self, muted: bool) -> Result<(), StorageError> {
+        self.set_setting("system_voice_muted", if muted { "true" } else { "false" })
+    }
+
     pub fn system_voice_volume(&self) -> Result<f32, StorageError> {
         let value: Option<String> = self
             .conn

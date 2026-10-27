@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceRoute, setSystemVoiceVolume } from "../api";
+import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -145,6 +145,19 @@ export function SettingsPage({
       const status = await setSystemVoiceVolume(volume);
       setVoice(status);
       setSystemVolume(status.systemVolume);
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingVoice(false);
+    }
+  }
+
+  async function changeSystemMute(muted: boolean) {
+    setSavingVoice(true);
+    setDeviceError(null);
+    try {
+      const status = await setSystemVoiceMute(muted);
+      setVoice(status);
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -415,6 +428,17 @@ export function SettingsPage({
               onKeyUp={() => void changeSystemVolume(systemVolume)}
               disabled={browser || savingVoice || !voice.enabled}
             />
+            <button
+              type="button"
+              role="switch"
+              aria-checked={voice.systemMuted}
+              aria-label="静音系统声音"
+              className={`switch ${voice.systemMuted ? "" : "is-on"}`}
+              disabled={browser || savingVoice || !voice.enabled}
+              onClick={() => void changeSystemMute(!voice.systemMuted)}
+            >
+              <span />
+            </button>
           </label>
           <p className="panel-note">
             {voice.systemRoute

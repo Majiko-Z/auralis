@@ -521,6 +521,14 @@ pub fn get_voice_status(state: State<'_, AppState>) -> VoiceStatus {
 }
 
 #[tauri::command]
+pub fn set_system_voice_mute(
+    state: State<'_, AppState>,
+    muted: bool,
+) -> Result<VoiceStatus, String> {
+    state.set_system_voice_mute(muted)
+}
+
+#[tauri::command]
 pub fn set_system_voice_volume(
     state: State<'_, AppState>,
     volume: f32,

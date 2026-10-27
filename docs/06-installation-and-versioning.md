@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.25（M3 路由重采样） |
+| 文档版本 | v0.26（M3 路由静音） |
 | 日期 | 2026-10-26 |
 | 状态 | 已验证（MSI/NSIS 各两轮） |
 | 关联 | [Windows 兼容性](05-windows-compatibility.md) · [架构](02-architecture.md) · [里程碑](04-roadmap.md) |
@@ -93,7 +93,7 @@ sequenceDiagram
   "schemaVersion": 1,
   "product": "Auralis",
   "installId": "…",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "uninstalledAtUnix": 0,
   "retained": "uninstall-meta.json"
 }
@@ -129,7 +129,7 @@ sequenceDiagram
 
 ### 4.2 规则
 
-- 当前阶段：`0.25.0`（M3 路由重采样）。
+- 当前阶段：`0.26.0`（M3 路由静音）。
 - **PATCH**：bug 修复、UI 溢出修复、兼容性修补，不改变数据 schema 与主要行为。
 - **MINOR**：新增向后兼容功能或里程碑能力；数据库 schema 可增加，但必须提供迁移。
 - **MAJOR**：不兼容的数据/配置变化；1.0 前尽可能避免。

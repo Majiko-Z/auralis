@@ -74,6 +74,7 @@ pub fn run() {
             commands::set_soundboard_voice_send,
             commands::set_system_voice_route,
             commands::set_system_voice_volume,
+            commands::set_system_voice_mute,
             commands::set_master_volume,
             commands::clear_slot,
             commands::set_global_hotkeys_enabled
