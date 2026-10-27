@@ -42,8 +42,13 @@ impl Default for LoopbackStatus {
     }
 }
 
+struct TapState {
+    ring: VecDeque<f32>,
+    phase: f64,
+}
+
 pub struct SystemTap {
-    ring: Mutex<VecDeque<f32>>,
+    state: Mutex<TapState>,
     rate: AtomicU32,
     channels: AtomicU32,
 }
@@ -51,15 +56,19 @@ pub struct SystemTap {
 impl SystemTap {
     fn new() -> Self {
         Self {
-            ring: Mutex::new(VecDeque::new()),
+            state: Mutex::new(TapState {
+                ring: VecDeque::new(),
+                phase: 0.0,
+            }),
             rate: AtomicU32::new(48_000),
             channels: AtomicU32::new(2),
         }
     }
 
     pub fn clear(&self) {
-        if let Ok(mut ring) = self.ring.lock() {
-            ring.clear();
+        if let Ok(mut state) = self.state.lock() {
+            state.ring.clear();
+            state.phase = 0.0;
         }
     }
 
@@ -73,13 +82,13 @@ impl SystemTap {
             .saturating_mul(channels as usize)
             .saturating_mul(2)
             .max(4096);
-        if let Ok(mut ring) = self.ring.lock() {
-            if ring.len() + samples.len() > capacity {
-                let drop = ring.len() + samples.len() - capacity;
-                let drop = drop.min(ring.len());
-                ring.drain(0..drop);
+        if let Ok(mut state) = self.state.lock() {
+            if state.ring.len() + samples.len() > capacity {
+                let drop = state.ring.len() + samples.len() - capacity;
+                let drop = drop.min(state.ring.len());
+                state.ring.drain(0..drop);
             }
-            ring.extend(samples.iter().copied());
+            state.ring.extend(samples.iter().copied());
         }
     }
 
@@ -98,28 +107,42 @@ impl SystemTap {
         output_channels: usize,
         gain: f32,
     ) -> bool {
-        let rate = self.rate.load(Ordering::Relaxed);
-        let channels = self.channels.load(Ordering::Relaxed) as usize;
-        if rate != output_rate || channels == 0 || channels != output_channels {
-            return false;
-        }
+        let rate = self.rate.load(Ordering::Relaxed).max(1);
+        let channels = self.channels.load(Ordering::Relaxed).max(1) as usize;
         let frames = output.len() / output_channels;
-        if frames == 0 {
+        if frames == 0 || output_rate == 0 {
             return false;
         }
-        let Ok(mut ring) = self.ring.lock() else {
+        let Ok(mut state) = self.state.lock() else {
             return false;
         };
-        if ring.len() < frames * channels {
+        let available = state.ring.len() / channels;
+        let step = rate as f64 / output_rate as f64;
+        let required = (state.phase + step * (frames.saturating_sub(1)) as f64).ceil() as usize + 1;
+        if available < required {
             return false;
         }
         for frame in 0..frames {
-            let base = frame * output_channels;
+            let position = state.phase;
+            let index = position.floor() as usize;
+            let next = (index + 1).min(available.saturating_sub(1));
+            let fraction = (position - index as f64) as f32;
+            let base = index * channels;
+            let next_base = next * channels;
             for channel in 0..output_channels {
-                if let Some(sample) = ring.pop_front() {
-                    output[base + channel] += sample * gain;
-                }
+                let tap_channel = channel.min(channels - 1);
+                let left = state.ring[base + tap_channel];
+                let right = state.ring[next_base + tap_channel];
+                let sample = left + (right - left) * fraction;
+                output[frame * output_channels + channel] += sample * gain;
             }
+            state.phase += step;
+        }
+        let consumed = state.phase.floor() as usize;
+        if consumed > 0 {
+            let drop = (consumed * channels).min(state.ring.len());
+            state.ring.drain(0..drop);
+            state.phase -= consumed as f64;
         }
         true
     }
@@ -336,7 +359,20 @@ mod tests {
         assert!(tap.mix_into(&mut output, 48_000, 2, 1.0));
         assert_eq!(output, vec![0.25, -0.25, 0.5, -0.5]);
         let mut wrong = vec![0.0; 2];
-        assert!(!tap.mix_into(&mut wrong, 44_100, 2, 1.0));
+        assert!(!tap.mix_into(&mut wrong, 48_000, 2, 1.0));
+    }
+
+    #[test]
+    fn system_tap_resamples_and_maps_channels() {
+        let tap = SystemTap::new();
+        // Four mono frames at 48 kHz; output two stereo frames at 24 kHz.
+        tap.push(&[0.0, 0.5, 1.0, 0.5], 48_000, 1);
+        let mut output = vec![0.0; 4];
+        assert!(tap.mix_into(&mut output, 24_000, 2, 1.0));
+        assert!((output[0] - 0.0).abs() < 0.001);
+        assert!((output[1] - 0.0).abs() < 0.001);
+        assert!((output[2] - 1.0).abs() < 0.001);
+        assert!((output[3] - 1.0).abs() < 0.001);
     }
 
     #[test]

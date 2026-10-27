@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-10-27
+
+### Added
+
+- Linear resampling for the system-audio tap when capture and voice-output rates differ.
+- Channel mapping for mono/stereo/multichannel capture into the voice bus.
+- Unit tests for 48 kHz → 24 kHz resampling and channel duplication.
+
+
 ## [0.24.0] - 2026-10-27
 
 ### Added
