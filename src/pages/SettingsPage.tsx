@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume } from "../api";
+import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -35,6 +35,7 @@ export function SettingsPage({
   const [voiceVolume, setVoiceVolume] = useState(data.voice.volume);
   const [voiceDelay, setVoiceDelay] = useState(data.voice.delayMs);
   const [systemVolume, setSystemVolume] = useState(data.voice.systemVolume);
+  const [systemDelay, setSystemDelay] = useState(data.voice.systemDelayMs);
   const [savingVoice, setSavingVoice] = useState(false);
   const browser = data.runtime === "browser";
   const virtualInputs = devices.inputs.filter((device) => device.isVirtual);
@@ -105,6 +106,7 @@ export function SettingsPage({
       setVoiceVolume(status.volume);
       setVoiceDelay(status.delayMs);
       setSystemVolume(status.systemVolume);
+      setSystemDelay(status.systemDelayMs);
       if (enabled && !status.audio.available) {
         setDeviceError(status.audio.error ?? "语音输出不可用");
       }
@@ -145,6 +147,21 @@ export function SettingsPage({
       const status = await setSystemVoiceVolume(volume);
       setVoice(status);
       setSystemVolume(status.systemVolume);
+      setSystemDelay(status.systemDelayMs);
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingVoice(false);
+    }
+  }
+
+  async function changeSystemDelay(delayMs: number) {
+    setSavingVoice(true);
+    setDeviceError(null);
+    try {
+      const status = await setSystemVoiceDelay(delayMs);
+      setVoice(status);
+      setSystemDelay(status.systemDelayMs);
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -439,6 +456,20 @@ export function SettingsPage({
             >
               <span />
             </button>
+          </label>
+          <label className="voice-system-gain">
+            <span>系统声音延迟 {Math.round(systemDelay)} ms</span>
+            <input
+              type="range"
+              min="0"
+              max="500"
+              step="10"
+              value={systemDelay}
+              onChange={(event) => setSystemDelay(Number(event.target.value))}
+              onPointerUp={() => void changeSystemDelay(systemDelay)}
+              onKeyUp={() => void changeSystemDelay(systemDelay)}
+              disabled={browser || savingVoice || !voice.enabled}
+            />
           </label>
           <p className="panel-note">
             {voice.systemRoute

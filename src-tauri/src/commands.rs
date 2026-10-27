@@ -521,6 +521,14 @@ pub fn get_voice_status(state: State<'_, AppState>) -> VoiceStatus {
 }
 
 #[tauri::command]
+pub fn set_system_voice_delay(
+    state: State<'_, AppState>,
+    delay_ms: f32,
+) -> Result<VoiceStatus, String> {
+    state.set_system_voice_delay(delay_ms)
+}
+
+#[tauri::command]
 pub fn set_system_voice_mute(
     state: State<'_, AppState>,
     muted: bool,

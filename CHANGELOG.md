@@ -8,6 +8,14 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-10-27
+
+### Added
+
+- Independent delay for the system-audio source (0–500 ms), applied before mixing into the voice bus.
+- Settings slider and desktop assertion for 120 ms source delay.
+
+
 ## [0.26.0] - 2026-10-27
 
 ### Added

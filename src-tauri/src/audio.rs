@@ -121,6 +121,10 @@ struct Mixer {
     scratch: Vec<f32>,
     system_route: bool,
     system_gain: f32,
+    system_delay_ms: f32,
+    system_delay_ring: Vec<f32>,
+    system_delay_cursor: usize,
+    system_scratch: Vec<f32>,
 }
 
 impl Mixer {
@@ -137,6 +141,10 @@ impl Mixer {
             scratch: Vec::new(),
             system_route: false,
             system_gain: 1.0,
+            system_delay_ms: 0.0,
+            system_delay_ring: Vec::new(),
+            system_delay_cursor: 0,
+            system_scratch: Vec::new(),
         }
     }
 
@@ -144,11 +152,23 @@ impl Mixer {
         self.output_rate = output_rate.max(1) as f64;
         self.output_channels = output_channels.max(1) as usize;
         self.rebuild_delay();
+        self.rebuild_system_delay();
     }
 
     fn set_delay_ms(&mut self, delay_ms: f32) {
         self.delay_ms = delay_ms.clamp(0.0, 500.0);
         self.rebuild_delay();
+    }
+
+    fn set_system_delay_ms(&mut self, delay_ms: f32) {
+        self.system_delay_ms = delay_ms.clamp(0.0, 500.0);
+        self.rebuild_system_delay();
+    }
+
+    fn rebuild_system_delay(&mut self) {
+        let frames = ((self.output_rate * self.system_delay_ms as f64) / 1000.0).round() as usize;
+        self.system_delay_ring = vec![0.0; frames * self.output_channels];
+        self.system_delay_cursor = 0;
     }
 
     fn rebuild_delay(&mut self) {
@@ -282,12 +302,30 @@ impl Mixer {
         }
 
         if self.system_route {
-            crate::capture::system_tap().mix_into(
-                output,
+            let mut scratch = std::mem::take(&mut self.system_scratch);
+            scratch.resize(output.len(), 0.0);
+            scratch.fill(0.0);
+            if crate::capture::system_tap().mix_into(
+                &mut scratch,
                 self.output_rate as u32,
                 self.output_channels,
                 self.system_gain,
-            );
+            ) {
+                if self.system_delay_ring.is_empty() {
+                    for (out, sample) in output.iter_mut().zip(scratch.iter()) {
+                        *out += *sample;
+                    }
+                } else {
+                    let ring_len = self.system_delay_ring.len();
+                    for (out, sample) in output.iter_mut().zip(scratch.iter()) {
+                        let delayed = self.system_delay_ring[self.system_delay_cursor];
+                        self.system_delay_ring[self.system_delay_cursor] = *sample;
+                        *out += delayed;
+                        self.system_delay_cursor = (self.system_delay_cursor + 1) % ring_len;
+                    }
+                }
+            }
+            self.system_scratch = scratch;
         }
 
         for sample in output.iter_mut() {
@@ -462,6 +500,16 @@ impl AudioEngine {
             *preferred = device;
         }
         self.reconnect()
+    }
+
+    pub fn set_system_delay_ms(&self, delay_ms: f32) -> Result<(), String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.set_system_delay_ms(delay_ms);
+        Ok(())
     }
 
     pub fn set_system_gain(&self, gain: f32) -> Result<(), String> {

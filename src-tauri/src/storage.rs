@@ -276,6 +276,28 @@ impl SettingsStore {
         }
     }
 
+    pub fn system_voice_delay_ms(&self) -> Result<f32, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'system_voice_delay_ms'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value
+            .and_then(|value| value.parse::<f32>().ok())
+            .unwrap_or(0.0)
+            .clamp(0.0, 500.0))
+    }
+
+    pub fn set_system_voice_delay_ms(&self, delay_ms: f32) -> Result<(), StorageError> {
+        self.set_setting(
+            "system_voice_delay_ms",
+            &format!("{:.1}", delay_ms.clamp(0.0, 500.0)),
+        )
+    }
+
     pub fn system_voice_muted(&self) -> Result<bool, StorageError> {
         let value: Option<String> = self
             .conn

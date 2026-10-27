@@ -67,6 +67,7 @@ export interface VoiceStatus {
   systemRoute: boolean;
   systemVolume: number;
   systemMuted: boolean;
+  systemDelayMs: number;
   audio: AudioInfo;
 }
 
