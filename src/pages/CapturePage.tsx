@@ -133,7 +133,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
         <div className="page-header-copy">
           <span className="eyebrow">M3 · AUDIO CAPTURE</span>
           <h1>应用采集</h1>
-          <p>系统整体回环与多应用进程回环；每个应用独立增益，统一混入语音输出。</p>
+          <p>系统整体回环与多应用进程回环可同时运行；每个应用独立增益/延迟，统一混入语音输出。</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">LOOPBACK / {appCaptures.length} APPS</span>
@@ -184,7 +184,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                 ? "浏览器预览不打开 Windows 回环。"
                 : status.running
                   ? "正在读取默认输出设备；独占模式或受保护内容可能读不到。"
-                  : "开始系统采集会停止所有应用采集。"}
+                  : "系统整体回环可与应用采集同时运行。"}
             </small>
           </div>
 
@@ -200,7 +200,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
             <span className="panel-meta">M3 / {appCaptures.length > 0 ? `${appCaptures.length} LIVE` : "IDLE"}</span>
           </div>
           <p className="section-copy">
-            按进程树采集多个应用；启动应用采集会停止系统整体回环，多个应用叠加到同一语音输出。
+            按进程树采集多个应用；可与系统整体回环同时运行，多个应用叠加到同一语音输出。
           </p>
           {capability?.available ? (
             <>
@@ -327,7 +327,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
         <div>
           <strong>采集边界</strong>
           <p>
-            采集数据只在本机内存中混音，不落盘、不上传。系统整体回环与多应用采集互斥；应用声音复用系统源的音量、静音、延迟与重采样。
+            采集数据只在本机内存中混音，不落盘、不上传。系统整体回环与多应用采集可同时运行；每个应用有独立增益/延迟，静音/重采样共享。
           </p>
         </div>
       </div>

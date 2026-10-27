@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use wasapi::{initialize_mta, AudioClient, Direction, SampleType, StreamMode, WaveFormat};
 
-use crate::capture::system_tap;
+use crate::capture::{register_app_tap, unregister_app_tap, SystemTap};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +38,7 @@ impl Default for AppCaptureStatus {
 pub struct ProcessCapture {
     running: Arc<AtomicBool>,
     status: Arc<Mutex<AppCaptureStatus>>,
+    tap: Arc<SystemTap>,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -50,14 +51,17 @@ impl ProcessCapture {
             delay_ms: delay_ms.clamp(0.0, 500.0),
             ..Default::default()
         }));
+        let tap = Arc::new(SystemTap::new());
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let thread_running = running.clone();
         let thread_status = status.clone();
+        let thread_tap = tap.clone();
         let handle = thread::spawn(move || {
             if let Err(error) = run(
                 pid,
                 gain,
                 delay_ms,
+                &thread_tap,
                 &thread_running,
                 &thread_status,
                 &ready_tx,
@@ -69,11 +73,15 @@ impl ProcessCapture {
             }
         });
         match ready_rx.recv_timeout(Duration::from_secs(3)) {
-            Ok(Ok(())) => Ok(Self {
-                running,
-                status,
-                handle: Some(handle),
-            }),
+            Ok(Ok(())) => {
+                register_app_tap(tap.clone());
+                Ok(Self {
+                    running,
+                    status,
+                    tap,
+                    handle: Some(handle),
+                })
+            }
             Ok(Err(error)) => {
                 running.store(false, Ordering::SeqCst);
                 let _ = handle.join();
@@ -104,6 +112,7 @@ impl Drop for ProcessCapture {
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
+        unregister_app_tap(&self.tap);
     }
 }
 
@@ -111,6 +120,7 @@ fn run(
     pid: u32,
     gain: f32,
     delay_ms: f32,
+    tap: &SystemTap,
     running: &AtomicBool,
     status: &Mutex<AppCaptureStatus>,
     ready: &mpsc::Sender<Result<(), String>>,
@@ -168,7 +178,7 @@ fn run(
             converted.push(sample * gain);
         }
         if delay_ring.is_empty() {
-            system_tap().push(&converted, 48_000, 2);
+            tap.push(&converted, 48_000, 2);
         } else {
             let mut delayed = Vec::with_capacity(converted.len());
             for sample in &converted {
@@ -177,7 +187,7 @@ fn run(
                 delayed.push(next);
                 delay_cursor = (delay_cursor + 1) % delay_ring.len();
             }
-            system_tap().push(&delayed, 48_000, 2);
+            tap.push(&delayed, 48_000, 2);
         }
         if let Ok(mut status) = status.lock() {
             status.peak = peak.clamp(0.0, 1.0);

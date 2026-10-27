@@ -54,7 +54,7 @@ pub struct SystemTap {
 }
 
 impl SystemTap {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             state: Mutex::new(TapState {
                 ring: VecDeque::new(),
@@ -149,6 +149,23 @@ impl SystemTap {
 }
 
 pub static SYSTEM_TAP: LazyLock<SystemTap> = LazyLock::new(SystemTap::new);
+static APP_TAPS: LazyLock<Mutex<Vec<Arc<SystemTap>>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+pub fn register_app_tap(tap: Arc<SystemTap>) {
+    if let Ok(mut taps) = APP_TAPS.lock() {
+        taps.push(tap);
+    }
+}
+
+pub fn unregister_app_tap(tap: &Arc<SystemTap>) {
+    if let Ok(mut taps) = APP_TAPS.lock() {
+        taps.retain(|candidate| !Arc::ptr_eq(candidate, tap));
+    }
+}
+
+pub fn app_taps() -> Vec<Arc<SystemTap>> {
+    APP_TAPS.lock().map(|taps| taps.clone()).unwrap_or_default()
+}
 
 pub fn system_tap() -> &'static SystemTap {
     &SYSTEM_TAP

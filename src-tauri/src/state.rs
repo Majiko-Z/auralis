@@ -489,8 +489,6 @@ impl AppState {
         gain: f32,
         delay_ms: f32,
     ) -> Result<Vec<AppCaptureStatus>, String> {
-        let system = self.capture.lock().ok().and_then(|mut guard| guard.take());
-        drop(system);
         let mut captures = self
             .app_captures
             .lock()
@@ -530,12 +528,6 @@ impl AppState {
     }
 
     pub fn start_loopback(&self) -> Result<LoopbackStatus, String> {
-        let apps = self
-            .app_captures
-            .lock()
-            .ok()
-            .map(|mut guard| std::mem::take(&mut *guard));
-        drop(apps);
         let mut capture = self
             .capture
             .lock()

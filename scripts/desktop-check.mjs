@@ -566,8 +566,10 @@ try {
       });
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
+    const system = await invoke("start_loopback");
     const statuses = await invoke("get_app_captures");
     const stopped = await invoke("stop_all_app_captures");
+    const systemStopped = await invoke("stop_loopback");
     return {
       requested: targets.map((target) => ({ pid: target.pid, name: target.processName })),
       started: started.length,
@@ -575,6 +577,8 @@ try {
       gains: statuses.map((status) => status.gain),
       delays: statuses.map((status) => status.delayMs),
       frames: statuses.reduce((sum, status) => sum + status.frames, 0),
+      systemRunning: system.running && system.available,
+      systemStopped: !systemStopped.running,
       stopped: stopped.length,
     };
   }, audioSessions);
@@ -582,6 +586,8 @@ try {
     appCapture.started !== appCapture.requested.length ||
     appCapture.running !== appCapture.requested.length ||
     appCapture.stopped !== 0 ||
+    !appCapture.systemRunning ||
+    !appCapture.systemStopped ||
     !appCapture.gains.includes(0.7) ||
     !appCapture.delays.includes(80)
   ) {

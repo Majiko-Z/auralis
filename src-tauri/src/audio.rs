@@ -328,6 +328,10 @@ impl Mixer {
             self.system_scratch = scratch;
         }
 
+        for tap in crate::capture::app_taps() {
+            tap.mix_into(output, self.output_rate as u32, self.output_channels, 1.0);
+        }
+
         for sample in output.iter_mut() {
             *sample = sample.clamp(-1.0, 1.0);
         }

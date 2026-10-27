@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-10-27
+
+### Changed
+
+- Each application capture now owns an independent SystemTap instead of sharing one tap.
+- Voice mixer mixes all registered app taps independently; app taps get their own resampling.
+- System loopback and app captures can run simultaneously.
+
+
 ## [0.30.0] - 2026-10-27
 
 ### Added
