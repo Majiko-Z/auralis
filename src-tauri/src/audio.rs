@@ -119,6 +119,7 @@ struct Mixer {
     delay_ring: Vec<f32>,
     delay_cursor: usize,
     scratch: Vec<f32>,
+    system_route: bool,
 }
 
 impl Mixer {
@@ -133,6 +134,7 @@ impl Mixer {
             delay_ring: Vec::new(),
             delay_cursor: 0,
             scratch: Vec::new(),
+            system_route: false,
         }
     }
 
@@ -222,7 +224,7 @@ impl Mixer {
 
     fn render_dry(&mut self, output: &mut [f32]) {
         output.fill(0.0);
-        if self.voices.is_empty() {
+        if self.voices.is_empty() && !self.system_route {
             return;
         }
         let frames = output.len() / self.output_channels;
@@ -275,6 +277,14 @@ impl Mixer {
                 position += step;
             }
             voice.position = position;
+        }
+
+        if self.system_route {
+            crate::capture::system_tap().mix_into(
+                output,
+                self.output_rate as u32,
+                self.output_channels,
+            );
         }
 
         for sample in output.iter_mut() {
@@ -449,6 +459,16 @@ impl AudioEngine {
             *preferred = device;
         }
         self.reconnect()
+    }
+
+    pub fn set_system_route(&self, enabled: bool) -> Result<(), String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.system_route = enabled;
+        Ok(())
     }
 
     pub fn set_delay_ms(&self, delay_ms: f32) -> Result<(), String> {

@@ -1,7 +1,8 @@
+use std::collections::VecDeque;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -39,6 +40,89 @@ impl Default for LoopbackStatus {
             error: None,
         }
     }
+}
+
+pub struct SystemTap {
+    ring: Mutex<VecDeque<f32>>,
+    rate: AtomicU32,
+    channels: AtomicU32,
+}
+
+impl SystemTap {
+    fn new() -> Self {
+        Self {
+            ring: Mutex::new(VecDeque::new()),
+            rate: AtomicU32::new(48_000),
+            channels: AtomicU32::new(2),
+        }
+    }
+
+    pub fn clear(&self) {
+        if let Ok(mut ring) = self.ring.lock() {
+            ring.clear();
+        }
+    }
+
+    pub fn push(&self, samples: &[f32], rate: u32, channels: u16) {
+        if samples.is_empty() {
+            return;
+        }
+        self.rate.store(rate, Ordering::Relaxed);
+        self.channels.store(channels as u32, Ordering::Relaxed);
+        let capacity = (rate as usize)
+            .saturating_mul(channels as usize)
+            .saturating_mul(2)
+            .max(4096);
+        if let Ok(mut ring) = self.ring.lock() {
+            if ring.len() + samples.len() > capacity {
+                let drop = ring.len() + samples.len() - capacity;
+                let drop = drop.min(ring.len());
+                ring.drain(0..drop);
+            }
+            ring.extend(samples.iter().copied());
+        }
+    }
+
+    pub fn push_silence(&self, frames: usize, rate: u32, channels: u16) {
+        let count = frames.saturating_mul(channels.max(1) as usize);
+        if count == 0 {
+            return;
+        }
+        self.push(&vec![0.0; count], rate, channels);
+    }
+
+    pub fn mix_into(&self, output: &mut [f32], output_rate: u32, output_channels: usize) -> bool {
+        let rate = self.rate.load(Ordering::Relaxed);
+        let channels = self.channels.load(Ordering::Relaxed) as usize;
+        if rate != output_rate || channels == 0 || channels != output_channels {
+            return false;
+        }
+        let frames = output.len() / output_channels;
+        if frames == 0 {
+            return false;
+        }
+        let Ok(mut ring) = self.ring.lock() else {
+            return false;
+        };
+        if ring.len() < frames * channels {
+            return false;
+        }
+        for frame in 0..frames {
+            let base = frame * output_channels;
+            for channel in 0..output_channels {
+                if let Some(sample) = ring.pop_front() {
+                    output[base + channel] += sample;
+                }
+            }
+        }
+        true
+    }
+}
+
+pub static SYSTEM_TAP: LazyLock<SystemTap> = LazyLock::new(SystemTap::new);
+
+pub fn system_tap() -> &'static SystemTap {
+    &SYSTEM_TAP
 }
 
 pub struct LoopbackCapture {
@@ -167,6 +251,7 @@ fn run_client(
             status.error = None;
         }
         let _ = ready.send(Ok(()));
+        system_tap().clear();
 
         while running.load(Ordering::SeqCst) {
             let packet = match capture.GetNextPacketSize() {
@@ -196,17 +281,25 @@ fn run_client(
                             peak = peak.max(value);
                             sum += (value as f64) * (value as f64);
                         }
+                        system_tap().push(samples, sample_rate, channels);
                     }
                     16 => {
                         let samples = std::slice::from_raw_parts(data as *const i16, sample_count);
-                        for sample in samples {
-                            let value = (*sample as f32 / 32768.0).abs();
+                        let converted: Vec<f32> = samples
+                            .iter()
+                            .map(|sample| *sample as f32 / 32768.0)
+                            .collect();
+                        for sample in &converted {
+                            let value = sample.abs();
                             peak = peak.max(value);
                             sum += (value as f64) * (value as f64);
                         }
+                        system_tap().push(&converted, sample_rate, channels);
                     }
                     _ => {}
                 }
+            } else if silent {
+                system_tap().push_silence(frames as usize, sample_rate, channels);
             }
             let _ = capture.ReleaseBuffer(frames);
             let rms = if sample_count > 0 {
@@ -228,6 +321,17 @@ fn run_client(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn system_tap_mixes_matching_format() {
+        let tap = SystemTap::new();
+        tap.push(&[0.25, -0.25, 0.5, -0.5], 48_000, 2);
+        let mut output = vec![0.0; 4];
+        assert!(tap.mix_into(&mut output, 48_000, 2));
+        assert_eq!(output, vec![0.25, -0.25, 0.5, -0.5]);
+        let mut wrong = vec![0.0; 2];
+        assert!(!tap.mix_into(&mut wrong, 44_100, 2));
+    }
 
     #[test]
     fn loopback_smoke() {

@@ -45,6 +45,7 @@ pub struct VoiceStatus {
     pub device: Option<String>,
     pub delay_ms: f32,
     pub soundboard_send: bool,
+    pub system_route: bool,
     pub audio: AudioInfo,
 }
 
@@ -122,9 +123,14 @@ impl AppState {
             .as_ref()
             .and_then(|store| store.voice_delay_ms().ok())
             .unwrap_or(0.0);
+        let system_route = storage
+            .as_ref()
+            .and_then(|store| store.system_voice_enabled().ok())
+            .unwrap_or(false);
         let voice = if voice_enabled {
             let engine = AudioEngine::start(voice_volume, voice_device);
             let _ = engine.set_delay_ms(voice_delay);
+            let _ = engine.set_system_route(system_route);
             if !engine.available() {
                 if let Some(error) = engine.info().error {
                     warnings.push(format!("语音输出不可用：{error}"));
@@ -134,6 +140,13 @@ impl AppState {
         } else {
             None
         };
+        let mut capture = None;
+        if voice.is_some() && system_route {
+            match LoopbackCapture::start() {
+                Ok(started) => capture = Some(started),
+                Err(error) => warnings.push(format!("系统声音路由需要回环采集：{error}")),
+            }
+        }
 
         let os = platform::os_info();
         let capabilities = platform::capabilities(&os);
@@ -145,7 +158,7 @@ impl AppState {
             install_meta,
             audio,
             voice: Mutex::new(voice),
-            capture: Mutex::new(None),
+            capture: Mutex::new(capture),
             storage: Mutex::new(storage),
             storage_error,
             warnings,
@@ -485,7 +498,7 @@ impl AppState {
                 channels: 2,
                 error: None,
             });
-        let (volume, device, delay_ms, soundboard_send) = self
+        let (volume, device, delay_ms, soundboard_send, system_route) = self
             .storage
             .lock()
             .ok()
@@ -496,15 +509,17 @@ impl AppState {
                     store.voice_device().ok().flatten(),
                     store.voice_delay_ms().ok()?,
                     store.soundboard_voice_enabled().ok()?,
+                    store.system_voice_enabled().ok()?,
                 ))
             })
-            .unwrap_or((1.0, None, 0.0, true));
+            .unwrap_or((1.0, None, 0.0, true, false));
         VoiceStatus {
             enabled,
             volume,
             device,
             delay_ms,
             soundboard_send,
+            system_route,
             audio,
         }
     }
@@ -524,6 +539,41 @@ impl AppState {
     pub fn set_soundboard_voice_enabled(&self, enabled: bool) -> Result<VoiceStatus, String> {
         self.with_store(|store| store.set_soundboard_voice_enabled(enabled))?;
         Ok(self.voice_status())
+    }
+
+    pub fn set_system_voice_route(&self, enabled: bool) -> Result<VoiceStatus, String> {
+        if enabled {
+            let device = self.voice_status().device;
+            if device.is_none() {
+                return Err("系统声音路由需要先固定语音输出设备，不能跟随系统默认".to_string());
+            }
+            if self.voice_engine().is_none() {
+                return Err("请先启用语音输出".to_string());
+            }
+            let mut capture = self
+                .capture
+                .lock()
+                .map_err(|_| "回环采集状态不可用".to_string())?;
+            if capture.is_none() {
+                *capture = Some(LoopbackCapture::start()?);
+            }
+            drop(capture);
+            crate::capture::system_tap().clear();
+            if let Some(voice) = self.voice_engine() {
+                voice.set_system_route(true)?;
+            }
+            self.set_system_voice_enabled(true)?;
+        } else {
+            if let Some(voice) = self.voice_engine() {
+                voice.set_system_route(false)?;
+            }
+            self.set_system_voice_enabled(false)?;
+        }
+        Ok(self.voice_status())
+    }
+
+    fn set_system_voice_enabled(&self, enabled: bool) -> Result<(), String> {
+        self.with_store(|store| store.set_system_voice_enabled(enabled))
     }
 
     pub fn voice_engine(&self) -> Option<AudioEngine> {
@@ -547,6 +597,16 @@ impl AppState {
     ) -> Result<VoiceStatus, String> {
         let volume = volume.clamp(0.0, 1.0);
         let delay_ms = delay_ms.clamp(0.0, 500.0);
+        let was_system_route = self
+            .storage
+            .lock()
+            .ok()
+            .and_then(|storage| {
+                storage
+                    .as_ref()
+                    .and_then(|store| store.system_voice_enabled().ok())
+            })
+            .unwrap_or(false);
         {
             let guard = self
                 .storage
@@ -569,6 +629,11 @@ impl AppState {
             store
                 .set_voice_delay_ms(delay_ms)
                 .map_err(|error| storage_error_message(&error))?;
+            if !enabled {
+                store
+                    .set_system_voice_enabled(false)
+                    .map_err(|error| storage_error_message(&error))?;
+            }
         }
         let mut voice = self
             .voice
@@ -577,11 +642,16 @@ impl AppState {
         *voice = if enabled {
             let engine = AudioEngine::start(volume, device.map(str::to_string));
             let _ = engine.set_delay_ms(delay_ms);
+            let _ = engine.set_system_route(was_system_route);
             Some(engine)
         } else {
             None
         };
         drop(voice);
+        if !enabled && was_system_route {
+            let capture = self.capture.lock().ok().and_then(|mut guard| guard.take());
+            drop(capture);
+        }
         Ok(self.voice_status())
     }
 

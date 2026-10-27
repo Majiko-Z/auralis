@@ -276,6 +276,25 @@ impl SettingsStore {
         }
     }
 
+    pub fn system_voice_enabled(&self) -> Result<bool, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'system_voice_enabled'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref() == Some("true"))
+    }
+
+    pub fn set_system_voice_enabled(&self, enabled: bool) -> Result<(), StorageError> {
+        self.set_setting(
+            "system_voice_enabled",
+            if enabled { "true" } else { "false" },
+        )
+    }
+
     pub fn soundboard_voice_enabled(&self) -> Result<bool, StorageError> {
         let value: Option<String> = self
             .conn

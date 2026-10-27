@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOutputDevice, setSoundboardVoiceSend } from "../api";
+import { configureVoice, getAudioDevices, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceRoute } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -106,6 +106,19 @@ export function SettingsPage({
       if (enabled && !status.audio.available) {
         setDeviceError(status.audio.error ?? "语音输出不可用");
       }
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingVoice(false);
+    }
+  }
+
+  async function changeSystemRoute(enabled: boolean) {
+    setSavingVoice(true);
+    setDeviceError(null);
+    try {
+      const status = await setSystemVoiceRoute(enabled);
+      setVoice(status);
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -343,6 +356,31 @@ export function SettingsPage({
               <span />
             </button>
           </div>
+          <div className="voice-route-row">
+            <div>
+              <span className="tiny-label">SYSTEM SOURCE</span>
+              <strong>系统声音 → 语音输出</strong>
+              <small>
+                从默认输出设备回环采集系统混音，送到语音设备；需要固定语音设备，不能跟随系统默认。
+              </small>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={voice.systemRoute}
+              aria-label="系统声音发送到语音输出"
+              className={`switch ${voice.systemRoute ? "is-on" : ""}`}
+              disabled={browser || savingVoice || !voice.enabled || !voice.device}
+              onClick={() => void changeSystemRoute(!voice.systemRoute)}
+            >
+              <span />
+            </button>
+          </div>
+          <p className="panel-note">
+            {voice.systemRoute
+              ? "系统声音正在送入语音输出；回环采集已自动启动。"
+              : "系统声音路由关闭时，回环采集只做电平监测。"}
+          </p>
           <p className="panel-note">
             {voice.enabled
               ? voice.audio.available

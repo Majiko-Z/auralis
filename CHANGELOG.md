@@ -8,6 +8,17 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-10-27
+
+### Added
+
+- M3 system-audio source route: loopback audio can be mixed into the voice output.
+- Shared lock-free-ish system tap with format-matched mixing; unsupported formats stay silent instead of corrupting output.
+- Settings switch "system audio → voice output"; enabling starts loopback capture and requires an explicit voice device to avoid feedback.
+- Persisted system route; startup restarts loopback capture when the route is enabled.
+- Unit test for the system tap and desktop assertions for route on/off.
+
+
 ## [0.21.0] - 2026-10-27
 
 ### Added
