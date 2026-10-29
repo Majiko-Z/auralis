@@ -479,7 +479,10 @@ impl AppState {
     pub fn app_capture_statuses(&self) -> Vec<AppCaptureStatus> {
         self.app_captures
             .lock()
-            .map(|captures| captures.iter().map(ProcessCapture::status).collect())
+            .map(|mut captures| {
+                captures.retain(|capture| capture.status().running);
+                captures.iter().map(ProcessCapture::status).collect()
+            })
             .unwrap_or_default()
     }
 

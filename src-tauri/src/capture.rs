@@ -117,7 +117,14 @@ impl SystemTap {
             return false;
         };
         let available = state.ring.len() / channels;
-        let step = rate as f64 / output_rate as f64;
+        let target_frames = (rate / 100).max(1) as usize;
+        // Overfill-only correction: drain faster when the producer clock runs ahead.
+        let correction = if available > target_frames * 2 {
+            0.0005
+        } else {
+            0.0
+        };
+        let step = rate as f64 / output_rate as f64 + correction;
         let required = (state.phase + step * (frames.saturating_sub(1)) as f64).ceil() as usize + 1;
         if available < required {
             return false;
@@ -125,15 +132,29 @@ impl SystemTap {
         for frame in 0..frames {
             let position = state.phase;
             let index = position.floor() as usize;
+            let previous = index.saturating_sub(1);
             let next = (index + 1).min(available.saturating_sub(1));
+            let after = (index + 2).min(available.saturating_sub(1));
             let fraction = (position - index as f64) as f32;
             let base = index * channels;
+            let previous_base = previous * channels;
             let next_base = next * channels;
+            let after_base = after * channels;
             for channel in 0..output_channels {
                 let tap_channel = channel.min(channels - 1);
-                let left = state.ring[base + tap_channel];
-                let right = state.ring[next_base + tap_channel];
-                let sample = left + (right - left) * fraction;
+                // 4-point Catmull-Rom interpolation; exact at integer positions.
+                let p0 = state.ring[previous_base + tap_channel];
+                let p1 = state.ring[base + tap_channel];
+                let p2 = state.ring[next_base + tap_channel];
+                let p3 = state.ring[after_base + tap_channel];
+                let t = fraction;
+                let t2 = t * t;
+                let t3 = t2 * t;
+                let sample = 0.5
+                    * ((2.0 * p1)
+                        + (-p0 + p2) * t
+                        + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                        + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3);
                 output[frame * output_channels + channel] += sample * gain;
             }
             state.phase += step;
@@ -421,6 +442,16 @@ mod tests {
         assert_eq!(output, vec![0.25, -0.25, 0.5, -0.5]);
         let mut wrong = vec![0.0; 2];
         assert!(!tap.mix_into(&mut wrong, 48_000, 2, 1.0));
+    }
+
+    #[test]
+    fn system_tap_cubic_interpolates_fractional_positions() {
+        let tap = SystemTap::new();
+        tap.push(&[0.0, 1.0, 0.0, -1.0], 48_000, 1);
+        let mut output = vec![0.0; 4];
+        assert!(tap.mix_into(&mut output, 32_000, 2, 1.0));
+        assert!(output[2] > 0.55 && output[2] < 0.70, "left={}", output[2]);
+        assert!(output[3] > 0.55 && output[3] < 0.70, "right={}", output[3]);
     }
 
     #[test]

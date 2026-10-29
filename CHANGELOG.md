@@ -8,6 +8,20 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-10-29
+
+### Changed
+
+- Resampling upgraded from linear to 4-point Catmull-Rom cubic interpolation.
+- Overfill adaptive correction drains capture taps faster when the producer clock runs ahead.
+- Dead application processes are removed from the capture list automatically.
+
+### Tests
+
+- Cubic fractional-position regression.
+- Process-liveness self/invalid PID test; Rust suite is now 22 passed.
+
+
 ## [0.34.0] - 2026-10-29
 
 ### Added

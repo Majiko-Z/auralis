@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use serde::Serialize;
 use wasapi::{initialize_mta, AudioClient, Direction, SampleType, StreamMode, WaveFormat};
+use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
 use crate::capture::{register_app_tap, unregister_app_tap, AppBus, SystemTap};
 
@@ -42,6 +44,17 @@ impl Default for AppCaptureStatus {
 struct CaptureControl {
     gain: Arc<AtomicU32>,
     muted: Arc<AtomicBool>,
+}
+
+pub fn is_process_alive(pid: u32) -> bool {
+    unsafe {
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+            .map(|handle| {
+                let _ = CloseHandle(handle);
+                true
+            })
+            .unwrap_or(false)
+    }
 }
 
 pub struct ProcessCapture {
@@ -130,7 +143,9 @@ impl ProcessCapture {
             .lock()
             .map(|status| {
                 let mut next = status.clone();
-                next.running = next.running && self.running.load(Ordering::SeqCst);
+                next.running = next.running
+                    && self.running.load(Ordering::SeqCst)
+                    && is_process_alive(next.pid);
                 next.muted = self.muted.load(Ordering::SeqCst);
                 next.route = match self.route.load(Ordering::SeqCst) {
                     1 => "main".to_string(),
@@ -303,6 +318,12 @@ pub fn process_loopback_smoke(pid: u32) -> Result<(f32, u32), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn process_alive_detects_self() {
+        assert!(is_process_alive(std::process::id()));
+        assert!(!is_process_alive(0));
+    }
 
     #[test]
     fn process_loopback_works_for_self() {

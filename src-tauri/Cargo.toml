@@ -1,6 +1,6 @@
 [package]
 name = "auralis"
-version = "0.34.0"
+version = "0.35.0"
 description = "Auralis — local-first soundboard and audio routing workspace"
 authors = ["Auralis Contributors"]
 edition = "2021"
@@ -36,6 +36,7 @@ windows = { version = "0.62", features = [
     "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
 ] }
 sysinfo = "0.37"
 
