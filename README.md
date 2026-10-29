@@ -7,7 +7,7 @@
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
 ![状态](https://img.shields.io/badge/status-M2.4%20card%20and%20relocation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.36.0-38E0C0)
+![版本](https://img.shields.io/badge/version-0.37.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
@@ -42,6 +42,7 @@
 - 语音输出延迟补偿 0–500ms，主输出不受影响。
 - M4 首启引导：导入、输出、快捷键三步，可跳转媒体库/音频设置，关闭后持久化。
 - M4 命令面板：Ctrl+K 搜索导航/主题/停止动作；对话框焦点陷阱。
+- M4 全局搜索：Ctrl+K 同时搜索素材（标题/路径/标签/分区）、分区与页面；素材回车直接播放。
 - M4 设置页可重看首启引导。
 - M3 系统回环采集与路由：默认输出端点 loopback，可混入语音输出，带独立增益/静音/延迟、反馈保护与线性重采样。
 - 单实例保护：重复启动只聚焦已有窗口，避免多个实例重复注册热键或写数据库。
@@ -187,6 +188,8 @@ npm run install:smoke
 | [M3 系统声音路由 QA](docs/31-qa-m3-system-route.md) | 系统声音混入语音输出 |
 | [M3 系统声音路由交叉审查](docs/32-m3-system-route-cross-review.md) | 格式/反馈/源矩阵余项 |
 | [M4 无障碍焦点](docs/33-m4-accessibility-focus.md) | 焦点陷阱、Esc、重看引导 |
+| [M4 全局搜索 QA](docs/37-qa-m4-global-search.md) | Ctrl+K 素材/分区/页面、命中与边界 |
+| [M4 全局搜索交叉审查](docs/38-m4-global-search-cross-review.md) | 前端过滤、上限、分区联动风险 |
 | [M5 SBOM](docs/34-m5-sbom.md) | CycloneDX、组件数与边界 |
 | [M3 应用级采集 QA](docs/35-qa-m3-app-capture.md) | 进程回环、真实采集与边界 |
 | [M3 应用级采集交叉审查](docs/36-m3-app-capture-cross-review.md) | 单应用/共享路由风险 |
@@ -226,7 +229,7 @@ auralis/
 
 1. M2.5 余项：文件系统监视/自动重定位、重复处理撤销、10k 连续帧率、多级分区/拖拽、视频/FFmpeg。
 2. M3：每应用独立延迟/路由、自适应漂移、高质量抗混叠重采样。
-3. M4：国际化、屏幕阅读器/缩放审计、全局搜索。
+3. M4：国际化、屏幕阅读器/200% 缩放审计；全局搜索已完成第一版。
 4. M5：代码签名、自动更新/回滚、Windows 10 真机、SBOM 签名/许可证补全。
 5. M1.1 并行：可重映射热键、每槽裁剪/淡入淡出、100 文件/30 分钟压力测试。
 

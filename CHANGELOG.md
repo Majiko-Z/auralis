@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-10-29
+
+### Added
+
+- M4 global search in the Ctrl+K palette: pages, actions, library sounds, collections.
+- Sound results include slot, duration, collection, missing state; Enter plays directly.
+- Desktop assertion searches the imported library sound and captures the palette.
+
+
 ## [0.36.0] - 2026-10-29
 
 ### Changed

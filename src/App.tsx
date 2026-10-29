@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapPayload, PageId } from "./types";
-import { isDesktopRuntime, loadBootstrap, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
+import { isDesktopRuntime, loadBootstrap, playSound, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
 import { pageMeta } from "./lib/pages";
 import { useTheme } from "./hooks/useTheme";
 import { useGlobalHotkeys } from "./hooks/useGlobalHotkeys";
@@ -201,6 +201,7 @@ function Workspace({ data }: { data: BootstrapPayload }) {
           onNavigate={navigate}
           onToggleTheme={() => void changeTheme(theme.resolved === "dark" ? "light" : "dark")}
           onStopAll={() => void stopAll().catch(() => undefined)}
+          onPlaySound={(id) => void playSound(id).catch(() => undefined)}
         />
       ) : null}
       {onboarding ? <Onboarding onFinish={finishOnboarding} /> : null}

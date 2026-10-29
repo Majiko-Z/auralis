@@ -12,13 +12,11 @@ $installerArtifacts = Join-Path $artifacts "installers"
 $reportPath = Join-Path $uiArtifacts "install-uninstall-check.json"
 New-Item -ItemType Directory -Path $uiArtifacts, $installerArtifacts -Force | Out-Null
 
-if (-not (Test-Path $reportPath)) {
-  @{
-    generatedAt = (Get-Date).ToString("o")
-    cycles = @()
-    failures = @()
-  } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding utf8
-}
+@{
+  generatedAt = (Get-Date).ToString("o")
+  cycles = @()
+  failures = @()
+} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding utf8
 $report = Get-Content -LiteralPath $reportPath -Raw -Encoding utf8 | ConvertFrom-Json
 $failures = [System.Collections.Generic.List[string]]::new()
 if ($report.failures) { $report.failures | ForEach-Object { $failures.Add([string]$_) } }
@@ -127,7 +125,15 @@ function Run-Cycle([string]$kind, [string]$installerPath, [int]$index) {
   $before = Data-State
   $uninstallExit = if ($kind -eq "msi") { Uninstall-Msi $installerPath } else { Uninstall-Nsis }
   Wait-NoProcess "Auralis"
-  Start-Sleep -Seconds 2
+  # WebView2 child processes can release the install directory a moment after the
+  # uninstaller exits; poll briefly before treating a remaining directory as failure.
+  if ($installDir) {
+    $removeDeadline = (Get-Date).AddSeconds(8)
+    while ((Test-Path $installDir) -and (Get-Date) -lt $removeDeadline) {
+      Start-Sleep -Milliseconds 250
+    }
+  }
+  Start-Sleep -Seconds 1
   $after = Data-State
   $metaValid = $false
   if ($after.uninstallMetaExists) {

@@ -348,6 +348,22 @@ try {
     throw new Error(`Duplicate detection failed: ${JSON.stringify(duplicateCheck)}`);
   }
 
+  await page.keyboard.press("Control+k");
+  await page.locator(".palette").waitFor();
+  await page.locator(".palette-input input").fill("库测试");
+  await page.locator(".palette-item").first().waitFor();
+  const globalSearch = await page.evaluate(() => ({
+    count: document.querySelectorAll(".palette-item").length,
+    text: document.querySelector(".palette-list")?.textContent ?? "",
+    active: document.querySelector(".palette-item.is-active")?.textContent ?? "",
+  }));
+  await page.screenshot({ path: path.join(artifacts, "desktop-global-search.png"), fullPage: false });
+  await page.keyboard.press("Escape");
+  await page.locator(".palette").waitFor({ state: "detached" });
+  if (!globalSearch.text.includes("素材") || !globalSearch.text.includes("库测试")) {
+    throw new Error(`Global search did not find library sound: ${JSON.stringify(globalSearch)}`);
+  }
+
   const relocatedPath = path.join(fixtureDir, "库测试-新位置.wav");
   copyFileSync(libraryTonePath, relocatedPath);
   unlinkSync(libraryTonePath);
@@ -649,6 +665,7 @@ try {
     persistedTheme: persisted.theme,
     desktopFallbackDetected: boot.bodyText.includes("浏览器预览"),
     audioImported: importResult.imported,
+    globalSearch,
     audioPlaybackVoices: playback.voices.length,
     audioDevice: playback.audioAvailable,
     soundboardScrollTop: boardHeader.scrollTop,

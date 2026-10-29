@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { PageId } from "../types";
+import type { LibraryView, PageId } from "../types";
+import { getLibrary } from "../api";
 import { Icon, type IconName } from "./Icon";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 
 type Command = {
   id: string;
-  group: "导航" | "操作";
+  group: "导航" | "操作" | "素材" | "分区";
   label: string;
   hint: string;
   keywords: string;
@@ -18,38 +19,79 @@ export function CommandPalette({
   onNavigate,
   onToggleTheme,
   onStopAll,
+  onPlaySound,
 }: {
   onClose: () => void;
   onNavigate: (page: PageId) => void;
   onToggleTheme: () => void;
   onStopAll: () => void;
+  onPlaySound: (id: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [library, setLibrary] = useState<LibraryView | null>(null);
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, onClose);
 
-  const commands = useMemo<Command[]>(
-    () => [
+  useEffect(() => {
+    let cancelled = false;
+    void getLibrary()
+      .then((next) => {
+        if (!cancelled) setLibrary(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const commands = useMemo<Command[]>(() => {
+    const base: Command[] = [
       { id: "overview", group: "导航", label: "概览", hint: "工作台状态", keywords: "overview home 概览", icon: "overview", run: () => onNavigate("overview") },
       { id: "soundboard", group: "导航", label: "音效板", hint: "16 槽位与快捷键", keywords: "soundboard pads 音效板", icon: "soundboard", run: () => onNavigate("soundboard") },
       { id: "library", group: "导航", label: "媒体库", hint: "搜索、导入、批量操作", keywords: "library 媒体库 导入", icon: "library", run: () => onNavigate("library") },
       { id: "devices", group: "导航", label: "设备占用", hint: "Windows 音频会话", keywords: "devices sessions 设备占用", icon: "device", run: () => onNavigate("device-usage") },
+      { id: "capture", group: "导航", label: "应用采集", hint: "系统回环与应用采集", keywords: "capture loopback 采集 回环", icon: "capture", run: () => onNavigate("capture") },
       { id: "settings", group: "导航", label: "设置", hint: "主题、音频、安装信息", keywords: "settings 设置 音频", icon: "settings", run: () => onNavigate("settings") },
       { id: "theme", group: "操作", label: "切换明暗主题", hint: "白底黑字 / 黑底白字", keywords: "theme dark light 主题", icon: "moon", run: onToggleTheme },
       { id: "stop", group: "操作", label: "停止所有声音", hint: "清空当前播放", keywords: "stop 停止 播放", icon: "stop", run: onStopAll },
-    ],
-    [onNavigate, onStopAll, onToggleTheme],
-  );
-
+    ];
+    if (!library) return base;
+    const soundCommands: Command[] = library.sounds.map((entry) => {
+      const collection = library.collections.find((item) => item.id === entry.collectionId)?.name;
+      const slot = entry.assignedSlot === null ? "未分配" : `槽位 ${entry.assignedSlot + 1}`;
+      const seconds = (entry.sound.durationMs / 1000).toFixed(1);
+      return {
+        id: `sound-${entry.sound.id}`,
+        group: "素材",
+        label: entry.sound.title || entry.sound.path.split(/[\\/]/).pop() || "未命名素材",
+        hint: `${slot} · ${seconds}s${collection ? ` · ${collection}` : ""}${entry.sound.missing ? " · 缺失" : ""}`,
+        keywords: `${entry.sound.path} ${entry.tags.join(" ")} ${collection ?? ""}`,
+        icon: "soundboard",
+        run: () => onPlaySound(entry.sound.id),
+      };
+    });
+    const collectionCommands: Command[] = library.collections.map((collection) => ({
+      id: `collection-${collection.id}`,
+      group: "分区",
+      label: collection.name,
+      hint: `${collection.count} 个素材`,
+      keywords: `collection folder 分区 ${collection.name}`,
+      icon: "library",
+      run: () => onNavigate("library"),
+    }));
+    return [...base, ...collectionCommands, ...soundCommands];
+  }, [library, onNavigate, onPlaySound, onStopAll, onToggleTheme]);
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return commands;
-    return commands.filter((command) =>
-      `${command.label} ${command.hint} ${command.keywords}`.toLowerCase().includes(normalized),
-    );
+    if (!normalized) return commands.filter((command) => command.group !== "素材");
+    return commands
+      .filter((command) =>
+        `${command.label} ${command.hint} ${command.keywords}`.toLowerCase().includes(normalized),
+      )
+      .slice(0, 12);
   }, [commands, query]);
 
   useEffect(() => {
@@ -100,14 +142,14 @@ export function CommandPalette({
               setIndex(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索页面或动作…"
-            aria-label="搜索命令"
+            placeholder="搜索素材、分区或页面…"
+            aria-label="全局搜索"
           />
           <kbd>ESC</kbd>
         </div>
         <div className="palette-list" ref={listRef}>
           {filtered.length === 0 ? (
-            <p className="palette-empty">没有匹配的命令。</p>
+            <p className="palette-empty">没有匹配的素材、分区或命令。</p>
           ) : (
             filtered.map((command, itemIndex) => (
               <button
