@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-10-29
+
+### Changed
+
+- Adaptive clock lock is now bidirectional: proportional buffer feedback slows consumption under the 50 ms target and speeds it up over target.
+- Correction is applied only when there is headroom, so tiny startup buffers do not self-starve.
+- Added underfill/overfill correction regression test.
+
+
 ## [0.35.0] - 2026-10-29
 
 ### Changed

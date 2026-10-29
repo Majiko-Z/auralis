@@ -51,6 +51,7 @@ pub struct SystemTap {
     state: Mutex<TapState>,
     rate: AtomicU32,
     channels: AtomicU32,
+    correction_bits: AtomicU32,
 }
 
 impl SystemTap {
@@ -60,6 +61,7 @@ impl SystemTap {
                 ring: VecDeque::new(),
                 phase: 0.0,
             }),
+            correction_bits: AtomicU32::new(0.0f32.to_bits()),
             rate: AtomicU32::new(48_000),
             channels: AtomicU32::new(2),
         }
@@ -92,6 +94,11 @@ impl SystemTap {
         }
     }
 
+    #[allow(dead_code)]
+    pub fn last_correction(&self) -> f32 {
+        f32::from_bits(self.correction_bits.load(Ordering::Relaxed))
+    }
+
     pub fn push_silence(&self, frames: usize, rate: u32, channels: u16) {
         let count = frames.saturating_mul(channels.max(1) as usize);
         if count == 0 {
@@ -117,14 +124,22 @@ impl SystemTap {
             return false;
         };
         let available = state.ring.len() / channels;
-        let target_frames = (rate / 100).max(1) as usize;
-        // Overfill-only correction: drain faster when the producer clock runs ahead.
-        let correction = if available > target_frames * 2 {
-            0.0005
+        // 50 ms target leaves headroom for a full 10–20 ms output block.
+        let target_frames = (rate / 20).max(1) as usize;
+        let base_step = rate as f64 / output_rate as f64;
+        let base_required =
+            (state.phase + base_step * (frames.saturating_sub(1)) as f64).ceil() as usize + 1;
+        // Proportional buffer feedback: under target slows consumption, over target speeds it up.
+        // Skip when there is no headroom; otherwise a small ring would starve itself.
+        let correction = if available > base_required + 8 {
+            let error = (available as f64 - target_frames as f64) / target_frames as f64;
+            (error * 0.0005).clamp(-0.0005, 0.0005)
         } else {
             0.0
         };
-        let step = rate as f64 / output_rate as f64 + correction;
+        self.correction_bits
+            .store((correction as f32).to_bits(), Ordering::Relaxed);
+        let step = (base_step + correction).max(0.0001);
         let required = (state.phase + step * (frames.saturating_sub(1)) as f64).ceil() as usize + 1;
         if available < required {
             return false;
@@ -442,6 +457,29 @@ mod tests {
         assert_eq!(output, vec![0.25, -0.25, 0.5, -0.5]);
         let mut wrong = vec![0.0; 2];
         assert!(!tap.mix_into(&mut wrong, 48_000, 2, 1.0));
+    }
+
+    #[test]
+    fn system_tap_adaptive_lock_is_bidirectional() {
+        let under = SystemTap::new();
+        under.push(&vec![0.0; 1_000], 48_000, 1);
+        let mut output = vec![0.0; 960];
+        assert!(under.mix_into(&mut output, 48_000, 2, 1.0));
+        assert!(
+            under.last_correction() < 0.0,
+            "under={}",
+            under.last_correction()
+        );
+
+        let over = SystemTap::new();
+        over.push(&vec![0.0; 5_000], 48_000, 1);
+        let mut output = vec![0.0; 960];
+        assert!(over.mix_into(&mut output, 48_000, 2, 1.0));
+        assert!(
+            over.last_correction() > 0.0,
+            "over={}",
+            over.last_correction()
+        );
     }
 
     #[test]
