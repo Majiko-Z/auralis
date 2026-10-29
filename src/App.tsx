@@ -73,6 +73,7 @@ function Workspace({ data }: { data: BootstrapPayload }) {
     isDesktopRuntime() && !data.onboardingSeen,
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
   const [globalHotkeysEnabled, setGlobalHotkeysEnabledState] = useState(
     data.globalHotkeysEnabled,
   );
@@ -110,8 +111,13 @@ function Workspace({ data }: { data: BootstrapPayload }) {
   useEffect(() => {
     const title = page === "settings" ? "设置" : pageMeta(page)?.title ?? "概览";
     document.title = `${title} · 聆境 Auralis`;
+    setAnnouncement(`${title}页面已打开`);
     scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [page]);
+
+  useEffect(() => {
+    if (paletteOpen) setAnnouncement("全局搜索已打开，输入素材、分区或页面名称");
+  }, [paletteOpen]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -141,6 +147,9 @@ function Workspace({ data }: { data: BootstrapPayload }) {
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
       <Sidebar page={page} theme={theme.resolved} data={data} onNavigate={navigate} />
       <div className="main-column">
         <Topbar

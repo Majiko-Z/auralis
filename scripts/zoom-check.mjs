@@ -100,6 +100,48 @@ try {
   }
   const skip = await page.evaluate(() => !!document.querySelector("a[href='#main-content'], .skip-link"));
   if (!skip) failures.push("no skip link");
+  const live = await page.evaluate(() => ({
+    exists: !!document.querySelector("[role='status'][aria-live]"),
+    text: document.querySelector("[role='status'][aria-live]")?.textContent?.trim() ?? "",
+    currentNav: document.querySelectorAll("[aria-current='page']").length,
+  }));
+  if (!live.exists || !live.text) failures.push(`aria-live status missing: ${JSON.stringify(live)}`);
+  if (live.currentNav !== 1) failures.push(`aria-current count is ${live.currentNav}`);
+
+  await page.keyboard.press("Control+k");
+  await page.locator(".palette").waitFor();
+  const palette = await page.evaluate(() => {
+    const el = document.querySelector(".palette");
+    const list = document.querySelector(".palette-list");
+    const input = document.querySelector(".palette-input input");
+    const rect = el?.getBoundingClientRect();
+    return {
+      width: rect?.width ?? 0,
+      height: rect?.height ?? 0,
+      top: rect?.top ?? 0,
+      left: rect?.left ?? 0,
+      right: rect?.right ?? 0,
+      bottom: rect?.bottom ?? 0,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      listOverflow: list ? list.scrollWidth > list.clientWidth + 1 : true,
+      inputFocused: document.activeElement === input,
+    };
+  });
+  checks.push({ label: "命令面板", palette });
+  if (
+    palette.right > palette.viewportWidth + 1 ||
+    palette.bottom > palette.viewportHeight + 1 ||
+    palette.left < -1 ||
+    palette.top < -1 ||
+    palette.listOverflow ||
+    !palette.inputFocused
+  ) {
+    failures.push(`命令面板: ${JSON.stringify(palette)}`);
+  }
+  await page.screenshot({ path: path.join(artifacts, "命令面板.png"), fullPage: false });
+  await page.keyboard.press("Escape");
+  await page.locator(".palette").waitFor({ state: "detached" });
 } catch (error) {
   failures.push(error instanceof Error ? error.message : String(error));
 } finally {

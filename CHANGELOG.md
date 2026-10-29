@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-10-29
+
+### Added
+
+- Screen-reader live region announcing page changes and command-palette open.
+- 200% zoom audit now covers the command palette, aria-live status and aria-current navigation.
+- Palette input focus assertion.
+
+
 ## [0.38.0] - 2026-10-29
 
 ### Added
