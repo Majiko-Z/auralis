@@ -52,7 +52,7 @@ export interface AppCaptureStatus {
   gain: number;
   delayMs: number;
   muted: boolean;
-  route: "main" | "voice" | string;
+  route: "main" | "voice" | "both" | string;
   error: string | null;
 }
 

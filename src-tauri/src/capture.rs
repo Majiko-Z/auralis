@@ -154,12 +154,15 @@ pub static SYSTEM_TAP: LazyLock<SystemTap> = LazyLock::new(SystemTap::new);
 pub enum AppBus {
     Main = 1,
     Voice = 2,
+    Both = 3,
 }
 
 impl AppBus {
     pub fn from_name(name: &str) -> Self {
         if name.eq_ignore_ascii_case("main") {
             Self::Main
+        } else if name.eq_ignore_ascii_case("both") {
+            Self::Both
         } else {
             Self::Voice
         }
@@ -169,6 +172,7 @@ impl AppBus {
         match self {
             Self::Main => "main",
             Self::Voice => "voice",
+            Self::Both => "both",
         }
     }
 }
@@ -197,7 +201,10 @@ pub fn app_taps_for(bus: AppBus) -> Vec<Arc<SystemTap>> {
         .lock()
         .map(|taps| {
             taps.iter()
-                .filter(|entry| entry.bus.load(Ordering::SeqCst) == bus as u8)
+                .filter(|entry| {
+                    let route = entry.bus.load(Ordering::SeqCst);
+                    route == bus as u8 || route == AppBus::Both as u8
+                })
                 .map(|entry| entry.tap.clone())
                 .collect()
         })

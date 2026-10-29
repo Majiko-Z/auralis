@@ -8,6 +8,14 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-10-29
+
+### Added
+
+- Per-application dual routing (main + voice) using two independent taps per app.
+- Route selector supports main/voice/both; desktop assertion voice → main → both → voice.
+
+
 ## [0.33.0] - 2026-10-29
 
 ### Added

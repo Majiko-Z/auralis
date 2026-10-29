@@ -49,7 +49,7 @@ pub struct ProcessCapture {
     status: Arc<Mutex<AppCaptureStatus>>,
     muted: Arc<AtomicBool>,
     route: Arc<AtomicU8>,
-    tap: Arc<SystemTap>,
+    taps: [Arc<SystemTap>; 2],
     handle: Option<JoinHandle<()>>,
 }
 
@@ -63,7 +63,7 @@ impl ProcessCapture {
             route: bus.label().to_string(),
             ..Default::default()
         }));
-        let tap = Arc::new(SystemTap::new());
+        let taps = [Arc::new(SystemTap::new()), Arc::new(SystemTap::new())];
         let gain_bits = Arc::new(AtomicU32::new(gain.clamp(0.0, 1.0).to_bits()));
         let muted = Arc::new(AtomicBool::new(false));
         let route = Arc::new(AtomicU8::new(bus as u8));
@@ -74,13 +74,13 @@ impl ProcessCapture {
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let thread_running = running.clone();
         let thread_status = status.clone();
-        let thread_tap = tap.clone();
+        let thread_taps = taps.clone();
         let handle = thread::spawn(move || {
             if let Err(error) = run(
                 pid,
                 control,
                 delay_ms,
-                &thread_tap,
+                &thread_taps,
                 &thread_running,
                 &thread_status,
                 &ready_tx,
@@ -93,13 +93,15 @@ impl ProcessCapture {
         });
         match ready_rx.recv_timeout(Duration::from_secs(3)) {
             Ok(Ok(())) => {
-                register_app_tap(tap.clone(), route.clone());
+                for tap in &taps {
+                    register_app_tap(tap.clone(), route.clone());
+                }
                 Ok(Self {
                     running,
                     status,
                     muted,
                     route,
-                    tap,
+                    taps,
                     handle: Some(handle),
                 })
             }
@@ -132,6 +134,7 @@ impl ProcessCapture {
                 next.muted = self.muted.load(Ordering::SeqCst);
                 next.route = match self.route.load(Ordering::SeqCst) {
                     1 => "main".to_string(),
+                    3 => "both".to_string(),
                     _ => "voice".to_string(),
                 };
                 next
@@ -146,7 +149,9 @@ impl Drop for ProcessCapture {
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
-        unregister_app_tap(&self.tap);
+        for tap in &self.taps {
+            unregister_app_tap(tap);
+        }
     }
 }
 
@@ -154,7 +159,7 @@ fn run(
     pid: u32,
     control: CaptureControl,
     delay_ms: f32,
-    tap: &SystemTap,
+    taps: &[Arc<SystemTap>],
     running: &AtomicBool,
     status: &Mutex<AppCaptureStatus>,
     ready: &mpsc::Sender<Result<(), String>>,
@@ -217,7 +222,9 @@ fn run(
             converted.push(sample * applied_gain);
         }
         if delay_ring.is_empty() {
-            tap.push(&converted, 48_000, 2);
+            for tap in taps {
+                tap.push(&converted, 48_000, 2);
+            }
         } else {
             let mut delayed = Vec::with_capacity(converted.len());
             for sample in &converted {
@@ -226,7 +233,9 @@ fn run(
                 delayed.push(next);
                 delay_cursor = (delay_cursor + 1) % delay_ring.len();
             }
-            tap.push(&delayed, 48_000, 2);
+            for tap in taps {
+                tap.push(&delayed, 48_000, 2);
+            }
         }
         if let Ok(mut status) = status.lock() {
             status.peak = peak.clamp(0.0, 1.0);

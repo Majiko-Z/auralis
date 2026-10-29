@@ -40,7 +40,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
   const [appPid, setAppPid] = useState(0);
   const [appGain, setAppGain] = useState(0.8);
   const [appDelay, setAppDelay] = useState(0);
-  const [appRoute, setAppRoute] = useState<"main" | "voice">("voice");
+  const [appRoute, setAppRoute] = useState<"main" | "voice" | "both">("voice");
   const [appBusy, setAppBusy] = useState(false);
   const capability = data.capabilities.find((item) => item.id === "per-application-capture");
 
@@ -273,11 +273,12 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                   <span>路由</span>
                   <select
                     value={appRoute}
-                    onChange={(event) => setAppRoute(event.target.value as "main" | "voice")}
+                    onChange={(event) => setAppRoute(event.target.value as "main" | "voice" | "both")}
                     disabled={!desktop || appBusy}
                   >
                     <option value="voice">语音输出</option>
                     <option value="main">主输出</option>
+                    <option value="both">双路</option>
                   </select>
                 </label>
               </div>
@@ -328,6 +329,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                       >
                         <option value="voice">语音</option>
                         <option value="main">主输出</option>
+                        <option value="both">双路</option>
                       </select>
                       <button
                         type="button"

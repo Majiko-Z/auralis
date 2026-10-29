@@ -572,6 +572,7 @@ try {
     const muted = await invoke("set_app_capture_mute", { pid: targets[0].pid, muted: true });
     const unmuted = await invoke("set_app_capture_mute", { pid: targets[0].pid, muted: false });
     const routeMain = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "main" });
+    const routeBoth = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "both" });
     const routeVoice = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "voice" });
     const stopped = await invoke("stop_all_app_captures");
     const systemStopped = await invoke("stop_loopback");
@@ -585,6 +586,7 @@ try {
       muted: muted.find((status) => status.pid === targets[0].pid)?.muted,
       unmuted: unmuted.find((status) => status.pid === targets[0].pid)?.muted,
       routeMain: routeMain.find((status) => status.pid === targets[0].pid)?.route,
+      routeBoth: routeBoth.find((status) => status.pid === targets[0].pid)?.route,
       routeVoice: routeVoice.find((status) => status.pid === targets[0].pid)?.route,
       systemRunning: system.running && system.available,
       systemStopped: !systemStopped.running,
@@ -598,6 +600,7 @@ try {
     appCapture.muted !== true ||
     appCapture.unmuted !== false ||
     appCapture.routeMain !== "main" ||
+    appCapture.routeBoth !== "both" ||
     appCapture.routeVoice !== "voice" ||
     !appCapture.systemRunning ||
     !appCapture.systemStopped ||
