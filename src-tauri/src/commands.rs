@@ -511,8 +511,18 @@ pub fn start_app_capture(
     pid: u32,
     gain: f32,
     delay_ms: f32,
+    route: String,
 ) -> Result<Vec<crate::process_wasapi::AppCaptureStatus>, String> {
-    state.start_app_capture(pid, gain, delay_ms)
+    state.start_app_capture(pid, gain, delay_ms, &route)
+}
+
+#[tauri::command]
+pub fn set_app_capture_route(
+    state: State<'_, AppState>,
+    pid: u32,
+    route: String,
+) -> Vec<crate::process_wasapi::AppCaptureStatus> {
+    state.set_app_capture_route(pid, &route)
 }
 
 #[tauri::command]

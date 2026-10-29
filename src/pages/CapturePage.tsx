@@ -11,6 +11,7 @@ import {
   getLoopbackStatus,
   isDesktopRuntime,
   setAppCaptureMute,
+  setAppCaptureRoute,
   startAppCapture,
   startLoopback,
   stopAllAppCaptures,
@@ -39,6 +40,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
   const [appPid, setAppPid] = useState(0);
   const [appGain, setAppGain] = useState(0.8);
   const [appDelay, setAppDelay] = useState(0);
+  const [appRoute, setAppRoute] = useState<"main" | "voice">("voice");
   const [appBusy, setAppBusy] = useState(false);
   const capability = data.capabilities.find((item) => item.id === "per-application-capture");
 
@@ -93,7 +95,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setAppBusy(true);
     setError(null);
     try {
-      setAppCaptures(await startAppCapture(appPid, appGain, appDelay));
+      setAppCaptures(await startAppCapture(appPid, appGain, appDelay, appRoute));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -105,6 +107,17 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setAppBusy(true);
     try {
       setAppCaptures(await setAppCaptureMute(pid, muted));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setAppBusy(false);
+    }
+  }
+
+  async function changeRoute(pid: number, route: string) {
+    setAppBusy(true);
+    try {
+      setAppCaptures(await setAppCaptureRoute(pid, route));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -256,6 +269,17 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                     disabled={!desktop || appBusy}
                   />
                 </label>
+                <label className="app-gain">
+                  <span>路由</span>
+                  <select
+                    value={appRoute}
+                    onChange={(event) => setAppRoute(event.target.value as "main" | "voice")}
+                    disabled={!desktop || appBusy}
+                  >
+                    <option value="voice">语音输出</option>
+                    <option value="main">主输出</option>
+                  </select>
+                </label>
               </div>
               <div className="capture-actions app-actions">
                 <button
@@ -295,6 +319,16 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                           <span style={{ width: `${Math.round(capture.peak * 100)}%` }} />
                         </div>
                       </div>
+                      <select
+                        className="app-route-select"
+                        value={capture.route}
+                        onChange={(event) => void changeRoute(capture.pid, event.target.value)}
+                        disabled={appBusy}
+                        aria-label={`PID ${capture.pid} 路由`}
+                      >
+                        <option value="voice">语音</option>
+                        <option value="main">主输出</option>
+                      </select>
                       <button
                         type="button"
                         className={`app-mute ${capture.muted ? "is-muted" : ""}`}

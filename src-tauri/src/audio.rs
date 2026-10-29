@@ -125,6 +125,7 @@ struct Mixer {
     system_delay_ring: Vec<f32>,
     system_delay_cursor: usize,
     system_scratch: Vec<f32>,
+    app_bus: u8,
 }
 
 impl Mixer {
@@ -145,6 +146,7 @@ impl Mixer {
             system_delay_ring: Vec::new(),
             system_delay_cursor: 0,
             system_scratch: Vec::new(),
+            app_bus: 1,
         }
     }
 
@@ -328,7 +330,12 @@ impl Mixer {
             self.system_scratch = scratch;
         }
 
-        for tap in crate::capture::app_taps() {
+        let bus = if self.app_bus == 1 {
+            crate::capture::AppBus::Main
+        } else {
+            crate::capture::AppBus::Voice
+        };
+        for tap in crate::capture::app_taps_for(bus) {
             tap.mix_into(output, self.output_rate as u32, self.output_channels, 1.0);
         }
 
@@ -371,7 +378,17 @@ pub struct AudioEngine {
 
 impl AudioEngine {
     pub fn start(master_volume: f32, preferred_device: Option<String>) -> Self {
-        let mixer = Arc::new(Mutex::new(Mixer::new(48_000, 2, master_volume)));
+        Self::start_with_bus(master_volume, preferred_device, 1)
+    }
+
+    pub fn start_with_bus(
+        master_volume: f32,
+        preferred_device: Option<String>,
+        app_bus: u8,
+    ) -> Self {
+        let mut mixer_value = Mixer::new(48_000, 2, master_volume);
+        mixer_value.app_bus = app_bus;
+        let mixer = Arc::new(Mutex::new(mixer_value));
         let info = Arc::new(Mutex::new(unavailable_info("正在检测输出设备")));
         let preferred = Arc::new(Mutex::new(preferred_device));
         let control = match Self::start_stream(mixer.clone(), info.clone(), preferred.clone()) {

@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-10-29
+
+### Added
+
+- Per-application route: main output or voice output, exclusive to avoid double-consuming a tap.
+- Separate app-tap lists per output bus; each mixer consumes only its routed taps.
+- App list route selector; desktop assertion for voice → main → voice.
+
+
 ## [0.32.0] - 2026-10-29
 
 ### Added

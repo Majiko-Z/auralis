@@ -145,7 +145,7 @@ impl AppState {
             .and_then(|store| store.system_voice_delay_ms().ok())
             .unwrap_or(0.0);
         let voice = if voice_enabled {
-            let engine = AudioEngine::start(voice_volume, voice_device);
+            let engine = AudioEngine::start_with_bus(voice_volume, voice_device, 2);
             let _ = engine.set_delay_ms(voice_delay);
             let _ = engine.set_system_route(system_route);
             let _ = engine.set_system_gain(if system_muted { 0.0 } else { system_volume });
@@ -488,14 +488,25 @@ impl AppState {
         pid: u32,
         gain: f32,
         delay_ms: f32,
+        route: &str,
     ) -> Result<Vec<AppCaptureStatus>, String> {
         let mut captures = self
             .app_captures
             .lock()
             .map_err(|_| "应用采集状态不可用".to_string())?;
         captures.retain(|capture| capture.status().pid != pid);
-        captures.push(ProcessCapture::start(pid, gain, delay_ms)?);
+        let bus = crate::capture::AppBus::from_name(route);
+        captures.push(ProcessCapture::start(pid, gain, delay_ms, bus)?);
         Ok(captures.iter().map(ProcessCapture::status).collect())
+    }
+
+    pub fn set_app_capture_route(&self, pid: u32, route: &str) -> Vec<AppCaptureStatus> {
+        if let Ok(captures) = self.app_captures.lock() {
+            if let Some(capture) = captures.iter().find(|capture| capture.status().pid == pid) {
+                capture.set_route(crate::capture::AppBus::from_name(route));
+            }
+        }
+        self.app_capture_statuses()
     }
 
     pub fn set_app_capture_mute(&self, pid: u32, muted: bool) -> Vec<AppCaptureStatus> {
@@ -766,7 +777,7 @@ impl AppState {
             .lock()
             .map_err(|_| "语音输出状态不可用".to_string())?;
         *voice = if enabled {
-            let engine = AudioEngine::start(volume, device.map(str::to_string));
+            let engine = AudioEngine::start_with_bus(volume, device.map(str::to_string), 2);
             let _ = engine.set_delay_ms(delay_ms);
             let _ = engine.set_system_route(was_system_route);
             let (gain, muted) = self

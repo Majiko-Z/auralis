@@ -563,6 +563,7 @@ try {
         pid: target.pid,
         gain: index === 0 ? 0.7 : 0.4,
         delayMs: 80,
+        route: "voice",
       });
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
@@ -570,6 +571,8 @@ try {
     const statuses = await invoke("get_app_captures");
     const muted = await invoke("set_app_capture_mute", { pid: targets[0].pid, muted: true });
     const unmuted = await invoke("set_app_capture_mute", { pid: targets[0].pid, muted: false });
+    const routeMain = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "main" });
+    const routeVoice = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "voice" });
     const stopped = await invoke("stop_all_app_captures");
     const systemStopped = await invoke("stop_loopback");
     return {
@@ -581,6 +584,8 @@ try {
       frames: statuses.reduce((sum, status) => sum + status.frames, 0),
       muted: muted.find((status) => status.pid === targets[0].pid)?.muted,
       unmuted: unmuted.find((status) => status.pid === targets[0].pid)?.muted,
+      routeMain: routeMain.find((status) => status.pid === targets[0].pid)?.route,
+      routeVoice: routeVoice.find((status) => status.pid === targets[0].pid)?.route,
       systemRunning: system.running && system.available,
       systemStopped: !systemStopped.running,
       stopped: stopped.length,
@@ -592,6 +597,8 @@ try {
     appCapture.stopped !== 0 ||
     appCapture.muted !== true ||
     appCapture.unmuted !== false ||
+    appCapture.routeMain !== "main" ||
+    appCapture.routeVoice !== "voice" ||
     !appCapture.systemRunning ||
     !appCapture.systemStopped ||
     !appCapture.gains.includes(0.7) ||

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::thread::{self, JoinHandle};
@@ -149,22 +149,59 @@ impl SystemTap {
 }
 
 pub static SYSTEM_TAP: LazyLock<SystemTap> = LazyLock::new(SystemTap::new);
-static APP_TAPS: LazyLock<Mutex<Vec<Arc<SystemTap>>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum AppBus {
+    Main = 1,
+    Voice = 2,
+}
 
-pub fn register_app_tap(tap: Arc<SystemTap>) {
+impl AppBus {
+    pub fn from_name(name: &str) -> Self {
+        if name.eq_ignore_ascii_case("main") {
+            Self::Main
+        } else {
+            Self::Voice
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Main => "main",
+            Self::Voice => "voice",
+        }
+    }
+}
+
+struct AppTapEntry {
+    tap: Arc<SystemTap>,
+    bus: Arc<AtomicU8>,
+}
+
+static APP_TAPS: LazyLock<Mutex<Vec<AppTapEntry>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+pub fn register_app_tap(tap: Arc<SystemTap>, bus: Arc<AtomicU8>) {
     if let Ok(mut taps) = APP_TAPS.lock() {
-        taps.push(tap);
+        taps.push(AppTapEntry { tap, bus });
     }
 }
 
 pub fn unregister_app_tap(tap: &Arc<SystemTap>) {
     if let Ok(mut taps) = APP_TAPS.lock() {
-        taps.retain(|candidate| !Arc::ptr_eq(candidate, tap));
+        taps.retain(|entry| !Arc::ptr_eq(&entry.tap, tap));
     }
 }
 
-pub fn app_taps() -> Vec<Arc<SystemTap>> {
-    APP_TAPS.lock().map(|taps| taps.clone()).unwrap_or_default()
+pub fn app_taps_for(bus: AppBus) -> Vec<Arc<SystemTap>> {
+    APP_TAPS
+        .lock()
+        .map(|taps| {
+            taps.iter()
+                .filter(|entry| entry.bus.load(Ordering::SeqCst) == bus as u8)
+                .map(|entry| entry.tap.clone())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub fn system_tap() -> &'static SystemTap {

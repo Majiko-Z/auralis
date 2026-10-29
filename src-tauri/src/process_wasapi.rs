@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -7,7 +7,7 @@ use std::time::Duration;
 use serde::Serialize;
 use wasapi::{initialize_mta, AudioClient, Direction, SampleType, StreamMode, WaveFormat};
 
-use crate::capture::{register_app_tap, unregister_app_tap, SystemTap};
+use crate::capture::{register_app_tap, unregister_app_tap, AppBus, SystemTap};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +19,7 @@ pub struct AppCaptureStatus {
     pub gain: f32,
     pub delay_ms: f32,
     pub muted: bool,
+    pub route: String,
     pub error: Option<String>,
 }
 
@@ -32,6 +33,7 @@ impl Default for AppCaptureStatus {
             gain: 1.0,
             delay_ms: 0.0,
             muted: false,
+            route: "voice".to_string(),
             error: None,
         }
     }
@@ -46,22 +48,25 @@ pub struct ProcessCapture {
     running: Arc<AtomicBool>,
     status: Arc<Mutex<AppCaptureStatus>>,
     muted: Arc<AtomicBool>,
+    route: Arc<AtomicU8>,
     tap: Arc<SystemTap>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl ProcessCapture {
-    pub fn start(pid: u32, gain: f32, delay_ms: f32) -> Result<Self, String> {
+    pub fn start(pid: u32, gain: f32, delay_ms: f32, bus: AppBus) -> Result<Self, String> {
         let running = Arc::new(AtomicBool::new(true));
         let status = Arc::new(Mutex::new(AppCaptureStatus {
             pid,
             gain: gain.clamp(0.0, 1.0),
             delay_ms: delay_ms.clamp(0.0, 500.0),
+            route: bus.label().to_string(),
             ..Default::default()
         }));
         let tap = Arc::new(SystemTap::new());
         let gain_bits = Arc::new(AtomicU32::new(gain.clamp(0.0, 1.0).to_bits()));
         let muted = Arc::new(AtomicBool::new(false));
+        let route = Arc::new(AtomicU8::new(bus as u8));
         let control = CaptureControl {
             gain: gain_bits,
             muted: muted.clone(),
@@ -88,11 +93,12 @@ impl ProcessCapture {
         });
         match ready_rx.recv_timeout(Duration::from_secs(3)) {
             Ok(Ok(())) => {
-                register_app_tap(tap.clone());
+                register_app_tap(tap.clone(), route.clone());
                 Ok(Self {
                     running,
                     status,
                     muted,
+                    route,
                     tap,
                     handle: Some(handle),
                 })
@@ -109,6 +115,10 @@ impl ProcessCapture {
         }
     }
 
+    pub fn set_route(&self, bus: AppBus) {
+        self.route.store(bus as u8, Ordering::SeqCst);
+    }
+
     pub fn set_muted(&self, muted: bool) {
         self.muted.store(muted, Ordering::SeqCst);
     }
@@ -120,6 +130,10 @@ impl ProcessCapture {
                 let mut next = status.clone();
                 next.running = next.running && self.running.load(Ordering::SeqCst);
                 next.muted = self.muted.load(Ordering::SeqCst);
+                next.route = match self.route.load(Ordering::SeqCst) {
+                    1 => "main".to_string(),
+                    _ => "voice".to_string(),
+                };
                 next
             })
             .unwrap_or_default()
