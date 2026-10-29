@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-10-29
+
+### Added
+
+- M4 200% zoom audit at 720x450 across six primary views.
+- Accessible-name scan for buttons, links, inputs, selects and textareas.
+- `npm run ui:zoom` with screenshot/report artifacts.
+
+
 ## [0.37.0] - 2026-10-29
 
 ### Added
