@@ -70,6 +70,7 @@ pub fn run() {
             commands::get_app_captures,
             commands::start_app_capture,
             commands::stop_app_capture,
+            commands::set_app_capture_mute,
             commands::stop_all_app_captures,
             commands::get_loopback_status,
             commands::start_loopback,

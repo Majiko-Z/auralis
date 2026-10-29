@@ -516,6 +516,15 @@ pub fn start_app_capture(
 }
 
 #[tauri::command]
+pub fn set_app_capture_mute(
+    state: State<'_, AppState>,
+    pid: u32,
+    muted: bool,
+) -> Vec<crate::process_wasapi::AppCaptureStatus> {
+    state.set_app_capture_mute(pid, muted)
+}
+
+#[tauri::command]
 pub fn stop_app_capture(
     state: State<'_, AppState>,
     pid: u32,

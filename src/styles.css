@@ -2434,6 +2434,23 @@ pre,
   background: var(--text);
 }
 
+.app-mute {
+  flex: none;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  cursor: pointer;
+}
+
+.app-mute.is-muted {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
 .icon-button {
   display: grid;
   place-items: center;

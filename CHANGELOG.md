@@ -8,6 +8,14 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-10-29
+
+### Added
+
+- Per-application mute, independent from system-source mute and app gain.
+- App list mute toggle; desktop assertion for mute/unmute.
+
+
 ## [0.31.0] - 2026-10-27
 
 ### Changed

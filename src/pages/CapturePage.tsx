@@ -10,6 +10,7 @@ import {
   getAudioSessions,
   getLoopbackStatus,
   isDesktopRuntime,
+  setAppCaptureMute,
   startAppCapture,
   startLoopback,
   stopAllAppCaptures,
@@ -93,6 +94,17 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setError(null);
     try {
       setAppCaptures(await startAppCapture(appPid, appGain, appDelay));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setAppBusy(false);
+    }
+  }
+
+  async function toggleMute(pid: number, muted: boolean) {
+    setAppBusy(true);
+    try {
+      setAppCaptures(await setAppCaptureMute(pid, muted));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -277,11 +289,21 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                         <small>
                           {capture.frames} FRAMES · PEAK {Math.round(capture.peak * 100)}% · GAIN{" "}
                           {Math.round(capture.gain * 100)}% · DELAY {Math.round(capture.delayMs)} ms
+                          {capture.muted ? " · MUTED" : ""}
                         </small>
                         <div className="mini-meter">
                           <span style={{ width: `${Math.round(capture.peak * 100)}%` }} />
                         </div>
                       </div>
+                      <button
+                        type="button"
+                        className={`app-mute ${capture.muted ? "is-muted" : ""}`}
+                        aria-pressed={capture.muted}
+                        onClick={() => void toggleMute(capture.pid, !capture.muted)}
+                        disabled={appBusy}
+                      >
+                        {capture.muted ? "MUTED" : "MUTE"}
+                      </button>
                       <button
                         type="button"
                         className="icon-button"

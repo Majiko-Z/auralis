@@ -498,6 +498,15 @@ impl AppState {
         Ok(captures.iter().map(ProcessCapture::status).collect())
     }
 
+    pub fn set_app_capture_mute(&self, pid: u32, muted: bool) -> Vec<AppCaptureStatus> {
+        if let Ok(captures) = self.app_captures.lock() {
+            if let Some(capture) = captures.iter().find(|capture| capture.status().pid == pid) {
+                capture.set_muted(muted);
+            }
+        }
+        self.app_capture_statuses()
+    }
+
     pub fn stop_app_capture(&self, pid: u32) -> Vec<AppCaptureStatus> {
         let removed = self.app_captures.lock().ok().and_then(|mut captures| {
             let index = captures

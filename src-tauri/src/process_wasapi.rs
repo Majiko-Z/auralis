@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -18,6 +18,7 @@ pub struct AppCaptureStatus {
     pub frames: u64,
     pub gain: f32,
     pub delay_ms: f32,
+    pub muted: bool,
     pub error: Option<String>,
 }
 
@@ -30,14 +31,21 @@ impl Default for AppCaptureStatus {
             frames: 0,
             gain: 1.0,
             delay_ms: 0.0,
+            muted: false,
             error: None,
         }
     }
 }
 
+struct CaptureControl {
+    gain: Arc<AtomicU32>,
+    muted: Arc<AtomicBool>,
+}
+
 pub struct ProcessCapture {
     running: Arc<AtomicBool>,
     status: Arc<Mutex<AppCaptureStatus>>,
+    muted: Arc<AtomicBool>,
     tap: Arc<SystemTap>,
     handle: Option<JoinHandle<()>>,
 }
@@ -52,6 +60,12 @@ impl ProcessCapture {
             ..Default::default()
         }));
         let tap = Arc::new(SystemTap::new());
+        let gain_bits = Arc::new(AtomicU32::new(gain.clamp(0.0, 1.0).to_bits()));
+        let muted = Arc::new(AtomicBool::new(false));
+        let control = CaptureControl {
+            gain: gain_bits,
+            muted: muted.clone(),
+        };
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let thread_running = running.clone();
         let thread_status = status.clone();
@@ -59,7 +73,7 @@ impl ProcessCapture {
         let handle = thread::spawn(move || {
             if let Err(error) = run(
                 pid,
-                gain,
+                control,
                 delay_ms,
                 &thread_tap,
                 &thread_running,
@@ -78,6 +92,7 @@ impl ProcessCapture {
                 Ok(Self {
                     running,
                     status,
+                    muted,
                     tap,
                     handle: Some(handle),
                 })
@@ -94,12 +109,17 @@ impl ProcessCapture {
         }
     }
 
+    pub fn set_muted(&self, muted: bool) {
+        self.muted.store(muted, Ordering::SeqCst);
+    }
+
     pub fn status(&self) -> AppCaptureStatus {
         self.status
             .lock()
             .map(|status| {
                 let mut next = status.clone();
                 next.running = next.running && self.running.load(Ordering::SeqCst);
+                next.muted = self.muted.load(Ordering::SeqCst);
                 next
             })
             .unwrap_or_default()
@@ -118,7 +138,7 @@ impl Drop for ProcessCapture {
 
 fn run(
     pid: u32,
-    gain: f32,
+    control: CaptureControl,
     delay_ms: f32,
     tap: &SystemTap,
     running: &AtomicBool,
@@ -171,11 +191,16 @@ fn run(
         let samples = frames as usize * 2;
         let bytes = &buffer[..samples * 4];
         let mut peak = 0.0f32;
+        let applied_gain = if control.muted.load(Ordering::SeqCst) {
+            0.0
+        } else {
+            f32::from_bits(control.gain.load(Ordering::SeqCst))
+        };
         let mut converted = Vec::with_capacity(samples);
         for chunk in bytes.chunks_exact(4) {
             let sample = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
             peak = peak.max(sample.abs());
-            converted.push(sample * gain);
+            converted.push(sample * applied_gain);
         }
         if delay_ring.is_empty() {
             tap.push(&converted, 48_000, 2);

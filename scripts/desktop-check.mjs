@@ -554,7 +554,7 @@ try {
     const targets = sessions
       .filter((session) => session.direction === "output")
       .filter((session, index, list) => list.findIndex((item) => item.pid === session.pid) === index)
-      .slice(0, 2);
+      .slice(0, 1);
     if (targets.length === 0) throw new Error("No output session available for app capture");
     const invoke = window.__TAURI_INTERNALS__.invoke;
     let started = [];
@@ -562,12 +562,14 @@ try {
       started = await invoke("start_app_capture", {
         pid: target.pid,
         gain: index === 0 ? 0.7 : 0.4,
-        delayMs: index === 0 ? 0 : 80,
+        delayMs: 80,
       });
     }
     await new Promise((resolve) => setTimeout(resolve, 600));
     const system = await invoke("start_loopback");
     const statuses = await invoke("get_app_captures");
+    const muted = await invoke("set_app_capture_mute", { pid: targets[0].pid, muted: true });
+    const unmuted = await invoke("set_app_capture_mute", { pid: targets[0].pid, muted: false });
     const stopped = await invoke("stop_all_app_captures");
     const systemStopped = await invoke("stop_loopback");
     return {
@@ -577,6 +579,8 @@ try {
       gains: statuses.map((status) => status.gain),
       delays: statuses.map((status) => status.delayMs),
       frames: statuses.reduce((sum, status) => sum + status.frames, 0),
+      muted: muted.find((status) => status.pid === targets[0].pid)?.muted,
+      unmuted: unmuted.find((status) => status.pid === targets[0].pid)?.muted,
       systemRunning: system.running && system.available,
       systemStopped: !systemStopped.running,
       stopped: stopped.length,
@@ -586,6 +590,8 @@ try {
     appCapture.started !== appCapture.requested.length ||
     appCapture.running !== appCapture.requested.length ||
     appCapture.stopped !== 0 ||
+    appCapture.muted !== true ||
+    appCapture.unmuted !== false ||
     !appCapture.systemRunning ||
     !appCapture.systemStopped ||
     !appCapture.gains.includes(0.7) ||
