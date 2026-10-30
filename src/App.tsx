@@ -16,6 +16,7 @@ import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { Icon } from "./components/Icon";
 import { Onboarding } from "./components/Onboarding";
 import { CommandPalette } from "./components/CommandPalette";
+import { AnnouncerProvider } from "./lib/announcer";
 
 type LoadState =
   | { status: "loading" }
@@ -143,7 +144,8 @@ function Workspace({ data }: { data: BootstrapPayload }) {
   const meta = pageMeta(page);
 
   return (
-    <div className="app-shell">
+    <AnnouncerProvider announce={setAnnouncement}>
+      <div className="app-shell">
       <a className="skip-link" href="#main-content">
         跳到主要内容
       </a>
@@ -213,8 +215,9 @@ function Workspace({ data }: { data: BootstrapPayload }) {
           onPlaySound={(id) => void playSound(id).catch(() => undefined)}
         />
       ) : null}
-      {onboarding ? <Onboarding onFinish={finishOnboarding} /> : null}
-    </div>
+        {onboarding ? <Onboarding onFinish={finishOnboarding} /> : null}
+      </div>
+    </AnnouncerProvider>
   );
 }
 

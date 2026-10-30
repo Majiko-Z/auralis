@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-10-30
+
+### Added
+
+- Announcer context feeding media-library and soundboard messages to aria-live.
+- Playback announcement includes the sound title.
+- Import/relocate/assign/remove messages are announced.
+
+
 ## [0.39.0] - 2026-10-29
 
 ### Added

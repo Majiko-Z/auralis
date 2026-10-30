@@ -31,6 +31,7 @@ import { formatUnixDate } from "../lib/format";
 import { importPathsInChunks, type ImportProgress } from "../lib/import";
 import { gridColumns, virtualRange } from "../lib/virtual";
 import { Icon } from "../components/Icon";
+import { useAnnounce } from "../lib/announcer";
 
 const FILTERS = [
   { id: "all", label: "全部" },
@@ -100,6 +101,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const [message, setMessage] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const announce = useAnnounce();
+
+  useEffect(() => {
+    if (message) announce(message);
+  }, [announce, message]);
 
   const selected = useMemo(
     () => library.sounds.find((item) => item.sound.id === selectedId) ?? null,

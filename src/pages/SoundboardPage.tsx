@@ -14,6 +14,7 @@ import {
   stopSound,
 } from "../api";
 import { Icon } from "../components/Icon";
+import { useAnnounce } from "../lib/announcer";
 import type { GlobalHotkeyStatus } from "../hooks/useGlobalHotkeys";
 import { PAD_KEYS } from "../lib/hotkeys";
 
@@ -77,6 +78,11 @@ export function SoundboardPage({
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const announce = useAnnounce();
+
+  useEffect(() => {
+    if (message) announce(message);
+  }, [announce, message]);
 
   const active = useMemo(() => activeMap(playback.voices), [playback.voices]);
   const activeCount = playback.voices.length;
@@ -175,6 +181,7 @@ export function SoundboardPage({
       try {
         const next = await playSound(sound.id);
         setPlayback(next);
+        announce(`正在播放 ${sound.title}`);
       } catch (reason) {
         setMessage(reason instanceof Error ? reason.message : String(reason));
       } finally {
