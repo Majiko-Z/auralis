@@ -17,6 +17,7 @@ pub struct AppPaths {
     pub db_path: PathBuf,
     pub install_meta: PathBuf,
     pub uninstall_meta: PathBuf,
+    pub uninstall_pref: PathBuf,
     pub identifier_dirs: Vec<PathBuf>,
 }
 
@@ -42,6 +43,7 @@ impl AppPaths {
             db_path: data_dir.join("auralis.db"),
             install_meta: meta_dir.join("install.json"),
             uninstall_meta: root.join("uninstall-meta.json"),
+            uninstall_pref: root.join("uninstall-preference.json"),
             identifier_dirs: vec![
                 local_app_data.join("com.auralis.desktop"),
                 roaming_app_data.join("com.auralis.desktop"),
@@ -92,6 +94,21 @@ impl AppPaths {
             }
         }
 
+        failed
+    }
+
+    pub fn clear_transient_state(&self) -> Vec<PathBuf> {
+        let mut failed = Vec::new();
+        for path in [&self.cache_dir, &self.log_dir, &self.webview2_dir] {
+            if path.exists() {
+                remove_with_retry(path, &mut failed);
+            }
+        }
+        for path in &self.identifier_dirs {
+            if path.exists() {
+                remove_with_retry(path, &mut failed);
+            }
+        }
         failed
     }
 

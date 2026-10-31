@@ -114,6 +114,7 @@ pub struct BootstrapPayload {
     pub master_volume: f32,
     pub global_hotkeys_enabled: bool,
     pub onboarding_seen: bool,
+    pub uninstall_keep_data: bool,
     pub voice: VoiceStatus,
 }
 
@@ -146,6 +147,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         master_volume: state.audio.state().master_volume,
         global_hotkeys_enabled: state.global_hotkeys_enabled(),
         onboarding_seen: state.onboarding_seen(),
+        uninstall_keep_data: state.uninstall_keep_data(),
         voice: state.voice_status(),
     }
 }
@@ -158,6 +160,11 @@ pub fn set_theme(state: State<'_, AppState>, theme: String) -> Result<(), String
 #[tauri::command]
 pub fn set_onboarding_seen(state: State<'_, AppState>, seen: bool) -> Result<(), String> {
     state.set_onboarding_seen(seen)
+}
+
+#[tauri::command]
+pub fn set_uninstall_keep_data(state: State<'_, AppState>, keep: bool) -> Result<(), String> {
+    state.set_uninstall_keep_data(keep)
 }
 
 #[tauri::command]

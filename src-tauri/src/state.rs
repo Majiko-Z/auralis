@@ -201,6 +201,28 @@ impl AppState {
         self.with_store(|store| store.set_onboarding_seen(seen))
     }
 
+    pub fn uninstall_keep_data(&self) -> bool {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|storage| {
+                storage
+                    .as_ref()
+                    .and_then(|store| store.uninstall_keep_data().ok())
+            })
+            .unwrap_or(false)
+    }
+
+    pub fn set_uninstall_keep_data(&self, keep: bool) -> Result<(), String> {
+        self.with_store(|store| store.set_uninstall_keep_data(keep))?;
+        let payload = serde_json::json!({ "keepData": keep, "schemaVersion": 1 });
+        let bytes = serde_json::to_vec_pretty(&payload).map_err(|error| error.to_string())?;
+        let temp = self.paths.uninstall_pref.with_extension("json.tmp");
+        std::fs::write(&temp, bytes)
+            .and_then(|_| std::fs::rename(&temp, &self.paths.uninstall_pref))
+            .map_err(|error| format!("写入卸载偏好失败：{error}"))
+    }
+
     pub fn theme(&self) -> String {
         self.storage
             .lock()

@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume } from "../api";
+import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -22,6 +22,8 @@ export function SettingsPage({
   onThemeChange,
 }: SettingsProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [keepData, setKeepData] = useState(data.uninstallKeepData);
+  const [savingKeepData, setSavingKeepData] = useState(false);
   const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
   const [audioInfo, setAudioInfo] = useState<AudioInfo>(data.audio);
   const [selectedOutput, setSelectedOutput] = useState(
@@ -114,6 +116,18 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSavingVoice(false);
+    }
+  }
+
+  async function changeKeepData(next: boolean) {
+    setSavingKeepData(true);
+    try {
+      await setUninstallKeepData(next);
+      setKeepData(next);
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingKeepData(false);
     }
   }
 
@@ -559,7 +573,30 @@ export function SettingsPage({
             </div>
             <div>
               <dt>卸载行为</dt>
-              <dd>删除应用数据；仅保留一个 uninstall-meta.json</dd>
+              <dd>
+                {keepData
+                  ? "保留媒体库、分区、标签与设置；清理缓存/日志"
+                  : "删除应用数据；仅保留一个 uninstall-meta.json"}
+              </dd>
+            </div>
+            <div>
+              <dt>卸载时保留数据</dt>
+              <dd>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={keepData}
+                  aria-label="卸载时保留媒体库与设置"
+                  className={`switch ${keepData ? "is-on" : ""}`}
+                  disabled={browser || savingKeepData}
+                  onClick={() => void changeKeepData(!keepData)}
+                >
+                  <span />
+                </button>
+                <span className="settings-os-note">
+                  {browser ? "浏览器预览不写入卸载偏好" : "默认关闭；开启后重装可继承媒体库与设置"}
+                </span>
+              </dd>
             </div>
             <div>
               <dt>重复安装</dt>

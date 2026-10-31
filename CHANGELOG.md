@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-10-31
+
+### Added
+
+- M5 uninstall data choice: keep media library/settings or clear everything.
+- `uninstall-preference.json` marker written immediately when the setting changes.
+- Cleanup preserves data/meta/backups and removes cache/logs/WebView2 when keep-data is on.
+- Settings install section exposes the switch and explains the behavior.
+
+
 ## [0.40.0] - 2026-10-30
 
 ### Added

@@ -7,7 +7,7 @@
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
 ![状态](https://img.shields.io/badge/status-M2.4%20card%20and%20relocation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.40.0-38E0C0)
+![版本](https://img.shields.io/badge/version-0.41.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
@@ -125,7 +125,7 @@ Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 2
 - NSIS：当前用户安装，不要求管理员权限。
 - MSI：独立的 per-user WiX 模板，安装到 `%LOCALAPPDATA%\Programs\Auralis`。
 - 可选 WebView2 bootstrapper；Windows 10 缺失运行时时由安装器处理。
-- 卸载前调用 `auralis.exe --uninstall-cleanup`，删除 `%LOCALAPPDATA%\Auralis` 下的数据、缓存、日志和 WebView2 profile。
+- 卸载前调用 `auralis.exe --uninstall-cleanup`：默认删除数据、缓存、日志和 WebView2 profile；设置中可开启“卸载时保留数据”。
 - 卸载后最多保留 **一个** `%LOCALAPPDATA%\Auralis\uninstall-meta.json` 元信息文件。
 - 不安装服务或驱动，不修改默认音频设备；用户媒体文件只被引用，不会被删除。
 
@@ -193,6 +193,8 @@ npm run install:smoke
 | [M4 全局搜索交叉审查](docs/38-m4-global-search-cross-review.md) | 前端过滤、上限、分区联动风险 |
 | [M4 200% 缩放与可访问名称 QA](docs/39-qa-m4-zoom-accessibility.md) | 720×450 六页、控件命名、跳转/焦点 |
 | [M4 缩放可访问性交叉审查](docs/40-m4-zoom-accessibility-cross-review.md) | 浮层/真实读屏/400% 未测 |
+| [M5 卸载数据选择 QA](docs/41-qa-m5-uninstall-choice.md) | 保留/清除行为与偏好文件 |
+| [M5 卸载数据选择交叉审查](docs/42-m5-uninstall-choice-cross-review.md) | 无安装器选择页/恢复入口风险 |
 | [M5 SBOM](docs/34-m5-sbom.md) | CycloneDX、组件数与边界 |
 | [M3 应用级采集 QA](docs/35-qa-m3-app-capture.md) | 进程回环、真实采集与边界 |
 | [M3 应用级采集交叉审查](docs/36-m3-app-capture-cross-review.md) | 单应用/共享路由风险 |
@@ -233,7 +235,7 @@ auralis/
 1. M2.5 余项：文件系统监视/自动重定位、重复处理撤销、10k 连续帧率、多级分区/拖拽、视频/FFmpeg。
 2. M3：每应用独立延迟/路由、自适应漂移、高质量抗混叠重采样。
 3. M4：国际化；屏幕阅读器真实走查（NVDA/Narrator）；首启引导浮层缩放审计。
-4. M5：代码签名、自动更新/回滚、Windows 10 真机、SBOM 签名/许可证补全。
+4. M5：代码签名、自动更新/回滚、Windows 10 真机、安装器交互式卸载选择。
 5. M1.1 并行：可重映射热键、每槽裁剪/淡入淡出、100 文件/30 分钟压力测试。
 
 ## 许可

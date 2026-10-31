@@ -25,7 +25,12 @@ pub fn try_run_from_args() -> bool {
 fn run_cleanup() {
     let paths = AppPaths::resolve();
     let install_meta = read_install_meta(&paths.install_meta);
-    let failed = paths.clear_owned_state();
+    let keep_data = read_keep_data(&paths.uninstall_pref);
+    let failed = if keep_data {
+        paths.clear_transient_state()
+    } else {
+        paths.clear_owned_state()
+    };
 
     // Recreate the root only to hold the single retained metadata file.
     if let Err(error) = std::fs::create_dir_all(&paths.root) {
@@ -38,7 +43,8 @@ fn run_cleanup() {
         "installId": install_meta.install_id,
         "version": env!("CARGO_PKG_VERSION"),
         "uninstalledAtUnix": unix_seconds(),
-        "retained": "uninstall-meta.json"
+        "retained": if keep_data { "user-data" } else { "uninstall-meta.json" },
+        "keptUserData": keep_data
     });
 
     match serde_json::to_vec_pretty(&metadata) {
@@ -59,6 +65,14 @@ fn run_cleanup() {
 
     // The installer controls the final exit behavior. Cleanup failures are
     // logged but do not prevent the uninstaller from removing the program.
+}
+
+fn read_keep_data(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|value| value.get("keepData").and_then(|flag| flag.as_bool()))
+        .unwrap_or(false)
 }
 
 fn read_install_meta(path: &Path) -> InstallMeta {

@@ -41,6 +41,7 @@ pub fn run() {
             commands::bootstrap,
             commands::set_theme,
             commands::set_onboarding_seen,
+            commands::set_uninstall_keep_data,
             commands::get_soundboard,
             commands::get_library,
             commands::assign_sound_slot,

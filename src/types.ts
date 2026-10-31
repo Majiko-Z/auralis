@@ -194,6 +194,7 @@ export interface BootstrapPayload {
   globalHotkeysEnabled: boolean;
   voice: VoiceStatus;
   onboardingSeen: boolean;
+  uninstallKeepData: boolean;
   storageReady: boolean;
   storageError: string | null;
   warnings: string[];

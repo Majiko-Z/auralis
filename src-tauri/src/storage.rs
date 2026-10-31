@@ -231,6 +231,22 @@ impl SettingsStore {
         self.set_setting("onboarding_seen", if seen { "true" } else { "false" })
     }
 
+    pub fn uninstall_keep_data(&self) -> Result<bool, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'uninstall_keep_data'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value.as_deref() == Some("true"))
+    }
+
+    pub fn set_uninstall_keep_data(&self, keep: bool) -> Result<(), StorageError> {
+        self.set_setting("uninstall_keep_data", if keep { "true" } else { "false" })
+    }
+
     pub fn theme(&self) -> Result<String, StorageError> {
         let value: Option<String> = self
             .conn

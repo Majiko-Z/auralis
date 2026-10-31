@@ -88,6 +88,7 @@ function browserPreview(): BootstrapPayload {
       audio: browserAudio(),
     },
     onboardingSeen: true,
+    uninstallKeepData: false,
     paths: {
       dataRoot: "浏览器预览不写入本地数据",
       database: "—",
@@ -433,6 +434,11 @@ export async function reconnectAudio(): Promise<AudioInfo> {
     return browserAudio();
   }
   return invoke<AudioInfo>("reconnect_audio");
+}
+
+export async function setUninstallKeepData(keep: boolean): Promise<void> {
+  if (!isTauriRuntime()) return;
+  return invoke<void>("set_uninstall_keep_data", { keep });
 }
 
 export async function setOnboardingSeen(seen: boolean): Promise<void> {
