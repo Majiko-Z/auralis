@@ -8,6 +8,15 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-10-31
+
+### Added
+
+- M5 diagnostics bundle export from Settings.
+- JSON includes version/build, OS, capability gates, paths, install metadata, audio/voice state and last 32 KB of each log.
+- Explicitly excludes audio content and media files; desktop assertion verifies the exported JSON.
+
+
 ## [0.41.0] - 2026-10-31
 
 ### Added

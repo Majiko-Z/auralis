@@ -7,7 +7,7 @@
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
 ![状态](https://img.shields.io/badge/status-M2.4%20card%20and%20relocation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.41.0-38E0C0)
+![版本](https://img.shields.io/badge/version-0.42.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
@@ -44,6 +44,7 @@
 - M4 命令面板：Ctrl+K 搜索导航/主题/停止动作；对话框焦点陷阱。
 - M4 全局搜索：Ctrl+K 同时搜索素材（标题/路径/标签/分区）、分区与页面；素材回车直接播放。
 - M4 200% 缩放审计与 aria-live 播报：页面/命令面板/导入/播放。
+- M5 诊断包：设置页导出本机 JSON，含版本/系统/能力/音频/路径/日志尾部，不含音频。
 - M4 设置页可重看首启引导。
 - M3 系统回环采集与路由：默认输出端点 loopback，可混入语音输出，带独立增益/静音/延迟、反馈保护与线性重采样。
 - 单实例保护：重复启动只聚焦已有窗口，避免多个实例重复注册热键或写数据库。
@@ -195,6 +196,8 @@ npm run install:smoke
 | [M4 缩放可访问性交叉审查](docs/40-m4-zoom-accessibility-cross-review.md) | 浮层/真实读屏/400% 未测 |
 | [M5 卸载数据选择 QA](docs/41-qa-m5-uninstall-choice.md) | 保留/清除行为与偏好文件 |
 | [M5 卸载数据选择交叉审查](docs/42-m5-uninstall-choice-cross-review.md) | 无安装器选择页/恢复入口风险 |
+| [M5 诊断包 QA](docs/43-qa-m5-diagnostics.md) | 导出内容、排除音频与边界 |
+| [M5 诊断包交叉审查](docs/44-m5-diagnostics-cross-review.md) | 脱敏/上传/崩溃收集风险 |
 | [M5 SBOM](docs/34-m5-sbom.md) | CycloneDX、组件数与边界 |
 | [M3 应用级采集 QA](docs/35-qa-m3-app-capture.md) | 进程回环、真实采集与边界 |
 | [M3 应用级采集交叉审查](docs/36-m3-app-capture-cross-review.md) | 单应用/共享路由风险 |

@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
+import { configureVoice, exportDiagnostics, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -24,6 +24,7 @@ export function SettingsPage({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [keepData, setKeepData] = useState(data.uninstallKeepData);
   const [savingKeepData, setSavingKeepData] = useState(false);
+  const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
   const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
   const [audioInfo, setAudioInfo] = useState<AudioInfo>(data.audio);
   const [selectedOutput, setSelectedOutput] = useState(
@@ -116,6 +117,18 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSavingVoice(false);
+    }
+  }
+
+  async function exportDiagnosticsFile() {
+    setExportingDiagnostics(true);
+    setDeviceError(null);
+    try {
+      await exportDiagnostics();
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setExportingDiagnostics(false);
     }
   }
 
@@ -675,6 +688,15 @@ export function SettingsPage({
           <button type="button" className="button button-primary" onClick={copyDiagnostics}>
             <Icon name="copy" size={15} />
             {copyState === "copied" ? "已复制" : "复制诊断信息"}
+          </button>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => void exportDiagnosticsFile()}
+            disabled={browser || exportingDiagnostics}
+          >
+            <Icon name="download" size={15} />
+            {exportingDiagnostics ? "导出中…" : "导出诊断包"}
           </button>
           <button
             type="button"

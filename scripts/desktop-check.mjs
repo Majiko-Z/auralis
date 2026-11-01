@@ -9,7 +9,7 @@
  * the browser-preview fallback.
  */
 import { spawn, execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
@@ -566,12 +566,10 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-device-usage.png"), fullPage: false });
 
-  const appCapture = await page.evaluate(async (sessions) => {
-    const targets = sessions
-      .filter((session) => session.direction === "output")
-      .filter((session, index, list) => list.findIndex((item) => item.pid === session.pid) === index)
-      .slice(0, 1);
-    if (targets.length === 0) throw new Error("No output session available for app capture");
+  const appCapture = await page.evaluate(async (selfPid) => {
+    // Use the app's own process: always alive and capturable, unlike an
+    // arbitrary inactive game session that can make process-loopback startup slow.
+    const targets = [{ pid: selfPid, processName: "auralis.exe" }];
     const invoke = window.__TAURI_INTERNALS__.invoke;
     let started = [];
     for (const [index, target] of targets.entries()) {
@@ -608,7 +606,7 @@ try {
       systemStopped: !systemStopped.running,
       stopped: stopped.length,
     };
-  }, audioSessions);
+  }, app.pid);
   if (
     appCapture.started !== appCapture.requested.length ||
     appCapture.running !== appCapture.requested.length ||
@@ -654,6 +652,23 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-devices.png"), fullPage: false });
 
+  const diagnosticsPath = path.join(artifacts, "diagnostics-test.json");
+  const exportedDiagnostics = await page.evaluate(async (target) => {
+    return window.__TAURI_INTERNALS__.invoke("export_diagnostics", { path: target });
+  }, diagnosticsPath);
+  const diagnostics = JSON.parse(readFileSync(diagnosticsPath, "utf8"));
+  if (
+    exportedDiagnostics !== diagnosticsPath ||
+    diagnostics.product !== "Auralis" ||
+    diagnostics.diagnosticsSchemaVersion !== 1 ||
+    !diagnostics.appVersion ||
+    !diagnostics.audio ||
+    !Array.isArray(diagnostics.logs) ||
+    JSON.stringify(diagnostics).includes("data:audio")
+  ) {
+    throw new Error(`Diagnostics export failed: ${JSON.stringify(diagnostics).slice(0, 500)}`);
+  }
+
   const result = {
     generatedAt: new Date().toISOString(),
     exe,
@@ -666,6 +681,7 @@ try {
     desktopFallbackDetected: boot.bodyText.includes("浏览器预览"),
     audioImported: importResult.imported,
     globalSearch,
+    diagnosticsPath: exportedDiagnostics,
     audioPlaybackVoices: playback.voices.length,
     audioDevice: playback.audioAvailable,
     soundboardScrollTop: boardHeader.scrollTop,

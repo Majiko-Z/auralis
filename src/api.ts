@@ -436,6 +436,11 @@ export async function reconnectAudio(): Promise<AudioInfo> {
   return invoke<AudioInfo>("reconnect_audio");
 }
 
+export async function exportDiagnostics(path?: string): Promise<string> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持导出诊断包");
+  return invoke<string>("export_diagnostics", { path: path ?? null });
+}
+
 export async function setUninstallKeepData(keep: boolean): Promise<void> {
   if (!isTauriRuntime()) return;
   return invoke<void>("set_uninstall_keep_data", { keep });

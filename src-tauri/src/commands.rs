@@ -163,6 +163,14 @@ pub fn set_onboarding_seen(state: State<'_, AppState>, seen: bool) -> Result<(),
 }
 
 #[tauri::command]
+pub fn export_diagnostics(
+    state: State<'_, AppState>,
+    path: Option<String>,
+) -> Result<String, String> {
+    crate::diagnostics::export(&state, path)
+}
+
+#[tauri::command]
 pub fn set_uninstall_keep_data(state: State<'_, AppState>, keep: bool) -> Result<(), String> {
     state.set_uninstall_keep_data(keep)
 }

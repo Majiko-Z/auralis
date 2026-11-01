@@ -2,6 +2,7 @@ mod audio;
 mod capture;
 pub mod cleanup;
 mod commands;
+mod diagnostics;
 mod occupancy;
 mod paths;
 mod platform;
@@ -42,6 +43,7 @@ pub fn run() {
             commands::set_theme,
             commands::set_onboarding_seen,
             commands::set_uninstall_keep_data,
+            commands::export_diagnostics,
             commands::get_soundboard,
             commands::get_library,
             commands::assign_sound_slot,
