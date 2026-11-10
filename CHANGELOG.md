@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-11-10
+
+### Added
+
+- Bundle the Chinese beginner guide PDF with MSI/NSIS installers.
+- Topbar and Settings buttons open the guide with the system PDF viewer.
+- `user_guide_path` command for deterministic resource verification.
+- Desktop assertion checks the bundled PDF signature; install smoke checks the PDF lands in the install directory.
+
+
 ## [0.42.0] - 2026-10-31
 
 ### Added

@@ -652,6 +652,17 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-devices.png"), fullPage: false });
 
+  const guidePath = await page.evaluate(async () => {
+    return window.__TAURI_INTERNALS__.invoke("user_guide_path");
+  });
+  const guideBytes = readFileSync(guidePath);
+  if (
+    guideBytes.length < 100_000 ||
+    guideBytes[0] !== 0x25 || guideBytes[1] !== 0x50 || guideBytes[2] !== 0x44 || guideBytes[3] !== 0x46
+  ) {
+    throw new Error(`Bundled user guide is missing or not a PDF: ${guidePath}`);
+  }
+
   const diagnosticsPath = path.join(artifacts, "diagnostics-test.json");
   const exportedDiagnostics = await page.evaluate(async (target) => {
     return window.__TAURI_INTERNALS__.invoke("export_diagnostics", { path: target });
@@ -682,6 +693,7 @@ try {
     audioImported: importResult.imported,
     globalSearch,
     diagnosticsPath: exportedDiagnostics,
+    guidePath,
     audioPlaybackVoices: playback.voices.length,
     audioDevice: playback.audioAvailable,
     soundboardScrollTop: boardHeader.scrollTop,

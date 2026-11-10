@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, exportDiagnostics, getAudioDevices, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
+import { configureVoice, exportDiagnostics, getAudioDevices, openUserGuide, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -117,6 +117,15 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSavingVoice(false);
+    }
+  }
+
+  async function openGuide() {
+    setDeviceError(null);
+    try {
+      await openUserGuide();
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
     }
   }
 
@@ -688,6 +697,15 @@ export function SettingsPage({
           <button type="button" className="button button-primary" onClick={copyDiagnostics}>
             <Icon name="copy" size={15} />
             {copyState === "copied" ? "已复制" : "复制诊断信息"}
+          </button>
+          <button
+            type="button"
+            className="button button-ghost"
+            onClick={() => void openGuide()}
+            disabled={browser}
+          >
+            <Icon name="info" size={15} />
+            打开新手指南
           </button>
           <button
             type="button"

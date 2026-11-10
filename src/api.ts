@@ -436,6 +436,16 @@ export async function reconnectAudio(): Promise<AudioInfo> {
   return invoke<AudioInfo>("reconnect_audio");
 }
 
+export async function openUserGuide(): Promise<string> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持打开内置指南");
+  return invoke<string>("open_user_guide");
+}
+
+export async function userGuidePath(): Promise<string> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持内置指南");
+  return invoke<string>("user_guide_path");
+}
+
 export async function exportDiagnostics(path?: string): Promise<string> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不支持导出诊断包");
   return invoke<string>("export_diagnostics", { path: path ?? null });

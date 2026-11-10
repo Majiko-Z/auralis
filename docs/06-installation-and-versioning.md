@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v0.42（M5 诊断包） |
+| 文档版本 | v0.43（M5 内置指南） |
 | 日期 | 2026-10-26 |
 | 状态 | 已验证（MSI/NSIS 各两轮） |
 | 关联 | [Windows 兼容性](05-windows-compatibility.md) · [架构](02-architecture.md) · [里程碑](04-roadmap.md) |

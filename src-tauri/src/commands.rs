@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use tauri::State;
+use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::audio::{
@@ -168,6 +168,16 @@ pub fn export_diagnostics(
     path: Option<String>,
 ) -> Result<String, String> {
     crate::diagnostics::export(&state, path)
+}
+
+#[tauri::command]
+pub fn open_user_guide(app: AppHandle) -> Result<String, String> {
+    crate::guide::open(&app)
+}
+
+#[tauri::command]
+pub fn user_guide_path(app: AppHandle) -> Result<String, String> {
+    crate::guide::resolve(&app).map(|path| path.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
