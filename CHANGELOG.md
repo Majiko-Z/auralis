@@ -8,6 +8,17 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-11-26
+
+### Added
+
+- Bundle the official VB-CABLE Driver Pack 46 AS IS, unmodified.
+- Settings virtual-audio panel detects CABLE devices and launches the official setup with UAC.
+- VB-Audio attribution, donationware notice and official page link.
+- Official installer is extracted and run as a separate user-triggered step; it is not silently installed.
+- Updated beginner guide for the bundled VB-CABLE flow.
+
+
 ## [0.43.0] - 2026-11-10
 
 ### Added

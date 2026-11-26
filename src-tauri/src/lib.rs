@@ -10,6 +10,7 @@ mod platform;
 mod process_wasapi;
 mod state;
 mod storage;
+mod vb_cable;
 
 use paths::AppPaths;
 use state::AppState;
@@ -47,6 +48,8 @@ pub fn run() {
             commands::export_diagnostics,
             commands::open_user_guide,
             commands::user_guide_path,
+            commands::install_vb_cable,
+            commands::open_vb_cable_page,
             commands::get_soundboard,
             commands::get_library,
             commands::assign_sound_slot,

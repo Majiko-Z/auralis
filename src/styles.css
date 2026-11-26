@@ -1611,6 +1611,57 @@ pre,
   line-height: 1.55;
 }
 
+.vb-cable-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.button.vb-cable-install {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 8px;
+}
+
+.vb-cable-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
+.vb-cable-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.vb-cable-link:hover {
+  color: var(--text);
+}
+
+.vb-cable-attribution {
+  color: var(--faint);
+  font-size: 7px !important;
+  line-height: 1.5 !important;
+}
+
+.vb-cable-notice {
+  color: var(--text-soft);
+  font-size: 7.5px !important;
+  line-height: 1.5 !important;
+}
+
 .settings-os {
   display: flex;
   flex-direction: column;

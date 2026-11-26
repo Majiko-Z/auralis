@@ -4,7 +4,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, exportDiagnostics, getAudioDevices, openUserGuide, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
+import { configureVoice, exportDiagnostics, getAudioDevices, installVbCable, openUserGuide, openVbCablePage, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -25,6 +25,8 @@ export function SettingsPage({
   const [keepData, setKeepData] = useState(data.uninstallKeepData);
   const [savingKeepData, setSavingKeepData] = useState(false);
   const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
+  const [installingVbCable, setInstallingVbCable] = useState(false);
+  const [vbCableNotice, setVbCableNotice] = useState<string | null>(null);
   const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
   const [audioInfo, setAudioInfo] = useState<AudioInfo>(data.audio);
   const [selectedOutput, setSelectedOutput] = useState(
@@ -51,6 +53,9 @@ export function SettingsPage({
     Boolean(voice.enabled && voice.audio.available) &&
     voiceDeviceIsVirtual &&
     Boolean(virtualInput);
+  const hasVbCable = [...devices.outputs, ...devices.inputs].some((device) =>
+    /VB-Audio Virtual Cable|^CABLE (Input|Output)/i.test(device.name),
+  );
 
   useEffect(() => {
     if (browser) return;
@@ -117,6 +122,20 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setSavingVoice(false);
+    }
+  }
+
+  async function installVirtualCable() {
+    setInstallingVbCable(true);
+    setVbCableNotice(null);
+    setDeviceError(null);
+    try {
+      const message = await installVbCable();
+      setVbCableNotice(message);
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setInstallingVbCable(false);
     }
   }
 
@@ -539,8 +558,41 @@ export function SettingsPage({
                   ? `在 Discord/游戏/会议中选择“${virtualInput?.name}”作为麦克风；语音输出正在送往“${voice.device}”。`
                   : virtualOutput && virtualInput
                     ? `把语音输出设为“${virtualOutput.name}”，再到应用里选择“${virtualInput.name}”作为麦克风。`
-                    : "安装 VB-Audio Cable / VoiceMeeter 后可把 Auralis 输出作为麦克风输入；M3 只做检测与引导，不自动安装驱动。"}
+                    : hasVbCable
+                      ? "检测到 VB-CABLE，但语音链路还未就绪。请把语音输出设为 CABLE Input，并在目标应用选择 CABLE Output。"
+                      : "安装官方 VB-CABLE 后，Auralis 的语音输出就能作为目标应用的麦克风输入。"}
             </span>
+            <div className="vb-cable-actions">
+              {!hasVbCable ? (
+                <button
+                  type="button"
+                  className="button button-primary vb-cable-install"
+                  onClick={() => void installVirtualCable()}
+                  disabled={browser || installingVbCable}
+                >
+                  <Icon name="download" size={13} />
+                  {installingVbCable ? "正在启动安装…" : "安装 VB-CABLE"}
+                </button>
+              ) : (
+                <span className="vb-cable-installed">
+                  <Icon name="check" size={12} /> 已安装
+                </span>
+              )}
+              <button
+                type="button"
+                className="vb-cable-link"
+                onClick={() => void openVbCablePage().catch((reason) => setDeviceError(reason instanceof Error ? reason.message : String(reason)))}
+                disabled={browser}
+              >
+                官方页面 / 捐赠
+              </button>
+            </div>
+            <span className="vb-cable-attribution">
+              VB-CABLE by VB-Audio · Donationware · vb-cable.com · 安装需要管理员权限并重启
+            </span>
+            {vbCableNotice ? (
+              <span className="vb-cable-notice" role="status">{vbCableNotice}</span>
+            ) : null}
           </div>
         </div>
         {deviceError ? <p className="inline-error">{deviceError}</p> : null}

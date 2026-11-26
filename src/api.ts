@@ -436,6 +436,16 @@ export async function reconnectAudio(): Promise<AudioInfo> {
   return invoke<AudioInfo>("reconnect_audio");
 }
 
+export async function installVbCable(): Promise<string> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持安装虚拟音频设备");
+  return invoke<string>("install_vb_cable");
+}
+
+export async function openVbCablePage(): Promise<void> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不支持打开 VB-CABLE 页面");
+  return invoke<void>("open_vb_cable_page");
+}
+
 export async function openUserGuide(): Promise<string> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不支持打开内置指南");
   return invoke<string>("open_user_guide");

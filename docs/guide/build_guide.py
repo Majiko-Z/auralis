@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.43.0")
+    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.44.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -343,7 +343,7 @@ set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = p.add_run("版本 0.43.0  ·  2026-11-10")
+run = p.add_run("版本 0.44.0  ·  2026-11-10")
 set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 page_break(doc)
@@ -361,7 +361,7 @@ table(
     doc,
     ["你想做什么", "是否支持", "前提"],
     [
-        ("音效板 / 系统声 / 应用 A 的声音 → 应用 B", "✅ 可以", "安装 VB-CABLE；Auralis 语音输出选 CABLE Input；应用 B 麦克风选 CABLE Output"),
+        ("音效板 / 系统声 / 应用 A 的声音 → 应用 B", "✅ 可以", "设置页一键安装 VB-CABLE；Auralis 语音输出选 CABLE Input；应用 B 麦克风选 CABLE Output"),
         ("在 Auralis 里直接选择“目标应用”作为输出", "❌ 不可以", "Auralis 只输出到音频设备，不向进程注入"),
         ("应用 A → 应用 B，且不使用虚拟音频设备", "❌ 不可以", "Windows 没有通用的进程间音频直连；必须经过虚拟设备"),
         ("应用 A 正常播放，同时复制一份给应用 B", "✅ 可以", "应用 A 继续播放；Auralis 采集 A 并路由到语音输出"),
@@ -391,7 +391,7 @@ body(
 )
 
 numbered(doc, 1, "安装 Auralis：双击 MSI 或 setup.exe，当前用户安装，不需要管理员权限，不安装驱动或服务。")
-numbered(doc, 2, "安装 VB-CABLE：从 VB-Audio 官网下载，解压后以管理员身份运行 VBCABLE_Setup_x64.exe，重启电脑。")
+numbered(doc, 2, "设置 → 虚拟音频设备 → 安装 VB-CABLE；在 UAC 中允许，安装完成后重启电脑。安装包已内置官方 VB-CABLE。")
 numbered(doc, 3, "打开 Auralis → 设置 → 音频输出：主输出选你的耳机/扬声器；“语音输出”选 CABLE Input。")
 numbered(doc, 4, "打开“启用语音输出”，并确认“音效板发送到语音输出”为开启。建议语音延迟先设 80 ms。")
 numbered(doc, 5, "打开目标应用（Discord / OBS / Zoom / 游戏语音）→ 麦克风选 CABLE Output；播放一个音效，观察目标应用麦克风电平。")
@@ -680,7 +680,7 @@ page_break(doc)
 # Page 12: limitations & checklist
 heading(doc, "能力边界与最后检查清单", 1)
 heading(doc, "当前不提供", 2)
-bullet(doc, "不内置虚拟音频驱动；需要自行安装 VB-CABLE / VoiceMeeter。")
+bullet(doc, "内置官方 VB-CABLE 安装器，但驱动安装需要 UAC 与重启；专业部署需 VB-Audio 许可。")
 bullet(doc, "不能直接选择“目标应用”作为输出，也不能绕过虚拟设备做进程间注入。")
 bullet(doc, "只有一个语音输出；不能把不同应用同时送到不同目标。")
 bullet(doc, "不提供麦克风直通、录音到文件、变声、AI 降噪。")

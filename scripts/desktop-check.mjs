@@ -652,6 +652,19 @@ try {
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-devices.png"), fullPage: false });
 
+  await page.locator(".nav-item").filter({ hasText: "设置" }).click();
+  await page.locator(".settings-page").waitFor();
+  await page.locator(".vb-cable-actions").waitFor();
+  await page.locator(".virtual-cable-status").scrollIntoViewIfNeeded();
+  const vbCableUi = await page.evaluate(() => ({
+    text: document.querySelector(".vb-cable-actions")?.textContent ?? "",
+    attribution: document.querySelector(".vb-cable-attribution")?.textContent ?? "",
+  }));
+  await page.screenshot({ path: path.join(artifacts, "desktop-vb-cable.png"), fullPage: false });
+  if (!vbCableUi.text.includes("VB-CABLE") || !vbCableUi.attribution.includes("vb-cable.com")) {
+    throw new Error(`VB-CABLE settings panel missing: ${JSON.stringify(vbCableUi)}`);
+  }
+
   const guidePath = await page.evaluate(async () => {
     return window.__TAURI_INTERNALS__.invoke("user_guide_path");
   });
@@ -694,6 +707,7 @@ try {
     globalSearch,
     diagnosticsPath: exportedDiagnostics,
     guidePath,
+    vbCableUi,
     audioPlaybackVoices: playback.voices.length,
     audioDevice: playback.audioAvailable,
     soundboardScrollTop: boardHeader.scrollTop,

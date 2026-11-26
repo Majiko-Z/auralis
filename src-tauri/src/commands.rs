@@ -181,6 +181,16 @@ pub fn user_guide_path(app: AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
+pub fn install_vb_cable(app: AppHandle) -> Result<String, String> {
+    crate::vb_cable::install(&app)
+}
+
+#[tauri::command]
+pub fn open_vb_cable_page() -> Result<(), String> {
+    crate::vb_cable::open_download_page()
+}
+
+#[tauri::command]
 pub fn set_uninstall_keep_data(state: State<'_, AppState>, keep: bool) -> Result<(), String> {
     state.set_uninstall_keep_data(keep)
 }
