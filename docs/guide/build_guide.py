@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.44.0")
+    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.45.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -343,7 +343,7 @@ set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = p.add_run("版本 0.44.0  ·  2026-11-10")
+run = p.add_run("版本 0.45.0  ·  2026-11-10")
 set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 page_break(doc)
@@ -456,6 +456,9 @@ bullet(doc, "点击槽位立即播放；再次点击同一槽位会重新触发�
 bullet(doc, "槽位右下角显示素材时长与占用状态；缺失文件会标为“缺失”，不能播放。")
 bullet(doc, "主音量控制所有槽位；单个槽位的播放不受其他槽位影响，可叠加。")
 bullet(doc, "“停止全部”立即清空当前播放；退出应用也会停止所有声音。")
+bullet(doc, "音效板新增 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首；队列按槽位顺序。")
+bullet(doc, "“连续播放”默认关闭；开启后当前曲目结束会自动播放下一个占用槽位。")
+bullet(doc, "单曲不再限制 5 分钟；解码内存上限 512 MB（约 20–25 分钟立体声）。")
 
 page_break(doc)
 

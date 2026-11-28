@@ -505,6 +505,37 @@ async fn play_record(
 }
 
 #[tauri::command]
+pub fn pause_sound(state: State<'_, AppState>, id: String) -> Result<PlaybackState, String> {
+    let next = state.audio.pause_sound(&id)?;
+    if let Some(voice) = state.voice_engine() {
+        let _ = voice.pause_sound(&id);
+    }
+    Ok(next)
+}
+
+#[tauri::command]
+pub fn resume_sound(state: State<'_, AppState>, id: String) -> Result<PlaybackState, String> {
+    let next = state.audio.resume_sound(&id)?;
+    if let Some(voice) = state.voice_engine() {
+        let _ = voice.resume_sound(&id);
+    }
+    Ok(next)
+}
+
+#[tauri::command]
+pub fn seek_sound(
+    state: State<'_, AppState>,
+    id: String,
+    seconds: f64,
+) -> Result<PlaybackState, String> {
+    let next = state.audio.seek_sound(&id, seconds)?;
+    if let Some(voice) = state.voice_engine() {
+        let _ = voice.seek_sound(&id, seconds);
+    }
+    Ok(next)
+}
+
+#[tauri::command]
 pub fn stop_sound(state: State<'_, AppState>, id: String) -> Result<PlaybackState, String> {
     state.audio.stop_sound(&id)?;
     if let Some(voice) = state.voice_engine() {

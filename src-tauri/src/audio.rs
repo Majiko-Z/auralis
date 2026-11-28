@@ -20,7 +20,7 @@ use symphonia::default::{get_codecs, get_probe};
 const MAX_VOICES: usize = 32;
 const MAX_CACHED_SOUNDS: usize = 16;
 const PEAK_BARS: usize = 48;
-const MAX_DURATION_SECONDS: f64 = 60.0 * 5.0;
+const MAX_DECODED_BYTES: usize = 512 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -55,8 +55,8 @@ pub enum AudioError {
     Io(String),
     #[error("音频解码失败：{0}")]
     Decode(String),
-    #[error("音频文件超过 5 分钟上限")]
-    TooLong,
+    #[error("音频解码后超过 512 MB 内存上限")]
+    TooLarge,
     #[error("音效尚未载入")]
     NotLoaded,
 }
@@ -92,6 +92,7 @@ pub struct ActiveVoice {
     pub sound_id: String,
     pub position_seconds: f64,
     pub duration_seconds: f64,
+    pub paused: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -107,6 +108,7 @@ struct Voice {
     sound_id: String,
     position: f64,
     gain: f32,
+    paused: bool,
 }
 
 struct Mixer {
@@ -210,6 +212,7 @@ impl Mixer {
             sound_id: id.to_string(),
             position: 0.0,
             gain: 1.0,
+            paused: false,
         });
         self.prune_cache();
         Ok(())
@@ -217,6 +220,36 @@ impl Mixer {
 
     fn stop(&mut self, id: &str) {
         self.voices.retain(|voice| voice.sound_id != id);
+    }
+
+    fn pause(&mut self, id: &str) {
+        for voice in &mut self.voices {
+            if voice.sound_id == id {
+                voice.paused = true;
+            }
+        }
+    }
+
+    fn resume(&mut self, id: &str) {
+        for voice in &mut self.voices {
+            if voice.sound_id == id {
+                voice.paused = false;
+            }
+        }
+    }
+
+    fn seek(&mut self, id: &str, seconds: f64) {
+        let position = seconds.max(0.0);
+        for voice in &mut self.voices {
+            if voice.sound_id != id {
+                continue;
+            }
+            let Some(sound) = self.sounds.get(id) else {
+                continue;
+            };
+            let frames = (position * sound.sample_rate.max(1) as f64).min(sound.frames as f64);
+            voice.position = frames;
+        }
     }
 
     fn stop_all(&mut self) {
@@ -257,6 +290,9 @@ impl Mixer {
         }
 
         for voice in &mut self.voices {
+            if voice.paused {
+                continue;
+            }
             let Some(sound) = self.sounds.get(&voice.sound_id) else {
                 continue;
             };
@@ -623,6 +659,36 @@ impl AudioEngine {
         Ok(mixer.snapshot(self.info()))
     }
 
+    pub fn pause_sound(&self, id: &str) -> Result<PlaybackState, String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.pause(id);
+        Ok(mixer.snapshot(self.info()))
+    }
+
+    pub fn resume_sound(&self, id: &str) -> Result<PlaybackState, String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.resume(id);
+        Ok(mixer.snapshot(self.info()))
+    }
+
+    pub fn seek_sound(&self, id: &str, seconds: f64) -> Result<PlaybackState, String> {
+        let mut mixer = self
+            .inner
+            .mixer
+            .lock()
+            .map_err(|_| "音频混音器不可用".to_string())?;
+        mixer.seek(id, seconds);
+        Ok(mixer.snapshot(self.info()))
+    }
+
     pub fn stop_all(&self) -> Result<PlaybackState, String> {
         let mut mixer = self
             .inner
@@ -777,6 +843,7 @@ impl Mixer {
                         sound_id: voice.sound_id.clone(),
                         position_seconds: voice.position / sound.sample_rate.max(1) as f64,
                         duration_seconds: sound.duration_seconds(),
+                        paused: voice.paused,
                     })
                 })
                 .collect(),
@@ -969,9 +1036,8 @@ pub fn decode_file(path: &Path) -> Result<DecodedSound, AudioError> {
                 samples.push((left + right) * 0.5);
             }
         }
-        let frames = samples.len() / output_channels.max(1);
-        if frames as f64 / sample_rate.max(1) as f64 > MAX_DURATION_SECONDS {
-            return Err(AudioError::TooLong);
+        if samples.len().saturating_mul(4) > MAX_DECODED_BYTES {
+            return Err(AudioError::TooLarge);
         }
     }
 
@@ -1086,6 +1152,21 @@ mod tests {
         assert!((decoded.duration_ms - 100).abs() <= 2);
         assert_eq!(decoded.peaks.len(), 48);
         assert!(decoded.peaks.iter().any(|peak| *peak > 0.1));
+    }
+
+    #[test]
+    fn decodes_audio_longer_than_five_minutes() {
+        let path = std::env::temp_dir().join(format!(
+            "auralis-long-audio-test-{}-{}.wav",
+            std::process::id(),
+            uuid::Uuid::new_v4()
+        ));
+        // 8 kHz mono keeps the fixture small while exceeding the old 5 minute cap.
+        write_test_wav(&path, 8_000, 1, 8_000 * 360);
+        let decoded = decode_file(&path).expect("decode long audio");
+        let _ = std::fs::remove_file(&path);
+        assert!(decoded.duration_ms >= 359_000);
+        assert_eq!(decoded.sound.sample_rate, 8_000);
     }
 
     #[test]

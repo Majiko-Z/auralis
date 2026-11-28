@@ -7,7 +7,7 @@
 **Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
 
 ![状态](https://img.shields.io/badge/status-M2.4%20card%20and%20relocation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.44.0-38E0C0)
+![版本](https://img.shields.io/badge/version-0.45.0-38E0C0)
 ![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
 
 ## 当前进度
@@ -47,6 +47,7 @@
 - M5 诊断包：设置页导出本机 JSON，含版本/系统/能力/音频/路径/日志尾部，不含音频。
 - M5 内置新手指南：PDF 随安装包编译，顶栏 `i` / 设置页按钮用系统 PDF 阅读器打开。
 - M5 内置 VB-CABLE：官方 Pack46 原样随安装包；设置页检测并提权启动官方安装器，附捐赠声明。
+- 0.45 音效板传输控制：拖动进度、暂停/继续、上一首/下一首、连续播放；移除 5 分钟硬上限。
 - M4 设置页可重看首启引导。
 - M3 系统回环采集与路由：默认输出端点 loopback，可混入语音输出，带独立增益/静音/延迟、反馈保护与线性重采样。
 - 单实例保护：重复启动只聚焦已有窗口，避免多个实例重复注册热键或写数据库。
@@ -204,6 +205,8 @@ npm run install:smoke
 | [M5 内置指南交叉审查](docs/46-m5-bundled-guide-cross-review.md) | 阅读器/版本同步/安装包体积 |
 | [M5 内置 VB-CABLE QA](docs/47-qa-m5-vb-cable.md) | 官方包校验、检测、UAC 与许可 |
 | [M5 内置 VB-CABLE 交叉审查](docs/48-m5-vb-cable-cross-review.md) | 驱动安装/杀毒/卸载风险 |
+| [音效板播放控制 QA](docs/49-qa-m5-soundboard-transport.md) | 进度/暂停/队列/时长 |
+| [音效板播放控制交叉审查](docs/50-m5-transport-cross-review.md) | 多路/结束行为/超长音频 |
 | [M5 SBOM](docs/34-m5-sbom.md) | CycloneDX、组件数与边界 |
 | [M3 应用级采集 QA](docs/35-qa-m3-app-capture.md) | 进程回环、真实采集与边界 |
 | [M3 应用级采集交叉审查](docs/36-m3-app-capture-cross-review.md) | 单应用/共享路由风险 |

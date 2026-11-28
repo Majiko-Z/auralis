@@ -6,9 +6,12 @@ import {
   getSoundboard,
   importAudio,
   isDesktopRuntime,
+  pauseSound,
   pickAudioFiles,
   playSound,
   reconnectAudio,
+  resumeSound,
+  seekSound,
   setMasterVolume,
   stopAll,
   stopSound,
@@ -78,6 +81,10 @@ export function SoundboardPage({
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [autoNext, setAutoNext] = useState(false);
+  const endedRef = useRef(false);
+  const advancingRef = useRef(false);
   const announce = useAnnounce();
 
   useEffect(() => {
@@ -86,6 +93,17 @@ export function SoundboardPage({
 
   const active = useMemo(() => activeMap(playback.voices), [playback.voices]);
   const activeCount = playback.voices.length;
+  const currentSound = useMemo(
+    () => board.slots.map((pad) => pad.sound).find((sound) => sound?.id === currentId) ?? null,
+    [board.slots, currentId],
+  );
+  const queue = useMemo(
+    () => board.slots.map((pad) => pad.sound).filter((sound): sound is SoundView => Boolean(sound)),
+    [board.slots],
+  );
+  const currentVoice = currentId ? active.get(currentId) : undefined;
+  const currentPosition = currentVoice?.positionSeconds ?? 0;
+  const currentDuration = currentVoice?.durationSeconds ?? (currentSound?.durationMs ?? 0) / 1000;
   const canImport = desktop && data.storageReady && !busy;
 
   useEffect(() => {
@@ -181,6 +199,8 @@ export function SoundboardPage({
       try {
         const next = await playSound(sound.id);
         setPlayback(next);
+        setCurrentId(sound.id);
+        endedRef.current = false;
         announce(`正在播放 ${sound.title}`);
       } catch (reason) {
         setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -209,6 +229,7 @@ export function SoundboardPage({
     if (!desktop) return;
     try {
       setPlayback(await stopAll());
+      setCurrentId(null);
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
     }
@@ -221,13 +242,90 @@ export function SoundboardPage({
         if (active.has(pad.sound.id)) {
           await stopSound(pad.sound.id);
         }
+        if (currentId === pad.sound.id) setCurrentId(null);
         setBoard(await clearSlot(pad.slot));
       } catch (reason) {
         setMessage(reason instanceof Error ? reason.message : String(reason));
       }
     },
-    [active, desktop],
+    [active, currentId, desktop],
   );
+
+  const handleAdvance = useCallback(
+    async (delta: number) => {
+      if (!desktop || queue.length === 0 || advancingRef.current) return;
+      advancingRef.current = true;
+      try {
+        const index = currentId ? queue.findIndex((sound) => sound.id === currentId) : -1;
+        const nextIndex = index < 0 ? 0 : (index + delta + queue.length) % queue.length;
+        const target = queue[nextIndex];
+        if (!target) return;
+        if (currentId) {
+          try {
+            await stopSound(currentId);
+          } catch {
+            // The current voice may already have ended.
+          }
+        }
+        const next = await playSound(target.id);
+        setPlayback(next);
+        setCurrentId(target.id);
+        endedRef.current = false;
+        announce(`正在播放 ${target.title}`);
+      } catch (reason) {
+        setMessage(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        advancingRef.current = false;
+      }
+    },
+    [announce, currentId, desktop, queue],
+  );
+
+  useEffect(() => {
+    if (!currentId) {
+      endedRef.current = false;
+      return;
+    }
+    if (currentVoice) {
+      endedRef.current = true;
+      return;
+    }
+    if (endedRef.current && autoNext) {
+      endedRef.current = false;
+      void handleAdvance(1);
+    }
+  }, [autoNext, currentId, currentVoice, handleAdvance]);
+
+  const handleTogglePause = useCallback(async () => {
+    if (!desktop || !currentId || !currentVoice) return;
+    try {
+      setPlayback(currentVoice.paused ? await resumeSound(currentId) : await pauseSound(currentId));
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [currentId, currentVoice, desktop]);
+
+  const handleSeek = useCallback(
+    async (seconds: number) => {
+      if (!desktop || !currentId) return;
+      try {
+        setPlayback(await seekSound(currentId, seconds));
+      } catch (reason) {
+        setMessage(reason instanceof Error ? reason.message : String(reason));
+      }
+    },
+    [currentId, desktop],
+  );
+
+  const handleStopCurrent = useCallback(async () => {
+    if (!desktop || !currentId) return;
+    try {
+      setPlayback(await stopSound(currentId));
+      setCurrentId(null);
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [currentId, desktop]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -331,6 +429,78 @@ export function SoundboardPage({
         </div>
         <span className="transport-count">{board.soundCount} 个音效</span>
       </div>
+
+      <section className="now-playing" aria-label="当前播放">
+        <div className="now-playing-head">
+          <span className="card-index">NOW PLAYING / 当前曲目</span>
+          <strong>{currentSound?.title ?? "未选择曲目"}</strong>
+          <small>
+            {queue.length > 0
+              ? `${currentId ? Math.max(1, queue.findIndex((sound) => sound.id === currentId) + 1) : 0} / ${queue.length} · 音效板队列`
+              : "从音效板点击一个槽位开始"}
+          </small>
+        </div>
+        <div className="now-playing-controls">
+          <button
+            type="button"
+            className="transport-button"
+            aria-label="上一首"
+            onClick={() => void handleAdvance(-1)}
+            disabled={!desktop || queue.length === 0}
+          >
+            <Icon name="previous" size={15} />
+          </button>
+          <button
+            type="button"
+            className="transport-button is-primary"
+            aria-label={currentVoice?.paused ? "继续播放" : "暂停播放"}
+            onClick={() => void handleTogglePause()}
+            disabled={!desktop || !currentVoice}
+          >
+            <Icon name={currentVoice?.paused ? "play" : "pause"} size={16} />
+          </button>
+          <button
+            type="button"
+            className="transport-button"
+            aria-label="下一首"
+            onClick={() => void handleAdvance(1)}
+            disabled={!desktop || queue.length === 0}
+          >
+            <Icon name="next" size={15} />
+          </button>
+          <button
+            type="button"
+            className="transport-button"
+            aria-label="停止当前曲目"
+            onClick={() => void handleStopCurrent()}
+            disabled={!desktop || !currentId}
+          >
+            <Icon name="stop" size={14} />
+          </button>
+          <label className="auto-next">
+            <input
+              type="checkbox"
+              checked={autoNext}
+              onChange={(event) => setAutoNext(event.target.checked)}
+            />
+            <span>连续播放</span>
+          </label>
+        </div>
+        <div className="now-playing-seek">
+          <span>{formatDuration(Math.round(currentPosition * 1000))}</span>
+          <input
+            type="range"
+            min="0"
+            max={Math.max(0.1, currentDuration)}
+            step="0.1"
+            value={Math.min(currentPosition, Math.max(0.1, currentDuration))}
+            onChange={(event) => void handleSeek(Number(event.target.value))}
+            disabled={!desktop || !currentVoice}
+            aria-label="播放进度"
+          />
+          <span>{formatDuration(Math.round(currentDuration * 1000))}</span>
+        </div>
+      </section>
 
       {message ? (
         <div className="soundboard-message" role="status">

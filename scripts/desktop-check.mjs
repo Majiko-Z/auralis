@@ -219,6 +219,30 @@ try {
     throw new Error("Cleared media could not be restored to a soundboard slot.");
   }
 
+  const transportCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const board = await invoke("get_soundboard");
+    const sound = board.slots.map((slot) => slot.sound).find(Boolean);
+    if (!sound) throw new Error("no sound available for transport test");
+    await invoke("play_sound", { id: sound.id });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const paused = await invoke("pause_sound", { id: sound.id });
+    const pausedVoice = paused.voices.find((voice) => voice.soundId === sound.id);
+    const seeked = await invoke("seek_sound", { id: sound.id, seconds: 1.0 });
+    const seekedVoice = seeked.voices.find((voice) => voice.soundId === sound.id);
+    const resumed = await invoke("resume_sound", { id: sound.id });
+    const resumedVoice = resumed.voices.find((voice) => voice.soundId === sound.id);
+    await invoke("stop_sound", { id: sound.id });
+    return {
+      paused: pausedVoice?.paused,
+      position: seekedVoice?.positionSeconds,
+      resumed: resumedVoice?.paused,
+    };
+  });
+  if (transportCheck.paused !== true || transportCheck.resumed !== false || !(transportCheck.position >= 0.9)) {
+    throw new Error(`Transport controls failed: ${JSON.stringify(transportCheck)}`);
+  }
+
   await page.locator(".global-keys-card .switch").click();
   await page.waitForTimeout(2500);
   const globalHotkeyStatus = await page.evaluate(() => {
@@ -708,6 +732,7 @@ try {
     diagnosticsPath: exportedDiagnostics,
     guidePath,
     vbCableUi,
+    transportCheck,
     audioPlaybackVoices: playback.voices.length,
     audioDevice: playback.audioAvailable,
     soundboardScrollTop: boardHeader.scrollTop,

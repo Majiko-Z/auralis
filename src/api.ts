@@ -269,6 +269,21 @@ export async function playSound(id: string): Promise<PlaybackState> {
   return invoke<PlaybackState>("play_sound", { id });
 }
 
+export async function pauseSound(id: string): Promise<PlaybackState> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  return invoke<PlaybackState>("pause_sound", { id });
+}
+
+export async function resumeSound(id: string): Promise<PlaybackState> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  return invoke<PlaybackState>("resume_sound", { id });
+}
+
+export async function seekSound(id: string, seconds: number): Promise<PlaybackState> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  return invoke<PlaybackState>("seek_sound", { id, seconds });
+}
+
 export async function stopSound(id: string): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
     return { audioAvailable: false, masterVolume: 1, voices: [], audio: browserAudio() };

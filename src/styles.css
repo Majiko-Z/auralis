@@ -1903,6 +1903,116 @@ pre,
   white-space: nowrap;
 }
 
+.now-playing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 18px;
+  align-items: center;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--wash);
+}
+
+.now-playing-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.now-playing-head strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-playing-head small {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
+.now-playing-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.transport-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  cursor: pointer;
+}
+
+.transport-button:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.transport-button.is-primary {
+  width: 36px;
+  height: 36px;
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.auto-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  cursor: pointer;
+}
+
+.auto-next input {
+  accent-color: var(--text);
+}
+
+.now-playing-seek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
+.now-playing-seek input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--text);
+}
+
+@media (max-width: 920px) {
+  .now-playing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .now-playing-controls {
+    grid-row: auto;
+  }
+
+  .now-playing-seek {
+    grid-column: 1;
+  }
+}
+
 .soundboard-message,
 .soundboard-errors {
   display: flex;

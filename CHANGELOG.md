@@ -8,6 +8,17 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-11-28
+
+### Added
+
+- Soundboard transport: draggable progress, pause/resume, previous/next, stop current.
+- Slot-order queue; optional continuous play.
+- Pause/seek applied to both main and voice outputs.
+- Removed the 5-minute duration cap; decoding now has a 512 MB memory cap.
+- Beginner guide updated for transport controls.
+
+
 ## [0.44.0] - 2026-11-26
 
 ### Added

@@ -109,6 +109,7 @@ export interface ActiveVoice {
   soundId: string;
   positionSeconds: number;
   durationSeconds: number;
+  paused: boolean;
 }
 
 export interface PlaybackState {

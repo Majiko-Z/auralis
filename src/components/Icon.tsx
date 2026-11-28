@@ -25,7 +25,11 @@ export type IconName =
   | "stop"
   | "volume"
   | "folder"
-  | "close";
+  | "close"
+  | "play"
+  | "pause"
+  | "previous"
+  | "next";
 
 const paths: Record<IconName, ReactNode> = {
   overview: (
@@ -153,6 +157,25 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="m6 6 12 12M18 6 6 18" />,
+  play: <path d="M8 5v14l11-7Z" />,
+  pause: (
+    <>
+      <path d="M8 5v14" />
+      <path d="M16 5v14" />
+    </>
+  ),
+  previous: (
+    <>
+      <path d="M5 5v14" />
+      <path d="M19 5l-9 7 9 7Z" />
+    </>
+  ),
+  next: (
+    <>
+      <path d="M19 5v14" />
+      <path d="M5 5l9 7-9 7Z" />
+    </>
+  ),
 };
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
