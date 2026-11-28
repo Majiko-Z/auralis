@@ -102,6 +102,9 @@ export function SoundboardPage({
     [board.slots],
   );
   const currentVoice = currentId ? active.get(currentId) : undefined;
+  const latestVoiceId = playback.voices.length > 0
+    ? playback.voices[playback.voices.length - 1]?.soundId ?? null
+    : null;
   const currentPosition = currentVoice?.positionSeconds ?? 0;
   const currentDuration = currentVoice?.durationSeconds ?? (currentSound?.durationMs ?? 0) / 1000;
   const canImport = desktop && data.storageReady && !busy;
@@ -280,6 +283,13 @@ export function SoundboardPage({
     },
     [announce, currentId, desktop, queue],
   );
+
+  useEffect(() => {
+    if (!latestVoiceId) return;
+    if (currentId && active.has(currentId)) return;
+    setCurrentId(latestVoiceId);
+    endedRef.current = false;
+  }, [active, currentId, latestVoiceId]);
 
   useEffect(() => {
     if (!currentId) {

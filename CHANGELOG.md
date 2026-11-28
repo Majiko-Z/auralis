@@ -8,6 +8,13 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.45.1] - 2026-11-28
+
+### Fixed
+
+- Transport now adopts a voice started by global hotkeys or the command palette.
+
+
 ## [0.45.0] - 2026-11-28
 
 ### Added
