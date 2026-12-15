@@ -1082,7 +1082,7 @@ fn library(
                 .cmp(&b.sound.title.to_lowercase())
         }),
         "duration" => views.sort_by_key(|item| item.sound.duration_ms),
-        _ => views.sort_by(|a, b| b.sound.added_at.cmp(&a.sound.added_at)),
+        _ => views.sort_by_key(|a| std::cmp::Reverse(a.sound.added_at)),
     }
 
     LibraryView {
