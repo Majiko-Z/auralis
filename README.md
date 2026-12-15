@@ -4,7 +4,7 @@
 
 > 本机音效板 × 音频路由工作台。把音效、音乐、系统声和应用声音，送到你指定的扬声器、麦克风或另一个应用。
 
-[![最新版本](https://img.shields.io/github/v/release/Majiko-Z/auralis?label=release)](https://github.com/Majiko-Z/auralis/releases/latest)
+[![当前版本](https://img.shields.io/badge/release-v0.45.1-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1)
 [![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)](#系统要求)
 [![CI](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml/badge.svg)](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml)
 
@@ -12,7 +12,7 @@
 
 **[→ 下载最新版](https://github.com/Majiko-Z/auralis/releases/latest)**
 
-当前版本 **0.45.1** 已发布：
+当前版本 **0.45.1** 已发布，下面三个固定直链已校验可下载：
 
 - [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64-setup.exe) · 5.0 MB
 - [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64_en-US.msi) · 6.0 MB
