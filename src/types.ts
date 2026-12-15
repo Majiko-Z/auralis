@@ -193,6 +193,7 @@ export interface BootstrapPayload {
   soundboard: SoundboardView;
   masterVolume: number;
   globalHotkeysEnabled: boolean;
+  globalHotkeys: string[];
   voice: VoiceStatus;
   onboardingSeen: boolean;
   uninstallKeepData: boolean;

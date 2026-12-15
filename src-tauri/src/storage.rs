@@ -7,6 +7,24 @@ use uuid::Uuid;
 
 const SCHEMA_VERSION: i64 = 4;
 pub const SOUNDBOARD_SLOTS: i64 = 16;
+const GLOBAL_HOTKEY_DEFAULTS: [&str; 16] = [
+    "CommandOrControl+Alt+1",
+    "CommandOrControl+Alt+2",
+    "CommandOrControl+Alt+3",
+    "CommandOrControl+Alt+4",
+    "CommandOrControl+Alt+Q",
+    "CommandOrControl+Alt+W",
+    "CommandOrControl+Alt+E",
+    "CommandOrControl+Alt+R",
+    "CommandOrControl+Alt+A",
+    "CommandOrControl+Alt+S",
+    "CommandOrControl+Alt+D",
+    "CommandOrControl+Alt+F",
+    "CommandOrControl+Alt+Z",
+    "CommandOrControl+Alt+X",
+    "CommandOrControl+Alt+C",
+    "CommandOrControl+Alt+V",
+];
 const VALID_THEMES: [&str; 3] = ["system", "light", "dark"];
 
 #[derive(Debug, thiserror::Error)]
@@ -21,6 +39,8 @@ pub enum StorageError {
     InvalidSlot(i64),
     #[error("invalid volume: {0}")]
     InvalidVolume(f32),
+    #[error("invalid global hotkey binding: {0}")]
+    InvalidHotkey(String),
     #[error("collection name is empty")]
     InvalidCollection,
     #[error("collection name already exists")]
@@ -487,6 +507,61 @@ impl SettingsStore {
             "global_hotkeys_enabled",
             if enabled { "true" } else { "false" },
         )
+    }
+
+    pub fn global_hotkey_bindings(&self) -> Result<Vec<String>, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'global_hotkey_bindings'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let bindings = value
+            .and_then(|value| serde_json::from_str::<Vec<String>>(&value).ok())
+            .filter(|bindings| bindings.len() == GLOBAL_HOTKEY_DEFAULTS.len())
+            .unwrap_or_else(|| {
+                GLOBAL_HOTKEY_DEFAULTS
+                    .iter()
+                    .map(|value| (*value).to_string())
+                    .collect()
+            });
+        Ok(bindings)
+    }
+
+    pub fn set_global_hotkey_bindings(
+        &self,
+        bindings: &[String],
+    ) -> Result<Vec<String>, StorageError> {
+        if bindings.len() != GLOBAL_HOTKEY_DEFAULTS.len() {
+            return Err(StorageError::InvalidHotkey(format!(
+                "expected {} bindings, got {}",
+                GLOBAL_HOTKEY_DEFAULTS.len(),
+                bindings.len()
+            )));
+        }
+        let normalized: Vec<String> = bindings
+            .iter()
+            .map(|value| value.trim().to_string())
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        for binding in &normalized {
+            if binding.is_empty() {
+                continue;
+            }
+            let key = binding.to_ascii_lowercase();
+            if !seen.insert(key) {
+                return Err(StorageError::InvalidHotkey(format!(
+                    "duplicate binding: {binding}"
+                )));
+            }
+        }
+        self.set_setting(
+            "global_hotkey_bindings",
+            &serde_json::to_string(&normalized)?,
+        )?;
+        Ok(normalized)
     }
 
     pub fn sound_at_slot(&self, slot: i64) -> Result<Option<SoundRecord>, StorageError> {
@@ -1093,6 +1168,26 @@ mod tests {
         assert_eq!(store.theme().expect("theme"), "light");
         assert!((store.master_volume().expect("volume") - 0.42).abs() < 0.001);
         assert!(store.global_hotkeys_enabled().expect("hotkeys"));
+    }
+
+    #[test]
+    fn global_hotkeys_default_and_persist() {
+        let store = memory_store();
+        let defaults = store.global_hotkey_bindings().expect("defaults");
+        assert_eq!(defaults.len(), 16);
+        assert_eq!(defaults[0], "CommandOrControl+Alt+1");
+        let mut next = defaults.clone();
+        next[0] = "CommandOrControl+Alt+M".to_string();
+        store
+            .set_global_hotkey_bindings(&next)
+            .expect("set bindings");
+        assert_eq!(
+            store.global_hotkey_bindings().expect("bindings")[0],
+            "CommandOrControl+Alt+M"
+        );
+        let mut duplicate = next.clone();
+        duplicate[1] = "CommandOrControl+Alt+M".to_string();
+        assert!(store.set_global_hotkey_bindings(&duplicate).is_err());
     }
 
     #[test]

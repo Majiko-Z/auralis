@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { BootstrapPayload, PageId } from "./types";
-import { isDesktopRuntime, loadBootstrap, playSound, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
+import { isDesktopRuntime, loadBootstrap, playSound, setGlobalHotkeyBindings, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
 import { pageMeta } from "./lib/pages";
+import { DEFAULT_GLOBAL_SHORTCUTS } from "./lib/hotkeys";
 import { useTheme } from "./hooks/useTheme";
 import { useGlobalHotkeys } from "./hooks/useGlobalHotkeys";
 import { Sidebar } from "./components/Sidebar";
@@ -79,8 +80,13 @@ function Workspace({ data }: { data: BootstrapPayload }) {
     data.globalHotkeysEnabled,
   );
   const [hotkeySettingError, setHotkeySettingError] = useState<string | null>(null);
+  const [hotkeyBindings, setHotkeyBindings] = useState<string[]>(
+    data.globalHotkeys?.length === DEFAULT_GLOBAL_SHORTCUTS.length
+      ? data.globalHotkeys
+      : DEFAULT_GLOBAL_SHORTCUTS,
+  );
   const theme = useTheme(data.theme);
-  const hotkeys = useGlobalHotkeys(globalHotkeysEnabled);
+  const hotkeys = useGlobalHotkeys(globalHotkeysEnabled, hotkeyBindings);
   const scrollRef = useRef<HTMLElement | null>(null);
 
   const navigate = useCallback((next: PageId) => {
@@ -93,6 +99,21 @@ function Workspace({ data }: { data: BootstrapPayload }) {
       setHotkeySettingError(null);
       try {
         await setGlobalHotkeysEnabled(enabled);
+      } catch (reason) {
+        setHotkeySettingError(
+          reason instanceof Error ? reason.message : String(reason),
+        );
+      }
+    },
+    [],
+  );
+
+  const changeHotkeyBindings = useCallback(
+    async (next: string[]) => {
+      setHotkeySettingError(null);
+      try {
+        const saved = await setGlobalHotkeyBindings(next);
+        setHotkeyBindings(saved);
       } catch (reason) {
         setHotkeySettingError(
           reason instanceof Error ? reason.message : String(reason),
@@ -177,6 +198,12 @@ function Workspace({ data }: { data: BootstrapPayload }) {
               resolvedTheme={theme.resolved}
               themeError={theme.error}
               onThemeChange={changeTheme}
+              hotkeyBindings={hotkeyBindings}
+              hotkeyStatus={hotkeys}
+              globalHotkeysEnabled={globalHotkeysEnabled}
+              onToggleGlobalHotkeys={toggleGlobalHotkeys}
+              hotkeySettingError={hotkeySettingError}
+              onHotkeyBindingsChange={changeHotkeyBindings}
             />
           ) : page === "soundboard" ? (
             <SoundboardPage

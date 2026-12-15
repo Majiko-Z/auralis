@@ -8,6 +8,16 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-16
+
+### Added
+
+- Per-slot global hotkeys with a recorder in Settings; defaults remain `Ctrl+Alt+slot`.
+- Hotkey bindings persist in SQLite, reject duplicates, and re-register immediately after editing.
+- System tray icon with Show Main Window / Quit while the window is minimized; global hotkeys keep running in the background. Closing the window or Alt+F4 exits normally.
+- Beginner guide documents custom hotkeys and background behavior.
+
+
 ### License
 
 - Adopt PolyForm Noncommercial License 1.0.0.

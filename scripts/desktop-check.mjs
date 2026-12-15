@@ -69,7 +69,7 @@ const app = spawn(exe, [], {
   cwd: path.dirname(exe),
   env: {
     ...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222",
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333",
   },
   stdio: "ignore",
   windowsHide: false,
@@ -78,20 +78,20 @@ const app = spawn(exe, [], {
 async function waitForCdp() {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     try {
-      const response = await fetch("http://127.0.0.1:9222/json/version");
+      const response = await fetch("http://127.0.0.1:9333/json/version");
       if (response.ok) return;
     } catch {
       // WebView2 is still starting
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error("WebView2 remote debugging did not become available on port 9222.");
+  throw new Error("WebView2 remote debugging did not become available on port 9333.");
 }
 
 let browser;
 try {
   await waitForCdp();
-  browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
+  browser = await chromium.connectOverCDP("http://127.0.0.1:9333");
   const pages = browser.contexts().flatMap((context) => context.pages());
   const page = pages.find((candidate) => !candidate.url().startsWith("devtools://"));
   if (!page) {
@@ -689,6 +689,45 @@ try {
     throw new Error(`VB-CABLE settings panel missing: ${JSON.stringify(vbCableUi)}`);
   }
 
+  await page.locator(".hotkey-panel").scrollIntoViewIfNeeded();
+  const hotkeyUi = await page.evaluate(() => ({
+    text: document.querySelector(".hotkey-panel")?.textContent ?? "",
+    rows: document.querySelectorAll(".hotkey-row").length,
+  }));
+  await page.screenshot({ path: path.join(artifacts, "desktop-hotkeys.png"), fullPage: false });
+  if (!hotkeyUi.text.includes("全局快捷键") || hotkeyUi.rows !== 16) {
+    throw new Error(`Global hotkey panel missing: ${JSON.stringify(hotkeyUi)}`);
+  }
+
+  await page.locator(".hotkey-row .hotkey-record").first().click();
+  await page.waitForTimeout(250);
+  await page.keyboard.press("Control+Alt+Shift+F9");
+  await page.waitForTimeout(2500);
+  const customHotkeyRegistered = await page.evaluate(async () => {
+    return window.__TAURI_INTERNALS__.invoke("plugin:global-shortcut|is_registered", {
+      shortcut: "CommandOrControl+Alt+Shift+F9",
+    });
+  });
+  if (customHotkeyRegistered !== true) {
+    throw new Error("Custom global hotkey was not registered");
+  }
+  await page.locator(".hotkey-panel .button").filter({ hasText: "恢复默认" }).click();
+  await page.waitForTimeout(2500);
+
+  const hotkeyCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const bootstrap = await invoke("bootstrap");
+    const original = bootstrap.globalHotkeys;
+    const next = [...original];
+    next[0] = "CommandOrControl+Alt+Shift+F9";
+    const saved = await invoke("set_global_hotkey_bindings", { bindings: next });
+    await invoke("set_global_hotkey_bindings", { bindings: original });
+    return { length: original.length, saved: saved[0], restored: original[0] };
+  });
+  if (hotkeyCheck.length !== 16 || hotkeyCheck.saved !== "CommandOrControl+Alt+Shift+F9") {
+    throw new Error(`Global hotkey binding failed: ${JSON.stringify(hotkeyCheck)}`);
+  }
+
   const guidePath = await page.evaluate(async () => {
     return window.__TAURI_INTERNALS__.invoke("user_guide_path");
   });
@@ -732,6 +771,9 @@ try {
     diagnosticsPath: exportedDiagnostics,
     guidePath,
     vbCableUi,
+    hotkeyUi,
+    hotkeyCheck,
+    customHotkeyRegistered,
     transportCheck,
     audioPlaybackVoices: playback.voices.length,
     audioDevice: playback.audioAvailable,

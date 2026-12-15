@@ -256,6 +256,18 @@ impl AppState {
             .map_err(|error| storage_error_message(&error))
     }
 
+    pub fn global_hotkey_bindings(&self) -> Vec<String> {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .as_ref()
+                    .and_then(|store| store.global_hotkey_bindings().ok())
+            })
+            .unwrap_or_default()
+    }
+
     pub fn global_hotkeys_enabled(&self) -> bool {
         self.storage
             .lock()
@@ -266,6 +278,10 @@ impl AppState {
                     .and_then(|store| store.global_hotkeys_enabled().ok())
             })
             .unwrap_or(false)
+    }
+
+    pub fn set_global_hotkey_bindings(&self, bindings: &[String]) -> Result<Vec<String>, String> {
+        self.with_store(|store| store.set_global_hotkey_bindings(bindings))
     }
 
     pub fn set_output_device(&self, name: Option<&str>) -> Result<(), String> {

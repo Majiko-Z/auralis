@@ -15,6 +15,7 @@ import type {
   ThemeMode,
 } from "./types";
 import { readStoredTheme } from "./lib/theme";
+import { DEFAULT_GLOBAL_SHORTCUTS } from "./lib/hotkeys";
 
 const BROWSER_SLOTS = Array.from({ length: 16 }, (_, slot) => ({ slot, sound: null }));
 
@@ -75,6 +76,7 @@ function browserPreview(): BootstrapPayload {
     soundboard: emptyBoard(),
     masterVolume: 1,
     globalHotkeysEnabled: false,
+    globalHotkeys: [...DEFAULT_GLOBAL_SHORTCUTS],
     voice: {
       enabled: false,
       volume: 1,
@@ -449,6 +451,11 @@ export async function reconnectAudio(): Promise<AudioInfo> {
     return browserAudio();
   }
   return invoke<AudioInfo>("reconnect_audio");
+}
+
+export async function setGlobalHotkeyBindings(bindings: string[]): Promise<string[]> {
+  if (!isTauriRuntime()) throw new Error("浏览器预览不注册全局快捷键");
+  return invoke<string[]>("set_global_hotkey_bindings", { bindings });
 }
 
 export async function installVbCable(): Promise<string> {

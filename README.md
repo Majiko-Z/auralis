@@ -6,7 +6,7 @@
 >
 > **开黑时把语音包/BGM 送进游戏语音；直播或会议时把系统声/应用声送进麦克风；也可以把应用 A 的声音转给应用 B。**
 
-[![当前版本](https://img.shields.io/badge/release-v0.45.1-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1)
+[![当前版本](https://img.shields.io/badge/release-v0.46.0-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1)
 [![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)](#系统要求)
 [![CI](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml/badge.svg)](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml)
 
@@ -14,10 +14,10 @@
 
 **[→ 下载最新版](https://github.com/Majiko-Z/auralis/releases/latest)**
 
-当前版本 **0.45.1** 已发布，下面三个固定直链已校验可下载：
+当前版本 **0.46.0** 已发布，下面三个固定直链已校验可下载：
 
-- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64-setup.exe) · 5.0 MB
-- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64_en-US.msi) · 6.0 MB
+- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.46.0/Auralis_0.46.0_x64-setup.exe) · 5.1 MB
+- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.46.0/Auralis_0.46.0_x64_en-US.msi) · 6.1 MB
 - [SHA256SUMS.txt](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/SHA256SUMS.txt)
 
 安装包发布在 **GitHub Releases**，不在 Git 仓库正文里。
@@ -28,7 +28,7 @@
 | `Auralis_<版本>_x64_en-US.msi` | MSI 安装包，适合批量部署或需要 MSI 的环境 |
 | `SHA256SUMS.txt` | 安装包校验值 |
 
-- 当前版本：**0.45.1**
+- 当前版本：**0.46.0**
 - 支持系统：Windows 10 / Windows 11 x64
 - 安装目录：`%LOCALAPPDATA%\Programs\Auralis`
 - 数据目录：`%LOCALAPPDATA%\Auralis`
@@ -112,7 +112,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
    - 第二排：`Q` `W` `E` `R`
    - 第三排：`A` `S` `D` `F`
    - 第四排：`Z` `X` `C` `V`
-4. 需要后台/失焦触发：打开 **全局热键**，使用 `Ctrl+Alt+槽位键`。
+4. 需要后台/失焦触发：到 **设置 → 全局快捷键** 为槽位录制组合键（默认 `Ctrl+Alt+槽位键`）；最小化窗口后仍可触发。
 5. 在语音软件里把自己的麦克风设为 `CABLE Output`，音效就会像“你对着麦克风播放”一样进入语音频道。
 
 注意事项：
@@ -292,13 +292,15 @@ Auralis 不捆绑 A+B / C+D 版 VB-CABLE；只按 VB-Audio 许可原样内置标
 
 ## 快捷键
 
+> 快捷键可以在 **设置 → 全局快捷键** 为每个槽位单独录制；窗口最小化后仍在后台生效。关闭窗口/Alt+F4 会退出程序。
+
 | 操作 | 键 |
 | --- | --- |
 | 播放槽位 1–4 | `1` `2` `3` `4` |
 | 播放槽位 5–8 | `Q` `W` `E` `R` |
 | 播放槽位 9–12 | `A` `S` `D` `F` |
 | 播放槽位 13–16 | `Z` `X` `C` `V` |
-| 全局触发槽位 | `Ctrl+Alt+槽位键`（需开启全局热键） |
+| 全局触发槽位 | 在设置中自定义；默认 `Ctrl+Alt+槽位键` |
 | 命令面板/全局搜索 | `Ctrl+K` |
 | 退出命令面板 | `Esc` |
 
@@ -408,14 +410,14 @@ npm run release:manifest
 npm run sbom
 ```
 
-`desktop:check` 使用 WebView2 远程调试端口 `9222`。如果本机有其他 Tauri 应用占用了该端口，先关闭它。
+`desktop:check` 使用 WebView2 远程调试端口 `9333`。如果本机有其他 Tauri 应用占用了该端口，先关闭它。
 
 ### 版本号与变更记录
 
 发布前同步版本号：
 
 ```powershell
-npm run version:set -- 0.45.2
+npm run version:set -- 0.46.1
 ```
 
 然后：
@@ -443,21 +445,21 @@ GitHub 的安装包不放在仓库文件树里，而是放在 **Releases → Ass
 流程：
 
 ```powershell
-npm run version:set -- 0.45.2
+npm run version:set -- 0.46.1
 # 更新 CHANGELOG.md
 npm run version:check
 
 git add -A
-git commit -m "release: v0.45.2"
-git tag -a v0.45.2 -m "Auralis 0.45.2"
+git commit -m "release: v0.46.1"
+git tag -a v0.46.1 -m "Auralis 0.46.1"
 git push origin main --tags
 ```
 
 推送后打开仓库的 **Actions → Release** 等待完成即可。完成后：
 
 - 最新版页面：`https://github.com/Majiko-Z/auralis/releases/latest`
-- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.45.2/Auralis_0.45.2_x64-setup.exe`
-- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.45.2/Auralis_0.45.2_x64_en-US.msi`
+- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.46.1/Auralis_0.46.1_x64-setup.exe`
+- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.46.1/Auralis_0.46.1_x64_en-US.msi`
 
 > 首次发布当前 `0.45.1` 时，如果标签早于工作流提交，请用方式 B 手动创建 Release；或先发一个更高的补丁版本。
 
@@ -500,6 +502,8 @@ git push origin main --tags
 | [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 能力矩阵 |
 | [音效板播放控制](docs/49-qa-m5-soundboard-transport.md) | 进度/暂停/队列/时长限制 |
 | [内置 VB-CABLE](docs/47-qa-m5-vb-cable.md) | 官方包校验、UAC 安装与许可 |
+| [全局快捷键](docs/51-qa-m6-global-hotkeys.md) | 每槽位自定义、录制、后台触发 |
+| [全局快捷键交叉审查](docs/52-m6-hotkeys-cross-review.md) | 冲突、关闭行为与托盘边界 |
 | [完整 QA 与交叉审查](docs/) | 各里程碑的质量记录 |
 
 运行时也可以在应用内打开新手 PDF：

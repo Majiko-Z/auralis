@@ -113,6 +113,7 @@ pub struct BootstrapPayload {
     pub soundboard: SoundboardView,
     pub master_volume: f32,
     pub global_hotkeys_enabled: bool,
+    pub global_hotkeys: Vec<String>,
     pub onboarding_seen: bool,
     pub uninstall_keep_data: bool,
     pub voice: VoiceStatus,
@@ -146,6 +147,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         soundboard,
         master_volume: state.audio.state().master_volume,
         global_hotkeys_enabled: state.global_hotkeys_enabled(),
+        global_hotkeys: state.global_hotkey_bindings(),
         onboarding_seen: state.onboarding_seen(),
         uninstall_keep_data: state.uninstall_keep_data(),
         voice: state.voice_status(),
@@ -715,6 +717,14 @@ pub fn set_output_device(
 pub fn reconnect_audio(state: State<'_, AppState>) -> Result<AudioInfo, String> {
     state.audio.reconnect()?;
     Ok(state.audio.info())
+}
+
+#[tauri::command]
+pub fn set_global_hotkey_bindings(
+    state: State<'_, AppState>,
+    bindings: Vec<String>,
+) -> Result<Vec<String>, String> {
+    state.set_global_hotkey_bindings(&bindings)
 }
 
 #[tauri::command]

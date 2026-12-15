@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { isRegistered, register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { isDesktopRuntime, playSlot } from "../api";
 import {
+  DEFAULT_GLOBAL_SHORTCUTS,
   GLOBAL_HOTKEY_TOTAL,
-  GLOBAL_SHORTCUTS,
-  GLOBAL_SHORTCUT_LABELS,
+  shortcutLabel,
 } from "../lib/hotkeys";
 
 export interface GlobalHotkeyStatus {
@@ -33,7 +33,10 @@ function friendlyError(label: string, reason: unknown): string {
   return `${label} 注册失败：${message}`;
 }
 
-export function useGlobalHotkeys(enabled: boolean): GlobalHotkeyStatus {
+export function useGlobalHotkeys(
+  enabled: boolean,
+  bindings: string[],
+): GlobalHotkeyStatus {
   const [status, setStatus] = useState<GlobalHotkeyStatus>(initialStatus);
 
   useEffect(() => {
@@ -43,6 +46,8 @@ export function useGlobalHotkeys(enabled: boolean): GlobalHotkeyStatus {
     }
 
     let active = true;
+    const effectiveBindings =
+      bindings.length === GLOBAL_HOTKEY_TOTAL ? bindings : DEFAULT_GLOBAL_SHORTCUTS;
     setStatus((current) => ({
       ...current,
       supported: true,
@@ -74,11 +79,11 @@ export function useGlobalHotkeys(enabled: boolean): GlobalHotkeyStatus {
 
       let registered = 0;
       const errors: string[] = [];
-      for (let slot = 0; slot < GLOBAL_SHORTCUTS.length; slot += 1) {
+      for (let slot = 0; slot < effectiveBindings.length; slot += 1) {
         if (!active) return;
-        const shortcut = GLOBAL_SHORTCUTS[slot];
-        const label = GLOBAL_SHORTCUT_LABELS[slot];
-        if (!shortcut || !label) continue;
+        const shortcut = effectiveBindings[slot];
+        if (!shortcut) continue;
+        const label = shortcutLabel(shortcut);
         try {
           await register(shortcut, (event) => {
             if (event.state === "Pressed") {
@@ -112,7 +117,7 @@ export function useGlobalHotkeys(enabled: boolean): GlobalHotkeyStatus {
       active = false;
       void unregisterAll().catch(() => undefined);
     };
-  }, [enabled]);
+  }, [enabled, bindings]);
 
   return status;
 }

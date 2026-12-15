@@ -1391,6 +1391,100 @@ pre,
   margin-bottom: 14px;
 }
 
+.hotkey-panel {
+  margin-bottom: 14px;
+}
+
+.hotkey-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hotkey-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 18px;
+  margin-top: 8px;
+}
+
+.hotkey-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hotkey-row.is-recording {
+  background: var(--wash);
+}
+
+.hotkey-index {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
+.hotkey-title {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hotkey-value {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  white-space: nowrap;
+}
+
+.button.hotkey-record {
+  height: 23px;
+  padding: 0 8px;
+  font-size: 7.5px;
+}
+
+.hotkey-clear {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.hotkey-clear:hover {
+  color: var(--text);
+}
+
+.hotkey-clear:disabled {
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+
+.hotkey-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
+@media (max-width: 1060px) {
+  .hotkey-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

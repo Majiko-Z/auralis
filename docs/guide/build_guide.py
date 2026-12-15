@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.45.0")
+    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.46.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -343,7 +343,7 @@ set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = p.add_run("版本 0.45.0  ·  2026-11-10")
+run = p.add_run("版本 0.46.0  ·  2026-11-10")
 set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 page_break(doc)
@@ -445,8 +445,8 @@ numbered(doc, 3, "在右侧检查器里可以预览、分配到槽位、移动�
 
 heading(doc, "分配与热键", 2)
 numbered(doc, 1, "选中素材 → 选择槽位 01–16 → 分配。一个槽位只放一个素材。")
-numbered(doc, 2, "全局热键为 Ctrl+Alt+槽位键：Ctrl+Alt+1 触发槽位 1，Ctrl+Alt+0 触发槽位 10。")
-numbered(doc, 3, "热键在应用失焦或后台时仍生效；如果被其他软件占用，设置页会显示冲突项。")
+numbered(doc, 2, "默认全局热键为 Ctrl+Alt+槽位键；在“设置 → 全局快捷键”可以为每个槽位录制自己的组合键。")
+numbered(doc, 3, "窗口最小化后仍在后台运行，音频和全局热键继续工作；关闭窗口/Alt+F4 会退出。热键被占用时，设置页会显示冲突项。")
 numbered(doc, 4, "同一时间可叠加播放多个槽位；需要停止时用音效板的“停止全部”。")
 
 image(doc, ROOT / "artifacts" / "ui" / "light-1440-soundboard.png", "图 4  音效板：槽位、播放状态、主音量与传输控制", width=16.4)
@@ -629,7 +629,7 @@ table(
         ("啸叫/回授", "系统回环采到了 Auralis 自己的输出", "关闭系统声音路由；改用应用采集；戴耳机"),
         ("应用采集列表没有目标", "应用没在播放；列表未刷新；Win10", "先播放声音；等 2–3 秒刷新；确认 Win11 22H2+"),
         ("应用采集有帧但没声音", "应用 A 静音/独占；路由选错", "恢复 A 音量；路由改语音；检查峰值"),
-        ("热键没反应", "被其他软件占用", "设置页看冲突项；关闭占用软件；改用槽位点击"),
+        ("热键没反应", "被其他软件占用/尚未录制", "设置页查看冲突与绑定；改成其他组合或点击槽位"),
         ("目标应用麦克风电平不动", "应用内选错设备/被静音", "输入选 CABLE Output；检查 Windows 录音级别"),
         ("Discord 音乐被压扁", "降噪/AGC/回声消除", "关闭三项处理；使用“音乐”场景"),
         ("卸载后想保留素材库", "默认清理会删数据", "卸载前在设置里开启“卸载时保留数据”"),

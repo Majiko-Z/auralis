@@ -1,10 +1,34 @@
 import { useEffect, useState } from "react";
 import type { AudioDevicesView, AudioInfo, BootstrapPayload, ThemeMode, ThemeName, VoiceStatus } from "../types";
+import type { GlobalHotkeyStatus } from "../hooks/useGlobalHotkeys";
+import { DEFAULT_GLOBAL_SHORTCUTS, shortcutLabel } from "../lib/hotkeys";
 import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
 import { configureVoice, exportDiagnostics, getAudioDevices, installVbCable, openUserGuide, openVbCablePage, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
+
+const HOTKEY_MODIFIERS = new Set(["Control", "Alt", "Shift", "Meta"]);
+
+function hotkeyKeyName(key: string): string | null {
+  if (/^[a-z]$/i.test(key)) return key.toUpperCase();
+  if (/^[0-9]$/.test(key)) return key;
+  if (/^F([1-9]|1[0-2])$/.test(key)) return key;
+  if (key === " ") return "Space";
+  if (key === "Enter" || key === "Tab") return key;
+  return null;
+}
+
+function acceleratorFromKeyEvent(event: KeyboardEvent): string | null {
+  const key = hotkeyKeyName(event.key);
+  if (!key) return null;
+  const modifiers: string[] = [];
+  if (event.ctrlKey || event.metaKey) modifiers.push("CommandOrControl");
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey) modifiers.push("Shift");
+  if (modifiers.length === 0 && !/^F/.test(key)) return null;
+  return [...modifiers, key].join("+");
+}
 
 interface SettingsProps {
   data: BootstrapPayload;
@@ -12,6 +36,12 @@ interface SettingsProps {
   resolvedTheme: ThemeName;
   themeError: string | null;
   onThemeChange: (mode: ThemeMode) => void;
+  hotkeyBindings: string[];
+  hotkeyStatus: GlobalHotkeyStatus;
+  globalHotkeysEnabled: boolean;
+  onToggleGlobalHotkeys: (enabled: boolean) => void;
+  hotkeySettingError: string | null;
+  onHotkeyBindingsChange: (bindings: string[]) => Promise<void>;
 }
 
 export function SettingsPage({
@@ -20,6 +50,12 @@ export function SettingsPage({
   resolvedTheme,
   themeError,
   onThemeChange,
+  hotkeyBindings,
+  hotkeyStatus,
+  globalHotkeysEnabled,
+  onToggleGlobalHotkeys,
+  hotkeySettingError,
+  onHotkeyBindingsChange,
 }: SettingsProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [keepData, setKeepData] = useState(data.uninstallKeepData);
@@ -27,6 +63,8 @@ export function SettingsPage({
   const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
   const [installingVbCable, setInstallingVbCable] = useState(false);
   const [vbCableNotice, setVbCableNotice] = useState<string | null>(null);
+  const [recordingSlot, setRecordingSlot] = useState<number | null>(null);
+  const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
   const [audioInfo, setAudioInfo] = useState<AudioInfo>(data.audio);
   const [selectedOutput, setSelectedOutput] = useState(
@@ -83,6 +121,32 @@ export function SettingsPage({
       active = false;
     };
   }, [browser, data.audio.available, data.audio.deviceName]);
+
+  useEffect(() => {
+    if (recordingSlot === null) return;
+    function onKeyDown(event: KeyboardEvent) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        setRecordingSlot(null);
+        return;
+      }
+      if (HOTKEY_MODIFIERS.has(event.key)) return;
+      const accelerator = acceleratorFromKeyEvent(event);
+      if (!accelerator) {
+        setHotkeyError("请按 Ctrl/Alt/Meta 或 F1–F12；可再加 Shift。");
+        return;
+      }
+      const next = hotkeyBindings.map((binding, index) =>
+        index === recordingSlot ? accelerator : binding,
+      );
+      setHotkeyError(null);
+      setRecordingSlot(null);
+      void onHotkeyBindingsChange(next);
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [hotkeyBindings, onHotkeyBindingsChange, recordingSlot]);
 
   async function changeOutput(name: string) {
     setSelectedOutput(name);
@@ -596,6 +660,96 @@ export function SettingsPage({
           </div>
         </div>
         {deviceError ? <p className="inline-error">{deviceError}</p> : null}
+      </section>
+
+      <section className="panel hotkey-panel">
+        <div className="panel-head">
+          <div>
+            <span className="card-index">02.5 / GLOBAL HOTKEYS</span>
+            <h2>全局快捷键</h2>
+          </div>
+          <div className="hotkey-head-actions">
+            <button type="button" className="button button-ghost" onClick={() => void onHotkeyBindingsChange([...DEFAULT_GLOBAL_SHORTCUTS])} disabled={browser}>
+              恢复默认
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={globalHotkeysEnabled}
+              aria-label="启用全局快捷键"
+              className={`switch ${globalHotkeysEnabled ? "is-on" : ""}`}
+              onClick={() => onToggleGlobalHotkeys(!globalHotkeysEnabled)}
+              disabled={browser}
+            >
+              <span />
+            </button>
+          </div>
+        </div>
+        <p className="panel-note">
+          给每个音效槽位设置全局快捷键。窗口最小化或失去焦点后仍可触发；关闭窗口/Alt+F4 会退出程序。默认保留 <code>Ctrl+Alt+槽位键</code>。
+        </p>
+        <div className="hotkey-grid">
+          {data.soundboard.slots.map((pad, index) => {
+            const binding = hotkeyBindings[index] ?? "";
+            const recording = recordingSlot === index;
+            return (
+              <div className={`hotkey-row ${recording ? "is-recording" : ""}`} key={pad.slot}>
+                <span className="hotkey-index">{String(index + 1).padStart(2, "0")}</span>
+                <span className="hotkey-title" title={pad.sound?.title ?? "空槽位"}>
+                  {pad.sound?.title ?? "空槽位"}
+                </span>
+                <code className="hotkey-value">
+                  {recording ? "按下组合键…" : binding ? shortcutLabel(binding) : "未设置"}
+                </code>
+                <button
+                  type="button"
+                  className="button button-ghost hotkey-record"
+                  onClick={() => setRecordingSlot(recording ? null : index)}
+                  disabled={browser}
+                >
+                  {recording ? "取消" : "录制"}
+                </button>
+                <button
+                  type="button"
+                  className="hotkey-clear"
+                  aria-label={`清除槽位 ${index + 1} 的全局快捷键`}
+                  title="清除快捷键"
+                  onClick={() => {
+                    setHotkeyError(null);
+                    void onHotkeyBindingsChange(
+                      hotkeyBindings.map((value, slot) => (slot === index ? "" : value)),
+                    );
+                  }}
+                  disabled={browser || !binding}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className="hotkey-status" role="status" aria-live="polite">
+          <span className={`live-dot ${hotkeyStatus.registered > 0 ? "is-active" : ""}`} />
+          {browser
+            ? "浏览器预览不注册全局快捷键"
+            : !globalHotkeysEnabled
+              ? "全局快捷键已关闭"
+              : hotkeyStatus.loading
+                ? "正在注册快捷键…"
+                : `已注册 ${hotkeyStatus.registered}/${hotkeyStatus.total}`}
+        </div>
+        {hotkeyError ? <p className="inline-error">{hotkeyError}</p> : null}
+        {hotkeySettingError ? <p className="inline-error">{hotkeySettingError}</p> : null}
+        {hotkeyStatus.enabled && hotkeyStatus.errors.length > 0 ? (
+          <div className="hotkey-errors">
+            {hotkeyStatus.errors.slice(0, 4).map((error, index) => (
+              <p key={`${index}-${error}`}>{error}</p>
+            ))}
+            {hotkeyStatus.errors.length > 4 ? (
+              <p>另有 {hotkeyStatus.errors.length - 4} 项注册失败。</p>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       <div className="settings-grid">
