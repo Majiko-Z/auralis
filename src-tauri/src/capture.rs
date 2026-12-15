@@ -507,6 +507,11 @@ mod tests {
 
     #[test]
     fn loopback_smoke() {
+        // GitHub-hosted Windows runners have no active audio endpoint; the real
+        // loopback path is covered by the desktop smoke test.
+        if std::env::var_os("CI").is_some() {
+            return;
+        }
         let capture = LoopbackCapture::start().expect("start loopback capture");
         std::thread::sleep(Duration::from_millis(400));
         let status = capture.status();
