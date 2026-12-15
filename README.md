@@ -12,6 +12,12 @@
 
 **[→ 下载最新版](https://github.com/Majiko-Z/auralis/releases/latest)**
 
+当前版本 **0.45.1** 已发布：
+
+- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64-setup.exe) · 5.0 MB
+- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64_en-US.msi) · 6.0 MB
+- [SHA256SUMS.txt](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/SHA256SUMS.txt)
+
 安装包发布在 **GitHub Releases**，不在 Git 仓库正文里。
 
 | 文件 | 用途 |
@@ -19,8 +25,6 @@
 | `Auralis_<版本>_x64-setup.exe` | NSIS 安装包，当前用户安装，推荐普通用户使用 |
 | `Auralis_<版本>_x64_en-US.msi` | MSI 安装包，适合批量部署或需要 MSI 的环境 |
 | `SHA256SUMS.txt` | 安装包校验值 |
-
-> 如果下载页显示 404，说明仓库还没有发布 Release。请按 [发布指南](docs/RELEASE.md) 创建 Release，或先按下方[编译指南](#编译指南)本地构建。
 
 - 当前版本：**0.45.1**
 - 支持系统：Windows 10 / Windows 11 x64

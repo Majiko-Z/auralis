@@ -21,9 +21,11 @@ artifacts/installers/
 | `Auralis_0.45.1_x64_en-US.msi` | 6,283,264 B | `FD4F4C0FB2C758845659E0D1CA1433EA9E1792D324B8E6A9E3C6675038C44283` |
 | `Auralis_0.45.1_x64-setup.exe` | 5,223,698 B | `BB52C7EDB20D204BF206B4FA818A6E50CF478E29578D8355DF4CBA8BCEBE8180` |
 
-**当前仓库尚未创建 Release**。上传前，`/releases/latest` 和下面的直链会返回 404；发布后才会生效。
+**0.45.1 已发布**：<https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1>。下面的直链已生效。
 
-## 2. 手动发布（当前 0.45.1 推荐）
+## 2. 手动发布（其他版本或重新发布）
+
+> 0.45.1 已在 GitHub 发布，本节用于后续版本手动发布，或在自动工作流不可用时兜底。
 
 1. 在本地确认构建产物存在：
 
@@ -106,7 +108,7 @@ git push origin main --tags
 
 然后到仓库 **Actions → Release** 查看构建结果。工作流完成后，Release 会自动包含 MSI、NSIS 与 `SHA256SUMS.txt`。
 
-> 工作流只对**推送标签**生效。当前 `v0.45.1` 标签早于该工作流，请先用第 2 节手动发布，或发一个新的补丁版本。
+> 工作流只对**推送标签**生效。当前 `v0.45.1` 是手动发布的；后续版本直接使用自动工作流即可。
 
 ## 4. Release 正文模板
 
