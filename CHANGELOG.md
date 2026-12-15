@@ -8,6 +8,13 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+### Documentation
+
+- Move the maintainer README to `docs/DEVELOPER.md`.
+- Add a user-facing README with scenario-based usage, build instructions and GitHub Release download guidance.
+- Add `.github/workflows/release.yml` and `docs/RELEASE.md` for tag-driven installer publishing.
+
+
 ## [0.45.1] - 2026-11-28
 
 ### Fixed

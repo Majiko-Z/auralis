@@ -2,257 +2,509 @@
 
 <img src="design/logo.svg" width="72" height="72" alt="Auralis 黑白工业印花 Ψ× 图标">
 
-> 让每一段声音，都有它的位置。
+> 本机音效板 × 音频路由工作台。把音效、音乐、系统声和应用声音，送到你指定的扬声器、麦克风或另一个应用。
 
-**Auralis（聆境）** 是一款面向 Windows 的现代桌面音效板与音频路由工作台。它把本地音频/视频素材整理成清晰的分区与音效板，以低延迟播放到指定扬声器，并能采集其他应用的声音，再路由到扬声器或虚拟麦克风。
+[![最新版本](https://img.shields.io/github/v/release/Majiko-Z/auralis?label=release)](https://github.com/Majiko-Z/auralis/releases/latest)
+[![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)](#系统要求)
+[![CI](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml/badge.svg)](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml)
 
-![状态](https://img.shields.io/badge/status-M2.4%20card%20and%20relocation-7C6CFF)
-![版本](https://img.shields.io/badge/version-0.45.1-38E0C0)
-![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)
+## 下载
 
-## 当前进度
+**[→ 下载最新版](https://github.com/Majiko-Z/auralis/releases/latest)**
 
-**M3 功能范围完成（设备/双输出/系统与应用采集/占用/路由/重采样/清理）；M4/M5 切片完成。**
+安装包发布在 **GitHub Releases**，不在 Git 仓库正文里。
 
-已经具备：
+| 文件 | 用途 |
+| --- | --- |
+| `Auralis_<版本>_x64-setup.exe` | NSIS 安装包，当前用户安装，推荐普通用户使用 |
+| `Auralis_<版本>_x64_en-US.msi` | MSI 安装包，适合批量部署或需要 MSI 的环境 |
+| `SHA256SUMS.txt` | 安装包校验值 |
 
-- Tauri 2 + React + TypeScript 桌面工程，Rust 侧系统信息与 SQLite 设置。
-- **白底黑字 / 黑底白字**双主题，可选择跟随系统；主题写入本地 SQLite 并立即生效。
-- Windows 版本检测与能力门控：应用级采集精确提示最低版本、当前版本与替代方案。
-- SQLite schema v2（设置、媒体索引与 16 个持久音效槽位）、安装元信息和 `--uninstall-cleanup` 卸载清理。
-- MSI + NSIS 安装配置：NSIS 当前用户安装，MSI 使用独立 per-user WiX 模板；卸载前调用清理。
-- SemVer 版本同步、CHANGELOG、Vitest/Rust 测试与 Playwright UI 溢出检查。
-- M1 音效板：原生文件导入、16 槽位、32 路复音、峰值波形、主音量、页面级快捷键与播放进度。
-- 可持久化的全局热键：`Ctrl+Alt+槽位键`，应用后台/失焦时仍可触发，冲突逐项反馈。
-- 输出设备监督器：每 2 秒检测默认设备/格式变化，流错误自动重建；无设备时重试，设备恢复后重新可用。
-- M2 媒体库：列出全部素材，按标题/路径搜索，按已分配/未分配/缺失筛选；导入到库不占用槽位，可预览、分配与移除。
-- M2.1 整理层：扁平分区、标签、分区/标签组合筛选；FTS5 trigram 3+ 字符搜索，短词与无 FTS 环境自动回退。
-- M2.2 批量整理：多选、全选可见、批量移动分区/加标签/移除；按最近加入、标题或时长排序。
-- 批量移除只删索引/槽位引用，原文件不动；批量移动/移除使用事务。
-- M2.3 视图：列表/表格切换、固定行高窗口化渲染、6 行 overscan；标签批量查询消除 N+1。
-- M2.4：响应式卡片网格、缺失文件重新定位（重新解码，保留分区/标签/槽位）、独立重定位对话框。
-- M2.5 切片：媒体库拖放覆盖层、递归目录导入（最多 2,000 文件）、分块导入进度/取消、60 秒文件状态刷新。
-- SHA-256 内容指纹（schema v4）、重复项扫描/筛选/徽标；导入时自动计算新文件指纹。
-- 重复详情可保留一个索引、移除同组其他索引/槽位引用，原始文件不删除。
-- M3 设备层：输出/输入设备枚举、主输出选择持久化、虚拟音频线检测与设置页引导。
-- M3 双输出切片：同一混音并行送到主输出与语音输出，两路独立设备/音量。
-- 音效板可单独关闭“发送到语音输出”；虚拟麦克风就绪卡提示应选择的录音设备。
-- 设备占用页：Windows Core Audio 会话、进程/PID、状态、系统声音，5 秒刷新。
-- 应用级采集：Windows 11 进程回环，多应用独立 tap/增益/延迟/静音/主/语音/双路路由，Catmull-Rom 重采样、双向自适应时钟锁定、进程退出自动清理。
-- 语音输出延迟补偿 0–500ms，主输出不受影响。
-- M4 首启引导：导入、输出、快捷键三步，可跳转媒体库/音频设置，关闭后持久化。
-- M4 命令面板：Ctrl+K 搜索导航/主题/停止动作；对话框焦点陷阱。
-- M4 全局搜索：Ctrl+K 同时搜索素材（标题/路径/标签/分区）、分区与页面；素材回车直接播放。
-- M4 200% 缩放审计与 aria-live 播报：页面/命令面板/导入/播放。
-- M5 诊断包：设置页导出本机 JSON，含版本/系统/能力/音频/路径/日志尾部，不含音频。
-- M5 内置新手指南：PDF 随安装包编译，顶栏 `i` / 设置页按钮用系统 PDF 阅读器打开。
-- M5 内置 VB-CABLE：官方 Pack46 原样随安装包；设置页检测并提权启动官方安装器，附捐赠声明。
-- 0.45 音效板传输控制：拖动进度、暂停/继续、上一首/下一首、连续播放；移除 5 分钟硬上限。
-- M4 设置页可重看首启引导。
-- M3 系统回环采集与路由：默认输出端点 loopback，可混入语音输出，带独立增益/静音/延迟、反馈保护与线性重采样。
-- 单实例保护：重复启动只聚焦已有窗口，避免多个实例重复注册热键或写数据库。
-- SQLite schema v3：collections/tags/FTS 与 v1/v2 迁移。
-- Symphonia 解码 WAV / MP3 / FLAC / OGG / M4A(AAC)，默认输出通过 cpal 的 WASAPI 后端播放；文件只引用路径。
-- 纯黑白工业印花 `Ψ×` 图标与真实桌面工作台界面。
-- MSI/NSIS 各完成两轮真实安装/卸载：安装目录删除，数据根仅保留一个 `uninstall-meta.json`，无服务/驱动残留。
+> 如果下载页显示 404，说明仓库还没有发布 Release。请按 [发布指南](docs/RELEASE.md) 创建 Release，或先按下方[编译指南](#编译指南)本地构建。
 
-尚未实现（不伪造状态）：
+- 当前版本：**0.45.1**
+- 支持系统：Windows 10 / Windows 11 x64
+- 安装目录：`%LOCALAPPDATA%\Programs\Auralis`
+- 数据目录：`%LOCALAPPDATA%\Auralis`
 
-- M2.5 后续：多级分区树/拖拽、表格列宽/列排序、10k UI 帧率、文件监视/重复项、视频音轨、FFmpeg 扩展包。
-- M3：双输出路由、设备占用、应用采集。
+> 安装包目前**没有代码签名**，Windows SmartScreen 可能提示“未知发布者”。确认下载来源为 `github.com/Majiko-Z/auralis` 后，选择“更多信息”→“仍要运行”。
 
-M1 尚未包含可重映射热键、每槽裁剪/淡入淡出；这些在后续批次继续。
+---
 
-![M3 系统回环采集（真实 Tauri 桌面运行时）](docs/assets/app-capture.png)
+## 它是什么
 
-![Auralis M1 音效板（真实 Tauri 桌面运行时，已导入 1 个音效）](docs/assets/app-soundboard-desktop.png)
+Auralis 不是只有“点一下放音效”的音效板，它把三件事放在一个本地应用里：
 
-![Auralis M1 全局热键（真实 Tauri 桌面运行时，11/16 组合注册成功）](docs/assets/app-hotkeys-desktop.png)
+1. **16 槽位音效板**  
+   导入本地音频，点击或按热键立即播放；32 路同时混音；支持叠加播放。
+2. **音乐播放器式播放控制**  
+   音效板内置 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首、停止当前、连续播放。
+3. **音频路由**  
+   主输出、语音输出、系统回环、应用采集；把 Auralis 的混音送到扬声器、OBS、会议，或通过虚拟音频线送进游戏语音/聊天软件的麦克风。
 
-![Auralis M1 深色界面（真实 Tauri 桌面运行时）](docs/assets/app-dark-desktop.png)
+所有素材只引用本地路径；不上传、不登录、不依赖云端。导入的音频只保存在本机 SQLite 索引中。
 
-<details>
-<summary>浅色主题</summary>
+![音效板与播放控制](docs/assets/transport.png)
 
-![Auralis M1 浅色界面（真实 Tauri 桌面运行时）](docs/assets/app-light-desktop.png)
+---
 
-</details>
+## 首次使用：3 步
 
-## 平台与能力边界
+### 1. 安装 Auralis
 
-Auralis 同时支持 **Windows 10 22H2 x64（Build 19045）** 与 **Windows 11 22H2+ x64（Build 22621+）**。Windows 10 上核心功能完整可用；只有确实依赖 Windows 11 的功能才会被门控。
+运行 `Auralis_<版本>_x64-setup.exe`，按向导安装并启动。
 
-| 能力 | Windows 10 22H2 | Windows 11 22H2+ |
-| --- | :---: | :---: |
-| 音效板播放 / 16 槽位 / 主音量 | ✅ M1 | ✅ M1 |
-| 媒体库列表 / 搜索 / 分配 | ✅ 0.5 | ✅ 0.5 |
-| 扁平分区 / 标签 / FTS 3+ | ✅ 0.6.1 | ✅ 0.6.1 |
-| 批量多选 / 移动 / 标签 / 排序 | ✅ 0.7 | ✅ 0.7 |
-| 表格 / 卡片 / 窗口化虚拟渲染 | ✅ 0.9 | ✅ 0.9 |
-| 卡片 / 拖放 / 目录导入 | ✅ 0.10 | ✅ 0.10 |
-| 导入进度/取消 / 健康刷新 | ✅ 0.11 | ✅ 0.11 |
-| 内容重复项 / 筛选 / 处理 | ✅ 0.13 | ✅ 0.13 |
-| 文件监视 / 处理撤销 / 10k UI 帧率 | ⏳ M2.5 余项 | ⏳ M2.5 余项 |
-| 全局热键 / 后台触发 | ✅ 0.3 | ✅ 0.3 |
-| 默认输出设备丢失/恢复 | ✅ 0.4 | ✅ 0.4 |
-| 主输出选择 / 输入枚举 / 虚拟线检测 | ✅ 0.14.1 | ✅ 0.14.1 |
-| 双输出 / 语音输出（同混音） | ✅ 0.15 | ✅ 0.15 |
-| 音效板源路由开关 / 虚拟麦引导 | ✅ 0.16 | ✅ 0.16 |
-| 扬声器/麦克风设备占用（默认端点） | ✅ 0.17 | ✅ 0.17 |
-| 语音输出延迟补偿 | ✅ 0.18 | ✅ 0.18 |
-| 首启引导 | ✅ 0.19 | ✅ 0.19 |
-| 命令面板（Ctrl+K） | ✅ 0.20 | ✅ 0.20 |
-| 对话框焦点陷阱 / 重看引导 | ✅ 0.23 | ✅ 0.23 |
-| 系统回环电平监测 | ✅ 0.21 | ✅ 0.21 |
-| 系统声音 → 语音输出 | ✅ 0.22 / 增益/静音/延迟/重采样 0.24–0.27 | ✅ 0.22 / 增益/静音/延迟/重采样 0.24–0.27 |
-| 应用级回环采集 | ❌ | ✅ 0.36（独立 tap/增益/延迟/静音/路由/双路/清理/双向锁定） |
-| 发布清单 / SHA-256 校验和 | ✅ 0.19 | ✅ 0.19 |
-| CycloneDX SBOM | ✅ 0.23 | ✅ 0.23 |
-| 源矩阵 / 延迟补偿 | ⏳ M3 | ⏳ M3 |
-| 系统整体回环采集 | ✅ 0.21 / 路由 0.22 | ✅ 0.21 / 路由 0.22 |
-| **按应用/进程树回环采集** | ❌ | ✅ 0.29（多应用） |
-| **扬声器 / 麦克风设备占用检测** | ✅ M3 | ✅ M3 |
-| 输出到扬声器 / 虚拟音频线 | ⏳ M3 | ⏳ M3 |
-| 作为虚拟麦克风（需第三方虚拟音频设备） | ✅ M3 | ✅ M3 |
-| 双主题、安装/卸载清理 | ✅ M0 | ✅ M0 |
+### 2. 安装虚拟音频线（要“送进其他应用”才需要）
 
-> **版本提示规范**：不满足条件的功能不会被静默隐藏。入口保留 `Win11` 标识；点击后明确显示“此功能至少需要 Windows 11 22H2（Build 22621）”、当前系统版本，并提供“改用系统声音采集”等替代路径。详见 [Windows 兼容性](docs/05-windows-compatibility.md)。
+打开：
 
-> **设备占用的边界**：扬声器/麦克风占用来自 Windows Core Audio 音频会话，不读取音频。标准 WASAPI 应用可识别；独占模式、ASIO/内核流和部分跨进程会话可能不可见，UI 会显示“未知/受限”，不承诺 100% 覆盖。
+**设置 → 音频设备 → 虚拟音频线 → 安装 VB-CABLE**
 
-> **虚拟麦克风**：Windows 不自带虚拟麦克风设备。首版计划通过检测并引导安装 VB-Audio Cable / VoiceMeeter 等虚拟音频线实现麦克风注入；自研内核驱动规划在 1.0 之后。
+- Auralis 已内置官方 VB-CABLE 安装器；
+- 点击后需要 **UAC 管理员权限**；
+- 安装完成后按提示**重启 Windows**；
+- 回到设置页应看到 `CABLE Input` / `CABLE Output`。
 
-## 安装与卸载
+如果只在本机扬声器播放，跳过这一步即可。
 
-安装包目标为 **MSI + NSIS**：
+### 3. 配置“播放到其他软件”
 
-- NSIS：当前用户安装，不要求管理员权限。
-- MSI：独立的 per-user WiX 模板，安装到 `%LOCALAPPDATA%\Programs\Auralis`。
-- 可选 WebView2 bootstrapper；Windows 10 缺失运行时时由安装器处理。
-- 卸载前调用 `auralis.exe --uninstall-cleanup`：默认删除数据、缓存、日志和 WebView2 profile；设置中可开启“卸载时保留数据”。
-- 卸载后最多保留 **一个** `%LOCALAPPDATA%\Auralis\uninstall-meta.json` 元信息文件。
-- 不安装服务或驱动，不修改默认音频设备；用户媒体文件只被引用，不会被删除。
+在 Auralis：
 
-完整的数据边界、升级保护、版本规则和验收命令见 [安装、卸载与版本机制](docs/06-installation-and-versioning.md)。
+- **语音输出**：选择 `CABLE Input (VB-Audio Virtual Cable)`；
+- 打开**语音输出**；
+- 在目标应用（Discord、CS2、Valorant、OBS、会议软件等）的麦克风输入中选择：
+  `CABLE Output (VB-Audio Virtual Cable)`。
 
-## 开发
-
-```powershell
-npm install
-npm run tauri:dev
-
-# 质量闸门
-npm run version:check
-npm run test
-npm run build
-npm run ui:check
-
-# MSI + NSIS
-$env:CARGO_TARGET_DIR = "F:\dev\auralis-target"
-npm run tauri:build
-npm run install:smoke
+```
+Auralis 主输出  ──→ 你的耳机 / 扬声器
+Auralis 语音输出 ──→ CABLE Input
+                        │
+                    VB-CABLE
+                        │
+CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 ```
 
-环境：Windows 10/11 x64、Node 24、Rust stable（MSVC）、VS 2022 Build Tools、WebView2。
+> **不要接反**：Auralis 输出选 `CABLE Input`，目标应用麦克风选 `CABLE Output`。
+
+---
+
+## 使用场景
+
+下面按真实使用方式分别说明。
+
+### 场景一：Soundpad 式音效/语音包送进游戏语音
+
+**适合**：CS2、Valorant、PUBG、Discord、KOOK、TeamSpeak、微信语音等。
+
+操作：
+
+1. 完成上面的 VB-CABLE 配置：语音输出 `CABLE Input`，游戏或聊天软件麦克风 `CABLE Output`。
+2. 打开 **音效板** → 点击空槽位或 **导入音频**，导入音效、语音包、搞笑片段。
+3. 点击槽位播放，或使用页面快捷键：
+   - 第一排：`1` `2` `3` `4`
+   - 第二排：`Q` `W` `E` `R`
+   - 第三排：`A` `S` `D` `F`
+   - 第四排：`Z` `X` `C` `V`
+4. 需要后台/失焦触发：打开 **全局热键**，使用 `Ctrl+Alt+槽位键`。
+5. 在语音软件里把自己的麦克风设为 `CABLE Output`，音效就会像“你对着麦克风播放”一样进入语音频道。
+
+注意事项：
+
+- 先戴耳机调试，避免扬声器回声；
+- 如果游戏/语音软件把麦克风设为独占模式，关闭独占模式后重试；
+- `CABLE Input` 与 `CABLE Output` 是一对虚拟线，不要把两端选反；
+- 关闭音效板“发送到语音输出”时只在本机播放，不会送进语音软件。
+
+### 场景二：开黑/BGM/整活：连续播放一列表
+
+**适合**：开黑时按顺序播放语音包、BGM、整活片段。
+
+操作：
+
+1. 把要连续播放的音频放进音效板槽位，顺序就是队列顺序。
+2. 点击第一首。
+3. 在 **NOW PLAYING** 中：
+   - 拖动进度条跳转；
+   - 暂停/继续；
+   - 上一首/下一首；
+   - 停止当前。
+4. 需要播完自动接下一首时，打开 **连续播放**。
+5. 语音输出仍然送到 `CABLE Input`，游戏/聊天软件从 `CABLE Output` 接收。
+
+> 队列范围是当前音效板的 16 个槽位，不是整个媒体库。需要“整张专辑”时，先把曲目放进音效板槽位。
+
+### 场景三：直播 / 会议：把系统声音或 Auralis 混音送进去
+
+**适合**：OBS、Bilibili 直播、腾讯会议、Zoom、Teams、Discord 直播。
+
+方式 A：让 OBS 直接抓 Auralis 的声音
+
+- OBS → 来源 → 音频输入采集 → 选择 `CABLE Output`；
+- 或使用“应用音频采集”选择 Auralis / 目标应用（随 OBS 版本与 Windows 版本而定）；
+- 同时在 OBS 中只保留一条音频路径，避免重复。
+
+方式 B：把系统声音送进会议麦克风
+
+1. 设置 → 音频设备 → 语音输出选择 `CABLE Input`；
+2. 设置 → 系统声音 → 打开“系统声音发送到语音输出”，设置音量/延迟；
+3. 会议软件麦克风选择 `CABLE Output`；
+4. 需要麦克风原声时，把系统声音路由关闭或降低音量，避免把 Auralis 自己回采进去。
+
+**回授风险**：系统回环采集的是 Windows **默认输出**。如果 Auralis 主输出也在同一个默认输出设备，系统回环会再次采到 Auralis 自己的声音，形成循环。解决：
+
+- 把 Auralis 主输出切到另一副耳机/设备；
+- 或改用 **应用采集** 只采目标应用；
+- 或调低系统声音/关闭系统声音路由；
+- 一旦听到重复、啸叫或延迟回声，立即静音系统声音路由。
+
+### 场景四：应用 A 的声音送到应用 B
+
+**适合**：把浏览器/音乐软件/游戏 A 的声音送进另一款聊天或直播软件 B。
+
+前提：Windows 11 22H2（Build 22621）或更高版本，A 必须在实际播放声音。
+
+操作：
+
+1. **应用采集** → 添加应用 A；
+2. A 正常播放音频；
+3. 设置 → 语音输出 → `CABLE Input`，启用语音输出；
+4. 采集路由选择 **仅语音 / voice**；
+5. 应用 B 的麦克风选择 `CABLE Output`。
+
+```
+应用 A 播放 ──→ Auralis 应用采集 ──→ 语音输出 ──→ CABLE Input
+                                                     │
+                                                 VB-CABLE
+                                                     │
+                                      CABLE Output ──→ 应用 B 麦克风
+```
+
+注意：
+
+- Windows 10 没有应用级回环，只能用 **系统回环** 或 **音效板**；
+- 应用 A 退出或没有声音时，采集不会凭空产生声音；
+- 应用 A 重启后需要在“应用采集”中重新绑定；
+- 目标应用 B 只能是“从虚拟麦克风取声”，Auralis 不会向任意进程注入音频。
+
+### 场景五：当音乐播放器用：进度、暂停、下一首
+
+**适合**：播放长音频、音乐、整段语音、现场 BGM。
+
+操作：
+
+1. 把音频导入音效板槽位；
+2. 点击播放；
+3. 使用音效板顶部 **NOW PLAYING**：
+   - 进度条：拖动跳转；
+   - 暂停/继续；
+   - 上一首/下一首：按槽位顺序；
+   - 停止当前：只停当前曲目；
+   - 连续播放：当前曲目结束后自动播放下一个占用槽位。
+
+说明：
+
+- 暂停和进度跳转同时作用于主输出与语音输出；
+- 多路叠加播放仍保留，播放控制只作用于“当前曲目”；
+- 移除了旧的 5 分钟硬上限；
+- 解码内存上限 512 MB，约 20–25 分钟 48 kHz 立体声；
+- 超长整场录音/几小时混音目前仍建议用外部播放器；流式解码未实现。
+
+### 场景六：只在本机播放（不装虚拟声卡）
+
+**适合**：自己听提示音、音效、音乐，不需要送进任何应用。
+
+操作：
+
+1. 跳过 VB-CABLE；
+2. 设置 → 音频设备 → 主输出选择耳机/扬声器；
+3. 关闭“发送到语音输出”；
+4. 音效板播放。
+
+这条路径不需要管理员权限，也不安装驱动。
+
+### 场景七：整理素材库、搜索和批量操作
+
+**适合**：素材很多，需要找语音包、按分区管理、批量打标签。
+
+- **媒体库**：查看全部素材，按标题/路径搜索；
+- 支持已分配/未分配/缺失筛选；
+- 扁平分区、标签、分区+标签组合筛选；
+- 多选、全选可见、批量移动/加标签/移除；
+- 列表/表格/卡片视图；
+- 缺失文件可以重新定位，保留分区/标签/槽位；
+- SHA-256 重复文件检测。
+
+> 批量移除只删除索引和槽位引用，**不会删除原始音频文件**。
+
+### 场景八：排查“为什么对方听不到”
+
+1. 检查 Auralis 设置 → 语音输出是否为 `CABLE Input`，是否已启用；
+2. 检查目标应用麦克风是否为 `CABLE Output`；
+3. 检查音效板“发送到语音输出”是否开启；
+4. 在语音应用的“麦克风测试”里观察电平；
+5. 如果是系统声音，确认系统声音路由已打开，且系统回环没有采到自己；
+6. 检查 Windows 输入设备是否被其他软件独占；
+7. 设置 → 版本与诊断 → 导出诊断包，查看设备/路由状态（不包含音频内容）。
+
+---
+
+## 路由速查表
+
+| 目标 | 主输出 | 语音输出 | 目标应用麦克风 | 是否要 VB-CABLE |
+| --- | --- | --- | --- | --- |
+| 自己听音效 | 耳机/扬声器 | 关闭 | — | 否 |
+| Soundpad 式送进游戏语音 | 耳机/扬声器 | `CABLE Input` | `CABLE Output` | 是 |
+| BGM/语音包连续播放 | 耳机/扬声器 | `CABLE Input` | `CABLE Output` | 是 |
+| 系统声送进会议 | 另一副耳机/设备 | `CABLE Input` | `CABLE Output` | 是 |
+| 应用 A → 应用 B | 任意 | `CABLE Input` | 应用 B 选 `CABLE Output` | 是 |
+| 直播给 OBS | 任意 | `CABLE Input` | OBS 音频输入选 `CABLE Output` | 是 |
+
+---
+
+## 系统要求与能力边界
+
+**系统**
+
+- Windows 10 / Windows 11 x64；
+- 应用级采集：Windows 11 22H2（Build 22621）或更高；
+- 系统回环和音效板：Windows 10/11 均可用；
+- 不需要联网，不需要账号，不需要云端。
+
+**明确不支持**
+
+- 直接在 Auralis 里选择“某个进程”作为输出目标：不支持；必须经虚拟音频线；
+- 不装虚拟音频线时，把声音直接送进另一个应用的麦克风：不支持；
+- 不同应用分别送到不同目标：当前只有一个语音输出，需要多路请配合 VoiceMeeter/多块虚拟线；
+- 超长音频的流式播放：未实现；
+- 自动更新、代码签名、Windows 10 真机验证：尚未完成；
+- 任意第三方插件的音频注入或进程内捕获：不支持。
+
+Auralis 不捆绑 A+B / C+D 版 VB-CABLE；只按 VB-Audio 许可原样内置标准版 VB-CABLE。VB-CABLE 是 VB-Audio 的 donationware，详见 [VB-Audio Licensing](https://vb-audio.com/Services/licensing.htm)。企业/机构部署需要按 VB-Audio 的要求取得授权。
+
+---
+
+## 快捷键
+
+| 操作 | 键 |
+| --- | --- |
+| 播放槽位 1–4 | `1` `2` `3` `4` |
+| 播放槽位 5–8 | `Q` `W` `E` `R` |
+| 播放槽位 9–12 | `A` `S` `D` `F` |
+| 播放槽位 13–16 | `Z` `X` `C` `V` |
+| 全局触发槽位 | `Ctrl+Alt+槽位键`（需开启全局热键） |
+| 命令面板/全局搜索 | `Ctrl+K` |
+| 退出命令面板 | `Esc` |
+
+---
+
+## 常见问题
+
+**Q：安装时 SmartScreen 说未知发布者？**  
+A：当前构建没有 Authenticode 签名；确认来源是 GitHub Release 后继续。
+
+**Q：为什么语音软件里没有声音？**  
+A：最常见是 `CABLE Input` / `CABLE Output` 选反，或没有打开“发送到语音输出”。先按“场景八”逐项检查。
+
+**Q：游戏里能听到自己说话的回声？**  
+A：目标应用里又开了“监听此设备”，或 Auralis 主输出与系统回环默认输出相同。关掉播放设备监听，或换一个主输出设备。
+
+**Q：只放音效，不需要虚拟声卡，可以吗？**  
+A：可以。主输出直接选耳机/扬声器，关闭语音输出即可。
+
+**Q：为什么应用采集在 Windows 10 上不可用？**  
+A：应用级回环要求 Windows 11 22H2+；Windows 10 使用系统回环或音效板。
+
+**Q：音效板能像音乐播放器一样拖进度吗？**  
+A：可以。0.45 起音效板顶部有 NOW PLAYING，支持进度、暂停、上一首/下一首和连续播放。
+
+---
+
+## 编译指南
+
+### 环境准备
+
+在 Windows 10/11 x64 上准备：
+
+| 依赖 | 要求 |
+| --- | --- |
+| Node.js | 24.x（CI 使用 Node 24） |
+| Rust | stable，`x86_64-pc-windows-msvc` |
+| Visual Studio Build Tools | 2022，安装“使用 C++ 的桌面开发”与 Windows SDK |
+| WebView2 Runtime | Windows 11 已内置；Windows 10 可能需要安装 |
+| Git | 任意近期版本 |
+
+NSIS / WiX 由 Tauri 构建工具在首次构建时下载，通常无需手动安装。
+
+### 获取代码并构建
+
+```powershell
+git clone https://github.com/Majiko-Z/auralis.git
+cd auralis
+npm ci
+
+# 开发运行（带 Tauri 后端）
+npm run tauri:dev
+```
+
+如果只需要看前端界面：
+
+```powershell
+npm run dev
+```
+
+### 测试与检查
+
+```powershell
+npm run check          # 版本一致性 + Vitest + TypeScript + Vite 构建
+npm run ui:check       # 浏览器 UI 溢出/视图检查
+npm run ui:zoom        # 200% 缩放检查
+```
+
+Rust 侧：
+
+```powershell
+cd src-tauri
+cargo fmt --check
+cargo test
+cargo clippy --all-targets -- -D warnings
+```
+
+### 构建安装包
+
+```powershell
+npm run tauri:build
+```
+
+默认产物：
+
+```text
+src-tauri/target/release/bundle/msi/Auralis_<版本>_x64_en-US.msi
+src-tauri/target/release/bundle/nsis/Auralis_<版本>_x64-setup.exe
+```
+
+如果设置了自定义 `CARGO_TARGET_DIR`，把路径中的 `src-tauri/target` 换成该目录。
+
+构建时会自动：
+
+- 把新手 PDF 编译进 exe；
+- 把官方 VB-CABLE Pack46 编译进 exe；
+- 生成 MSI 与 NSIS 安装包。
+
+安装包不会被 Git 跟踪（`artifacts/` 已在 `.gitignore` 中），发布时请附加到 GitHub Release，而不是提交进仓库。
+
+### 可选：发布前自动回归
+
+```powershell
+npm run desktop:check   # 需要已构建的 release exe；会启动真实 Tauri/WebView2
+npm run install:smoke   # 需要已构建的 MSI/NSIS；真实安装/卸载回归
+npm run release:manifest
+npm run sbom
+```
+
+`desktop:check` 使用 WebView2 远程调试端口 `9222`。如果本机有其他 Tauri 应用占用了该端口，先关闭它。
+
+### 版本号与变更记录
+
+发布前同步版本号：
+
+```powershell
+npm run version:set -- 0.45.2
+```
+
+然后：
+
+1. 更新 `CHANGELOG.md`；
+2. 运行 `npm run version:check`；
+3. 提交并打标签；
+4. 构建并上传安装包。
+
+---
+
+## 发布到 GitHub Releases（下载链接）
+
+GitHub 的安装包不放在仓库文件树里，而是放在 **Releases → Assets**。这样 README 可以使用稳定的“最新版下载”链接。
+
+### 方式 A：自动发布（推荐，使用仓库内工作流）
+
+仓库已包含 `.github/workflows/release.yml`。推送形如 `vX.Y.Z` 的标签时，它会：
+
+1. 在 Windows runner 上执行 `npm ci`；
+2. 执行 `npm run tauri:build`；
+3. 创建/更新 GitHub Release；
+4. 上传 MSI、NSIS 安装包。
+
+流程：
+
+```powershell
+npm run version:set -- 0.45.2
+# 更新 CHANGELOG.md
+npm run version:check
+
+git add -A
+git commit -m "release: v0.45.2"
+git tag -a v0.45.2 -m "Auralis 0.45.2"
+git push origin main --tags
+```
+
+推送后打开仓库的 **Actions → Release** 等待完成即可。完成后：
+
+- 最新版页面：`https://github.com/Majiko-Z/auralis/releases/latest`
+- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.45.2/Auralis_0.45.2_x64-setup.exe`
+- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.45.2/Auralis_0.45.2_x64_en-US.msi`
+
+> 首次发布当前 `0.45.1` 时，如果标签早于工作流提交，请用方式 B 手动创建 Release；或先发一个更高的补丁版本。
+
+### 方式 B：手动发布（当前 0.45.1 可直接用）
+
+1. 本地完成构建：`npm run tauri:build`；
+2. 打开 GitHub 仓库 → **Releases** → **Draft a new release**；
+3. 选择或创建 tag，例如 `v0.45.1`；
+4. 填写标题 `Auralis 0.45.1`，正文从 `CHANGELOG.md` 复制并补充下载说明；
+5. 把以下文件拖到 **Attach binaries**：
+   - `Auralis_0.45.1_x64-setup.exe`
+   - `Auralis_0.45.1_x64_en-US.msi`
+   - `SHA256SUMS.txt`
+6. 点击 **Publish release**。
+
+完成后，GitHub 会自动生成 Assets 下载链接；`releases/latest` 会跳转到最新发布的版本。
+
+### GitHub Release 约定
+
+- 不把 `.msi` / `.exe` / `artifacts/` 提交进 Git；二进制只放在 Release Assets；
+- tag 使用 `vX.Y.Z`，必须与 `package.json`、`Cargo.toml`、`tauri.conf.json` 一致；
+- 同一个版本不要静默替换已有安装包；修复后发新的补丁版本；
+- Release 正文写清楚版本、变更、校验值和已知限制；
+- 每个安装包附 `SHA256SUMS.txt`；
+- 不要删除已经发布的旧版本，除非确认无人依赖；
+- 自动工作流使用仓库自带的 `GITHUB_TOKEN`，需要 `contents: write` 权限。
+
+更细的发布步骤见 [docs/RELEASE.md](docs/RELEASE.md)。
+
+---
 
 ## 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [产品需求文档](docs/00-product-brief.md) | 用户、场景、功能边界、需求与成功指标 |
-| [技术选型](docs/01-technology-selection.md) | 候选方案对比、技术栈、编解码与虚拟设备策略 |
-| [系统架构](docs/02-architecture.md) | 进程/线程模型、音频图、数据模型、IPC、安全与性能预算 |
-| [UI 设计](docs/03-ui-design.md) | 品牌、黑白字符图标、信息架构、页面规格、设计令牌与交互规范 |
-| [里程碑规划](docs/04-roadmap.md) | M0–M5 计划、验收门槛、风险与发布策略 |
-| [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 支持矩阵、版本门控、文案与测试清单 |
-| [安装、卸载与版本](docs/06-installation-and-versioning.md) | MSI/NSIS、数据清理、SemVer、升级兼容与 QA |
-| [M0 QA 报告](docs/07-qa-m0.md) | M0 自动化、UI 溢出、安装/卸载验证记录 |
-| [M1 QA 报告](docs/08-qa-m1.md) | 音频导入/播放、SQLite v2、音效板真实桌面验证 |
-| [M1 交叉审查](docs/09-m1-cross-review.md) | M1 核心闭环审查、已修复项、M1.1 backlog |
-| [M2 QA 报告](docs/10-qa-m2.md) | 媒体库列表/搜索/筛选/导入不入槽/分配/移除、单实例与安装回归 |
-| [M2.1 QA 报告](docs/11-qa-m2-1.md) | 分区/标签/FTS5、schema v3、真实桌面与安装回归 |
-| [M2.1 交叉审查](docs/12-m2-1-cross-review.md) | 整理层审查、已修复项与 M2.2 backlog |
-| [M2.2 QA 报告](docs/13-qa-m2-2.md) | 批量多选/移动/标签/移除、排序与安装回归 |
-| [M2.2 交叉审查](docs/14-m2-2-cross-review.md) | 批量事务、选择收敛与 M2.3 规模风险 |
-| [功能缺口审计](docs/15-feature-gap-audit.md) | 对照 M0–M5 的已完成/未完成清单与优先事项 |
-| [M2.3 QA 报告](docs/16-qa-m2-3.md) | 表格/虚拟化、10k 后端基准与安装回归 |
-| [M2.3 交叉审查](docs/17-m2-3-cross-review.md) | 窗口化风险、10k UI 未测项与下一步 |
-| [M2.4 QA 报告](docs/18-qa-m2-4.md) | 卡片网格、缺失文件重定位与安装回归 |
-| [M2.4 交叉审查](docs/19-m2-4-cross-review.md) | 卡片虚拟化、重定位风险与文件健康余项 |
-| [M2.5 QA 报告](docs/20-qa-m2-5.md) | 拖放/递归目录导入切片 |
-| [M2.5 交叉审查](docs/21-m2-5-cross-review.md) | 导入切片风险与 M2.5 余项 |
-| [M3 设备层 QA](docs/22-qa-m3-devices.md) | 输出/输入枚举、主输出选择、虚拟音频线检测 |
-| [M3 设备层交叉审查](docs/23-m3-device-cross-review.md) | 设备层风险与 M3 路由/采集余项 |
-| [M4 首启引导 QA](docs/24-qa-m4-onboarding.md) | 首启三步、跳转与持久化 |
-| [M4 首启引导交叉审查](docs/25-m4-onboarding-cross-review.md) | 引导风险与 M4 余项 |
-| [M5 发布就绪](docs/26-m5-release-readiness.md) | 发布清单、校验和与 M5 余项 |
-| [M4 命令面板 QA](docs/27-qa-m4-command-palette.md) | Ctrl+K、搜索、键盘与动作 |
-| [M4 命令面板交叉审查](docs/28-m4-command-palette-cross-review.md) | 面板风险与 M4 余项 |
-| [M3 回环采集 QA](docs/29-qa-m3-loopback.md) | 系统回环、电平与边界 |
-| [M3 回环采集交叉审查](docs/30-m3-loopback-cross-review.md) | 回环风险与路由余项 |
-| [M3 系统声音路由 QA](docs/31-qa-m3-system-route.md) | 系统声音混入语音输出 |
-| [M3 系统声音路由交叉审查](docs/32-m3-system-route-cross-review.md) | 格式/反馈/源矩阵余项 |
-| [M4 无障碍焦点](docs/33-m4-accessibility-focus.md) | 焦点陷阱、Esc、重看引导 |
-| [M4 全局搜索 QA](docs/37-qa-m4-global-search.md) | Ctrl+K 素材/分区/页面、命中与边界 |
-| [M4 全局搜索交叉审查](docs/38-m4-global-search-cross-review.md) | 前端过滤、上限、分区联动风险 |
-| [M4 200% 缩放与可访问名称 QA](docs/39-qa-m4-zoom-accessibility.md) | 720×450 六页、控件命名、跳转/焦点 |
-| [M4 缩放可访问性交叉审查](docs/40-m4-zoom-accessibility-cross-review.md) | 浮层/真实读屏/400% 未测 |
-| [M5 卸载数据选择 QA](docs/41-qa-m5-uninstall-choice.md) | 保留/清除行为与偏好文件 |
-| [M5 卸载数据选择交叉审查](docs/42-m5-uninstall-choice-cross-review.md) | 无安装器选择页/恢复入口风险 |
-| [M5 诊断包 QA](docs/43-qa-m5-diagnostics.md) | 导出内容、排除音频与边界 |
-| [M5 诊断包交叉审查](docs/44-m5-diagnostics-cross-review.md) | 脱敏/上传/崩溃收集风险 |
-| [M5 内置新手指南 QA](docs/45-qa-m5-bundled-guide.md) | PDF 随安装包、界面入口与释放路径 |
-| [M5 内置指南交叉审查](docs/46-m5-bundled-guide-cross-review.md) | 阅读器/版本同步/安装包体积 |
-| [M5 内置 VB-CABLE QA](docs/47-qa-m5-vb-cable.md) | 官方包校验、检测、UAC 与许可 |
-| [M5 内置 VB-CABLE 交叉审查](docs/48-m5-vb-cable-cross-review.md) | 驱动安装/杀毒/卸载风险 |
-| [音效板播放控制 QA](docs/49-qa-m5-soundboard-transport.md) | 进度/暂停/队列/时长 |
-| [音效板播放控制交叉审查](docs/50-m5-transport-cross-review.md) | 多路/结束行为/超长音频 |
-| [M5 SBOM](docs/34-m5-sbom.md) | CycloneDX、组件数与边界 |
-| [M3 应用级采集 QA](docs/35-qa-m3-app-capture.md) | 进程回环、真实采集与边界 |
-| [M3 应用级采集交叉审查](docs/36-m3-app-capture-cross-review.md) | 单应用/共享路由风险 |
-| [可视化 UI 概念稿](design/ui-concept.html) | 可交互的桌面端高保真概念界面（浏览器打开） |
-| [黑白工业印花图标](design/icon-showcase.html) | `Ψ×` 印刷徽记、反白版、套准线、条码与尺寸展示 |
-| [架构决策记录](docs/adr/) | 关键技术取舍的上下文与后果 |
+| [开发者文档](docs/DEVELOPER.md) | 架构、里程碑、测试、历史 README（内部维护） |
+| [新手使用指南 PDF](docs/guide/Auralis-新手使用指南.pdf) | 16 页图文教程，已内置到安装包 |
+| [发布与下载链接](docs/RELEASE.md) | GitHub Release 手动/自动发布、校验和、直链格式 |
+| [安装、卸载与版本](docs/06-installation-and-versioning.md) | MSI/NSIS、数据清理、SemVer |
+| [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 能力矩阵 |
+| [音效板播放控制](docs/49-qa-m5-soundboard-transport.md) | 进度/暂停/队列/时长限制 |
+| [内置 VB-CABLE](docs/47-qa-m5-vb-cable.md) | 官方包校验、UAC 安装与许可 |
+| [完整 QA 与交叉审查](docs/) | 各里程碑的质量记录 |
 
-## 技术一览
+运行时也可以在应用内打开新手 PDF：
 
-```text
-桌面壳        Tauri 2.12
-前端          React 19 · TypeScript · Vite 8 · 原生 CSS 设计令牌
-本地音频      Rust · cpal/WASAPI（默认输出）· Symphonia
-设置/数据     SQLite（rusqlite）· schema v1
-系统能力      windows-version · 统一能力门控
-设备占用      Core Audio 会话枚举（M3）
-测试          Vitest · Rust tests · Playwright Core + Edge 视觉/溢出检查
-安装          MSI（per-user WiX）· NSIS（currentUser）· 卸载清理 helper
-```
+- 顶栏 `i` 按钮；
+- 设置 → 版本与诊断 → **打开新手指南**。
 
-## 计划中的仓库结构
-
-```text
-auralis/
-├─ src/                     # React 前端（M0 工作台）
-├─ src-tauri/               # Tauri 入口、命令、SQLite、Windows 系统信息
-│  ├─ windows/              # NSIS hook 与 per-user WiX 模板
-│  └─ icons/                # 安装包/窗口图标
-├─ scripts/                 # 版本同步、UI 检查、安装卸载冒烟
-├─ design/                  # 品牌图标、概念稿、设计资产
-├─ docs/                    # 产品、工程、安装与 QA 文档
-├─ .github/workflows/       # Windows CI
-└─ CHANGELOG.md
-```
-
-## 下一步
-
-1. M2.5 余项：文件系统监视/自动重定位、重复处理撤销、10k 连续帧率、多级分区/拖拽、视频/FFmpeg。
-2. M3：每应用独立延迟/路由、自适应漂移、高质量抗混叠重采样。
-3. M4：国际化；屏幕阅读器真实走查（NVDA/Narrator）；首启引导浮层缩放审计。
-4. M5：代码签名、自动更新/回滚、Windows 10 真机、安装器交互式卸载选择。
-5. M1.1 并行：可重映射热键、每槽裁剪/淡入淡出、100 文件/30 分钟压力测试。
+---
 
 ## 许可
 
-项目许可证尚未确定。图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版），不含中文字形，遵循 SIL Open Font License 1.1；详见 [设计许可说明](design/licenses/README.md)。
+项目许可证尚未最终确定。图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版），不含中文字形，遵循 SIL Open Font License 1.1；详见 [设计许可说明](design/licenses/README.md)。
 
-
-
+内置的 VB-CABLE 由 VB-Audio 提供，遵循 VB-Audio 的分发许可与 donationware 模式。Auralis 的源代码许可与 VB-CABLE 的许可相互独立。
