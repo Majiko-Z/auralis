@@ -509,6 +509,14 @@ git push origin main --tags
 
 ## 许可
 
-项目许可证尚未最终确定。图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版），不含中文字形，遵循 SIL Open Font License 1.1；详见 [设计许可说明](design/licenses/README.md)。
+本项目采用 **[PolyForm Noncommercial License 1.0.0](LICENSE)**。
+
+- 允许个人学习、研究、实验、私人娱乐、爱好项目，以及非营利组织/教育/公共研究等非商业用途；
+- **不得商业使用**；
+- **对项目的修改版、衍生作品同样不得商业使用**；修改、改名、重新打包、闭源分发都不能绕过此限制；
+- 商业授权需要作者另行书面许可，可通过 GitHub 仓库主页联系；
+- 中文摘要见 [LICENSE.zh-CN.md](LICENSE.zh-CN.md)，另见 [非商业声明](NOTICE.md)；摘要仅供理解，法律文本以 [LICENSE](LICENSE) 英文原文为准。
+
+图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版），不含中文字形，遵循 SIL Open Font License 1.1；详见 [设计许可说明](design/licenses/README.md)。
 
 内置的 VB-CABLE 由 VB-Audio 提供，遵循 VB-Audio 的分发许可与 donationware 模式。Auralis 的源代码许可与 VB-CABLE 的许可相互独立。

@@ -254,7 +254,9 @@ auralis/
 
 ## 许可
 
-项目许可证尚未确定。图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版），不含中文字形，遵循 SIL Open Font License 1.1；详见 [设计许可说明](../design/licenses/README.md)。
+项目采用 PolyForm Noncommercial License 1.0.0；原始代码、修改版和衍生作品均不得商业使用。法律文本见 [LICENSE](../LICENSE)，中文摘要见 [LICENSE.zh-CN.md](../LICENSE.zh-CN.md)。
+
+图标字形轮廓基于 Noto Serif SC（希腊 `Ψ`）与 Noto Sans SC（拉丁 `×` 与微排版），不含中文字形，遵循 SIL Open Font License 1.1；详见 [设计许可说明](../design/licenses/README.md)。
 
 
 

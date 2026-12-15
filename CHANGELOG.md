@@ -8,6 +8,12 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+### License
+
+- Adopt PolyForm Noncommercial License 1.0.0.
+- Clarify that modified versions and derivative works may not be used commercially.
+
+
 ### Documentation
 
 - Move the maintainer README to `docs/DEVELOPER.md`.
