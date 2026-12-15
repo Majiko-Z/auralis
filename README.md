@@ -2,7 +2,9 @@
 
 <img src="design/logo.svg" width="72" height="72" alt="Auralis 黑白工业印花 Ψ× 图标">
 
-> 本机音效板 × 音频路由工作台。把音效、音乐、系统声和应用声音，送到你指定的扬声器、麦克风或另一个应用。
+> 本机音效板 × 音频路由工作台。
+>
+> **开黑时把语音包/BGM 送进游戏语音；直播或会议时把系统声/应用声送进麦克风；也可以把应用 A 的声音转给应用 B。**
 
 [![当前版本](https://img.shields.io/badge/release-v0.45.1-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1)
 [![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)](#系统要求)
