@@ -35,10 +35,10 @@ for (let attempt = 0; attempt < 80; attempt += 1) {
 
 const views = [
   ["概览", ".overview-page"],
-  ["音效板", ".soundboard-page"],
-  ["媒体库", ".library-page"],
+  ["音效播放", ".soundboard-page"],
+  ["音乐库", ".library-page"],
   ["设备占用", ".devices-page"],
-  ["应用采集", ".capture-page"],
+  ["应用转发", ".capture-page"],
   ["设置", ".settings-page"],
 ];
 const failures = [];

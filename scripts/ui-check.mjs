@@ -156,7 +156,7 @@ try {
         fullPage: false,
       });
 
-      await page.locator(".nav-item").filter({ hasText: "音效板" }).click();
+      await page.locator(".nav-item").filter({ hasText: "音效播放" }).click();
       await page.locator(".soundboard-page").waitFor();
       const soundboardLayout = await page.evaluate(() => {
         const main = document.querySelector(".main-scroll");
@@ -190,7 +190,7 @@ try {
         fullPage: false,
       });
 
-      await page.locator(".nav-item").filter({ hasText: "媒体库" }).click();
+      await page.locator(".nav-item").filter({ hasText: "音乐库" }).click();
       await page.locator(".library-page").waitFor();
       const libraryLayout = await page.evaluate(() => {
         const main = document.querySelector(".main-scroll");
@@ -291,7 +291,7 @@ try {
   }
 
   // Check the capture page as a representative non-overview page.
-  await page.locator(".nav-item").filter({ hasText: "应用采集" }).click();
+  await page.locator(".nav-item").filter({ hasText: "应用转发" }).click();
   await page.locator(".capture-page").waitFor();
   const placeholderLayout = await page.evaluate(() => {
     const main = document.querySelector(".main-scroll");

@@ -1965,6 +1965,29 @@ pre,
   text-align: right;
 }
 
+.play-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
+.play-to select {
+  width: 150px;
+  max-width: 150px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
 .transport-stat {
   display: inline-flex;
   align-items: center;

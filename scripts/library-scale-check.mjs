@@ -103,7 +103,7 @@ con.close()
   await page.locator(".page-header h1").waitFor({ timeout: 30000 });
 
   const started = Date.now();
-  await page.locator(".nav-item").filter({ hasText: "媒体库" }).click();
+  await page.locator(".nav-item").filter({ hasText: "音乐库" }).click();
   await page.locator(".library-row").first().waitFor({ timeout: 30000 });
   const loadMs = Date.now() - started;
 

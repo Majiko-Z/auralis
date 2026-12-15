@@ -516,14 +516,14 @@ export function SettingsPage({
           <div className="voice-route-row">
             <div>
               <span className="tiny-label">SOURCE ROUTE</span>
-              <strong>音效板 → 语音输出</strong>
+              <strong>音效播放 → 语音输出</strong>
               <small>关闭时音效仍从主输出播放，只是不再发送到语音设备。</small>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={voice.soundboardSend}
-              aria-label="音效板发送到语音输出"
+              aria-label="音效播放发送到语音输出"
               className={`switch ${voice.soundboardSend ? "is-on" : ""}`}
               disabled={browser || savingVoice}
               onClick={() => void changeSoundboardSend(!voice.soundboardSend)}
@@ -803,7 +803,7 @@ export function SettingsPage({
               <dt>卸载行为</dt>
               <dd>
                 {keepData
-                  ? "保留媒体库、分区、标签与设置；清理缓存/日志"
+                  ? "保留音乐库、分区、标签与设置；清理缓存/日志"
                   : "删除应用数据；仅保留一个 uninstall-meta.json"}
               </dd>
             </div>
@@ -814,7 +814,7 @@ export function SettingsPage({
                   type="button"
                   role="switch"
                   aria-checked={keepData}
-                  aria-label="卸载时保留媒体库与设置"
+                  aria-label="卸载时保留音乐库与设置"
                   className={`switch ${keepData ? "is-on" : ""}`}
                   disabled={browser || savingKeepData}
                   onClick={() => void changeKeepData(!keepData)}
@@ -822,7 +822,7 @@ export function SettingsPage({
                   <span />
                 </button>
                 <span className="settings-os-note">
-                  {browser ? "浏览器预览不写入卸载偏好" : "默认关闭；开启后重装可继承媒体库与设置"}
+                  {browser ? "浏览器预览不写入卸载偏好" : "默认关闭；开启后重装可继承音乐库与设置"}
                 </span>
               </dd>
             </div>

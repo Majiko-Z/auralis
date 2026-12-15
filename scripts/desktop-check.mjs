@@ -105,7 +105,7 @@ try {
     bodyText: document.body.innerText.slice(0, 500),
   }));
 
-  if (!boot.bodyText.includes("本地工作台")) {
+  if (!boot.bodyText.includes("概览")) {
     throw new Error(`Unexpected UI content: ${boot.bodyText}`);
   }
   if (boot.bodyText.includes("浏览器预览")) {
@@ -178,7 +178,7 @@ try {
   // a fresh app page bootstrap rather than only the in-memory React state.
   await page.reload({ waitUntil: "networkidle" });
   await page.locator(".page-header h1").waitFor({ timeout: 30000 });
-  await page.locator(".nav-item").filter({ hasText: "音效板" }).click();
+  await page.locator(".nav-item").filter({ hasText: "音效播放" }).click();
   await page.locator(".soundboard-page").waitFor();
   await page.locator(".pad-card:not(.is-empty) .pad-trigger").first().click();
   await page.waitForTimeout(250);
@@ -436,7 +436,7 @@ try {
     throw new Error(`Library batch operations failed: ${JSON.stringify(batchCheck)}`);
   }
 
-  await page.locator(".nav-item").filter({ hasText: "媒体库" }).click();
+  await page.locator(".nav-item").filter({ hasText: "音乐库" }).click();
   await page.locator(".library-page").waitFor();
   await page.locator(".library-row").first().waitFor();
   await page.waitForTimeout(400);
@@ -612,7 +612,9 @@ try {
     const routeMain = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "main" });
     const routeBoth = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "both" });
     const routeVoice = await invoke("set_app_capture_route", { pid: targets[0].pid, route: "voice" });
+    const saved = await invoke("get_saved_app_captures");
     const stopped = await invoke("stop_all_app_captures");
+    const savedAfterStop = await invoke("get_saved_app_captures");
     const systemStopped = await invoke("stop_loopback");
     return {
       requested: targets.map((target) => ({ pid: target.pid, name: target.processName })),
@@ -629,6 +631,9 @@ try {
       systemRunning: system.running && system.available,
       systemStopped: !systemStopped.running,
       stopped: stopped.length,
+      savedCount: saved.length,
+      savedRoute: saved[0]?.route,
+      savedAfterStop: savedAfterStop.length,
     };
   }, app.pid);
   if (
@@ -643,7 +648,10 @@ try {
     !appCapture.systemRunning ||
     !appCapture.systemStopped ||
     !appCapture.gains.includes(0.7) ||
-    !appCapture.delays.includes(80)
+    !appCapture.delays.includes(80) ||
+    appCapture.savedCount < 1 ||
+    appCapture.savedRoute !== "voice" ||
+    appCapture.savedAfterStop !== 0
   ) {
     throw new Error(`Application capture failed: ${JSON.stringify(appCapture)}`);
   }
@@ -666,7 +674,7 @@ try {
   if (!loopback.started || !loopback.running || !loopback.available || !loopback.stopped) {
     throw new Error(`System loopback capture failed: ${JSON.stringify(loopback)}`);
   }
-  await page.locator(".nav-item").filter({ hasText: "应用采集" }).click();
+  await page.locator(".nav-item").filter({ hasText: "应用转发" }).click();
   await page.locator(".capture-page").waitFor();
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(artifacts, "desktop-capture.png"), fullPage: false });

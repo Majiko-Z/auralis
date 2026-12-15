@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ActiveVoice, BootstrapPayload, PadView, PlaybackState, SoundboardView, SoundView } from "../types";
+import type { ActiveVoice, AudioDevicesView, BootstrapPayload, PadView, PlaybackState, SoundboardView, SoundView } from "../types";
 import {
   clearSlot,
+  getAudioDevices,
   getPlaybackState,
   getSoundboard,
   importAudio,
@@ -13,6 +14,7 @@ import {
   resumeSound,
   seekSound,
   setMasterVolume,
+  setOutputDevice,
   stopAll,
   stopSound,
 } from "../api";
@@ -80,6 +82,9 @@ export function SoundboardPage({
   const [busy, setBusy] = useState(false);
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
+  const [selectedOutput, setSelectedOutput] = useState(data.audio.deviceName);
+  const [savingOutput, setSavingOutput] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [autoNext, setAutoNext] = useState(false);
@@ -108,6 +113,19 @@ export function SoundboardPage({
   const currentPosition = currentVoice?.positionSeconds ?? 0;
   const currentDuration = currentVoice?.durationSeconds ?? (currentSound?.durationMs ?? 0) / 1000;
   const canImport = desktop && data.storageReady && !busy;
+
+  useEffect(() => {
+    if (!desktop) return;
+    let mounted = true;
+    void getAudioDevices()
+      .then((next) => {
+        if (mounted) setDevices(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+    };
+  }, [desktop]);
 
   useEffect(() => {
     if (!desktop) return;
@@ -157,13 +175,28 @@ export function SoundboardPage({
     return () => window.clearTimeout(timer);
   }, [desktop, volume]);
 
+  async function changeOutput(name: string) {
+    setSelectedOutput(name);
+    setSavingOutput(true);
+    setMessage(null);
+    try {
+      const info = await setOutputDevice(name || null);
+      setPlayback((current) => ({ ...current, audio: info, audioAvailable: info.available }));
+      setMessage(info.available ? `已切换输出：${info.deviceName}` : info.error ?? "输出设备不可用");
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingOutput(false);
+    }
+  }
+
   const handleImport = useCallback(async () => {
     if (!canImport) {
       setMessage(
         !desktop
           ? "浏览器预览不打开音频设备，请在桌面应用中导入。"
           : !data.storageReady
-            ? data.storageError ?? "媒体库存储不可用。"
+            ? data.storageError ?? "音乐库存储不可用。"
             : "正在处理上一个操作，请稍候。",
       );
       return;
@@ -360,9 +393,9 @@ export function SoundboardPage({
     <div className="page soundboard-page">
       <header className="page-header">
         <div className="page-header-copy">
-          <span className="eyebrow">M1 · LOCAL PLAYBACK</span>
-          <h1>音效板</h1>
-          <p>导入本地音频，点击或按键立即触发。素材只被路径引用，原始文件不会被修改。</p>
+          <span className="eyebrow">LOCAL PLAYBACK</span>
+          <h1>音效播放</h1>
+          <p>像 Soundpad 一样点按槽位或按全局快捷键播放音效/音乐；在下方选择播放到哪个输出设备。</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">16 PADS</span>
@@ -397,7 +430,7 @@ export function SoundboardPage({
         <div className="notice-banner" role="status">
           <Icon name="alert" size={16} />
           <div>
-            <strong>媒体库存储不可用</strong>
+            <strong>音乐库存储不可用</strong>
             <p>{data.storageError}</p>
           </div>
         </div>
@@ -417,6 +450,22 @@ export function SoundboardPage({
           <Icon name="stop" size={14} />
           全部停止
         </button>
+        <label className="play-to">
+          <span>播放到</span>
+          <select
+            value={selectedOutput}
+            onChange={(event) => void changeOutput(event.target.value)}
+            disabled={!desktop || savingOutput || devices.outputs.length === 0}
+            aria-label="播放输出设备"
+          >
+            <option value="">跟随系统默认</option>
+            {devices.outputs.map((device) => (
+              <option key={device.name} value={device.name}>
+                {device.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="volume-control">
           <Icon name="volume" size={15} />
           <input
@@ -446,8 +495,8 @@ export function SoundboardPage({
           <strong>{currentSound?.title ?? "未选择曲目"}</strong>
           <small>
             {queue.length > 0
-              ? `${currentId ? Math.max(1, queue.findIndex((sound) => sound.id === currentId) + 1) : 0} / ${queue.length} · 音效板队列`
-              : "从音效板点击一个槽位开始"}
+              ? `${currentId ? Math.max(1, queue.findIndex((sound) => sound.id === currentId) + 1) : 0} / ${queue.length} · 播放队列`
+              : "从音效播放槽位点击一个开始"}
           </small>
         </div>
         <div className="now-playing-controls">
@@ -528,7 +577,7 @@ export function SoundboardPage({
       ) : null}
 
       <div className="soundboard-layout">
-        <section className="pad-grid" aria-label="音效板槽位">
+        <section className="pad-grid" aria-label="音效播放槽位">
           {board.slots.map((pad, index) => (
             <PadCard
               key={pad.slot}
@@ -548,8 +597,8 @@ export function SoundboardPage({
           <section className="panel output-card">
             <div className="panel-head">
               <div>
-                <span className="card-index">OUTPUT / DEFAULT</span>
-                <h2>默认输出</h2>
+                <span className="card-index">OUTPUT / DEVICE</span>
+                <h2>输出设备</h2>
               </div>
               <Icon name="volume" size={18} />
             </div>
@@ -577,7 +626,7 @@ export function SoundboardPage({
               </div>
             </dl>
             <p className="panel-note">
-              M1 先使用系统默认输出；M3 再接入双输出与虚拟音频线路由。
+              选择播放到耳机/扬声器；需要送进游戏或聊天软件时，在设置里启用语音输出并选择 CABLE Input。
             </p>
           </section>
 
@@ -591,10 +640,10 @@ export function SoundboardPage({
             </div>
             <ol className="pad-help-list">
               <li>点击空槽位或“导入音频”选择文件。</li>
-              <li>点击音效卡片播放；再次点击可叠加播放。</li>
+              <li>点击音效槽位播放；再次点击可叠加播放。</li>
               <li>使用 <kbd>1</kbd>–<kbd>4</kbd>、<kbd>Q</kbd>–<kbd>R</kbd>、<kbd>A</kbd>–<kbd>F</kbd>、<kbd>Z</kbd>–<kbd>V</kbd> 触发。</li>
             </ol>
-            <p className="format-note">支持 WAV / MP3 / FLAC / OGG / M4A(AAC)。视频音轨与扩展格式在 M2。</p>
+            <p className="format-note">支持 WAV / MP3 / FLAC / OGG / M4A(AAC)。</p>
           </section>
 
           <section className="panel global-keys-card">
@@ -650,7 +699,7 @@ export function SoundboardPage({
       </div>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · M1 本地播放</span>
+        <span>聆境 Auralis · 音效播放</span>
         <span>LOCAL FILE / NO CLOUD / NO DRIVER</span>
       </footer>
     </div>
@@ -709,7 +758,7 @@ function PadCard({ pad, hotkey, activeVoice, preparing, disabled, onPlay, onClea
           className="pad-clear"
           onClick={onClear}
           aria-label={`清空槽位 ${pad.slot + 1}`}
-          title="清空槽位（保留媒体库记录）"
+          title="清空槽位（保留音乐库记录）"
         >
           <Icon name="close" size={12} />
         </button>

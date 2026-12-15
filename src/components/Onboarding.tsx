@@ -7,20 +7,20 @@ const steps = [
   {
     index: "01",
     icon: "library" as const,
-    title: "把声音放进来",
-    copy: "媒体库支持拖放、文件夹导入和批量标签。导入后按槽位分配，或直接双击播放。",
+    title: "把音乐或音效放进来",
+    copy: "在音乐库导入本地文件；选中后可以先预览，再分配到 16 个播放槽位。",
   },
   {
     index: "02",
     icon: "routing" as const,
-    title: "决定谁听到",
-    copy: "设置里选择主输出；需要语音输出时，再启用第二路并做延迟补偿。",
+    title: "选择播放到哪",
+    copy: "在音效播放页选择扬声器/耳机；要送进游戏或聊天软件，设置语音输出为 CABLE Input。",
   },
   {
     index: "03",
     icon: "soundboard" as const,
-    title: "把热键交给肌肉记忆",
-    copy: "默认 Ctrl+Alt+槽位键。冲突的热键会在音效板标出，也可以只用界面操作。",
+    title: "给常用音效设快捷键",
+    copy: "设置 → 全局快捷键，为每个槽位录制自己的组合键；窗口最小化后仍可触发。",
   },
 ];
 
@@ -43,7 +43,7 @@ export function Onboarding({
         ref={dialogRef}
       >
         <header className="onboarding-head">
-          <span className="eyebrow">FIRST RUN · M4</span>
+          <span className="eyebrow">FIRST RUN</span>
           <h2 id="onboarding-title">三件事，开始使用聆境</h2>
           <p>本地优先，不上传素材。任何时候都可以在设置里重新调整。</p>
         </header>

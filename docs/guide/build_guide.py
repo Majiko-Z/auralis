@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.46.0")
+    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.47.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -285,7 +285,7 @@ doc = Document()
 setup(doc)
 doc.core_properties.title = "聆境 Auralis 新手使用指南"
 doc.core_properties.author = "Auralis"
-doc.core_properties.subject = "本地音效板与音频路由"
+doc.core_properties.subject = "本地音效播放与音频路由"
 
 # Cover
 cover = doc.add_paragraph()
@@ -310,7 +310,7 @@ set_run_font(run, size=20, color=MID)
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 p.paragraph_format.space_after = Pt(26)
-run = p.add_run("本地音效板 · 系统声音 · 应用音频路由")
+run = p.add_run("本地音效播放 · 系统声音 · 应用音频路由")
 set_run_font(run, size=10.5, color=GRAY)
 
 # divider
@@ -343,7 +343,7 @@ set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = p.add_run("版本 0.46.0  ·  2026-11-10")
+run = p.add_run("版本 0.47.0  ·  2026-11-10")
 set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 page_break(doc)
@@ -361,13 +361,13 @@ table(
     doc,
     ["你想做什么", "是否支持", "前提"],
     [
-        ("音效板 / 系统声 / 应用 A 的声音 → 应用 B", "✅ 可以", "设置页一键安装 VB-CABLE；Auralis 语音输出选 CABLE Input；应用 B 麦克风选 CABLE Output"),
+        ("音效播放 / 系统声 / 应用 A 的声音 → 应用 B", "✅ 可以", "设置页一键安装 VB-CABLE；Auralis 语音输出选 CABLE Input；应用 B 麦克风选 CABLE Output"),
         ("在 Auralis 里直接选择“目标应用”作为输出", "❌ 不可以", "Auralis 只输出到音频设备，不向进程注入"),
         ("应用 A → 应用 B，且不使用虚拟音频设备", "❌ 不可以", "Windows 没有通用的进程间音频直连；必须经过虚拟设备"),
         ("应用 A 正常播放，同时复制一份给应用 B", "✅ 可以", "应用 A 继续播放；Auralis 采集 A 并路由到语音输出"),
         ("把不同应用送到不同目标应用", "❌ 当前不支持", "只有一个语音输出；需要 VoiceMeeter / 多块虚拟声卡，属于 1.x"),
-        ("只把音效板放给自己听", "✅ 可以", "不需要虚拟声卡；主输出选耳机/扬声器即可"),
-        ("Windows 10 上采集单个应用", "❌ 受系统门控", "应用级回环需要 Windows 11 22H2+；Windows 10 可用系统声音与音效板"),
+        ("只把音效播放放给自己听", "✅ 可以", "不需要虚拟声卡；主输出选耳机/扬声器即可"),
+        ("Windows 10 上采集单个应用", "❌ 受系统门控", "应用级回环需要 Windows 11 22H2+；Windows 10 可用系统声音与音效播放"),
     ],
     widths=[6.2, 3.0, 7.8],
 )
@@ -387,13 +387,13 @@ page_break(doc)
 heading(doc, "10 分钟快速开始", 1)
 body(
     doc,
-    "第一次使用按下面 5 步走。先只验证“音效板 → 目标应用”，成功后再尝试应用采集。",
+    "第一次使用按下面 5 步走。先只验证“音效播放 → 目标应用”，成功后再尝试应用音频转发。",
 )
 
 numbered(doc, 1, "安装 Auralis：双击 MSI 或 setup.exe，当前用户安装，不需要管理员权限，不安装驱动或服务。")
 numbered(doc, 2, "设置 → 虚拟音频设备 → 安装 VB-CABLE；在 UAC 中允许，安装完成后重启电脑。安装包已内置官方 VB-CABLE。")
 numbered(doc, 3, "打开 Auralis → 设置 → 音频输出：主输出选你的耳机/扬声器；“语音输出”选 CABLE Input。")
-numbered(doc, 4, "打开“启用语音输出”，并确认“音效板发送到语音输出”为开启。建议语音延迟先设 80 ms。")
+numbered(doc, 4, "打开“启用语音输出”，并确认“音效播放发送到语音输出”为开启。建议语音延迟先设 80 ms。")
 numbered(doc, 5, "打开目标应用（Discord / OBS / Zoom / 游戏语音）→ 麦克风选 CABLE Output；播放一个音效，观察目标应用麦克风电平。")
 
 image(doc, ASSETS / "flow-main-vs-voice.png", "图 1  主输出与语音输出是两条独立总线")
@@ -401,8 +401,8 @@ image(doc, ASSETS / "flow-main-vs-voice.png", "图 1  主输出与语音输出�
 callout(
     doc,
     "先别做这一步",
-    "不要把“系统声音发送到语音输出”和“音效板发送到语音输出”同时打开后再用扬声器外放。"
-    "系统回环会再次采到扬声器里的声音，容易形成回授。第一次调试请戴耳机，并先只用音效板。",
+    "不要把“系统声音发送到语音输出”和“音效播放发送到语音输出”同时打开后再用扬声器外放。"
+    "系统回环会再次采到扬声器里的声音，容易形成回授。第一次调试请戴耳机，并先只用音效播放。",
     fill="F7F7F7",
 )
 
@@ -417,10 +417,10 @@ table(
     ["页面", "用途"],
     [
         ("概览", "查看版本、输出状态、能力门控和当前配置摘要"),
-        ("音效板", "16 个槽位；导入、播放、停止、音量与快捷键"),
-        ("媒体库", "搜索/分区/标签/批量整理；把素材分配到槽位"),
+        ("音效播放", "16 个槽位；导入、播放、停止、音量与快捷键"),
+        ("音乐库", "搜索/分区/标签/批量整理；把素材分配到槽位"),
         ("设备占用", "只读查看 Windows 输出/输入音频会话与应用 PID"),
-        ("应用采集", "系统整体回环 + 多应用进程回环；每应用增益/延迟/静音/路由"),
+        ("应用音频转发", "系统整体回环 + 多应用进程回环；每应用增益/延迟/静音/路由"),
         ("设置", "主题、输出设备、语音输出、系统声音、安装与数据"),
     ],
     widths=[3.2, 13.8],
@@ -436,10 +436,10 @@ page_break(doc)
 
 # Page 5: library and hotkeys
 heading(doc, "导入素材、分配槽位、设置热键", 1)
-image(doc, ROOT / "artifacts" / "ui" / "light-1440-library.png", "图 3  媒体库空库状态：从“导入音频”或拖入文件开始", width=16.4)
+image(doc, ROOT / "artifacts" / "ui" / "light-1440-library.png", "图 3  音乐库空库状态：从“导入音频”或拖入文件开始", width=16.4)
 
 heading(doc, "导入", 2)
-numbered(doc, 1, "媒体库 → 导入音频，或把 WAV / MP3 / FLAC / OGG / M4A 文件拖进窗口。")
+numbered(doc, 1, "音乐库 → 导入音频，或把 WAV / MP3 / FLAC / OGG / M4A 文件拖进窗口。")
 numbered(doc, 2, "导入只登记文件路径，不复制原始音频；移动或删除原文件后，条目会变成“缺失”。")
 numbered(doc, 3, "在右侧检查器里可以预览、分配到槽位、移动分区、加标签。")
 
@@ -447,28 +447,29 @@ heading(doc, "分配与热键", 2)
 numbered(doc, 1, "选中素材 → 选择槽位 01–16 → 分配。一个槽位只放一个素材。")
 numbered(doc, 2, "默认全局热键为 Ctrl+Alt+槽位键；在“设置 → 全局快捷键”可以为每个槽位录制自己的组合键。")
 numbered(doc, 3, "窗口最小化后仍在后台运行，音频和全局热键继续工作；关闭窗口/Alt+F4 会退出。热键被占用时，设置页会显示冲突项。")
-numbered(doc, 4, "同一时间可叠加播放多个槽位；需要停止时用音效板的“停止全部”。")
+numbered(doc, 4, "同一时间可叠加播放多个槽位；需要停止时用音效播放的“停止全部”。")
 
-image(doc, ROOT / "artifacts" / "ui" / "light-1440-soundboard.png", "图 4  音效板：槽位、播放状态、主音量与传输控制", width=16.4)
+image(doc, ROOT / "artifacts" / "ui" / "light-1440-soundboard.png", "图 4  音效播放：槽位、播放状态、主音量与传输控制", width=16.4)
 
 heading(doc, "播放控制", 2)
 bullet(doc, "点击槽位立即播放；再次点击同一槽位会重新触发，不会等待上一次结束。")
+bullet(doc, "音效播放页顶部的“播放到”用于选择扬声器/耳机；音乐库预览也使用这个输出设备。")
 bullet(doc, "槽位右下角显示素材时长与占用状态；缺失文件会标为“缺失”，不能播放。")
 bullet(doc, "主音量控制所有槽位；单个槽位的播放不受其他槽位影响，可叠加。")
 bullet(doc, "“停止全部”立即清空当前播放；退出应用也会停止所有声音。")
-bullet(doc, "音效板新增 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首；队列按槽位顺序。")
+bullet(doc, "音效播放新增 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首；队列按槽位顺序。")
 bullet(doc, "“连续播放”默认关闭；开启后当前曲目结束会自动播放下一个占用槽位。")
 bullet(doc, "单曲不再限制 5 分钟；解码内存上限 512 MB（约 20–25 分钟立体声）。")
 
 page_break(doc)
 
 # Page 6: soundboard to app
-heading(doc, "把音效板送到目标应用", 1)
+heading(doc, "把音效播放送到目标应用", 1)
 body(
     doc,
     "这是最常用的链路：你按热键，目标应用把音效当成麦克风输入。",
 )
-image(doc, ASSETS / "flow-soundboard-to-app.png", "图 5  音效板 → 语音输出 → CABLE → 目标应用")
+image(doc, ASSETS / "flow-soundboard-to-app.png", "图 5  音效播放 → 语音输出 → CABLE → 目标应用")
 
 image(doc, ROOT / "artifacts" / "ui" / "light-1440-settings.png", "图 6  设置页：主输出、语音输出、增益、静音、延迟与系统声音", width=16.4)
 
@@ -476,10 +477,10 @@ page_break(doc)
 heading(doc, "操作步骤", 2)
 numbered(doc, 1, "设置 → 音频输出 → 主输出：选择你实际听声音的耳机/扬声器。")
 numbered(doc, 2, "语音输出：选择 CABLE Input (VB-Audio Virtual Cable)，打开“启用语音输出”。")
-numbered(doc, 3, "打开“音效板发送到语音输出”；语音延迟建议 80 ms，若目标应用有明显回声再微调。")
+numbered(doc, 3, "打开“音效播放发送到语音输出”；语音延迟建议 80 ms，若目标应用有明显回声再微调。")
 numbered(doc, 4, "Windows 声音设置 → 录制 → CABLE Output → 属性 → 级别：确认未被静音，音量 100。")
 numbered(doc, 5, "目标应用 → 语音/麦克风设置 → 输入设备选 CABLE Output。")
-numbered(doc, 6, "回到音效板按 Ctrl+Alt+1 或点击槽位；目标应用的麦克风电平应跳动。")
+numbered(doc, 6, "回到音效播放按 Ctrl+Alt+1 或点击槽位；目标应用的麦克风电平应跳动。")
 
 table(
     doc,
@@ -499,21 +500,21 @@ page_break(doc)
 heading(doc, "把应用 A 的声音送到应用 B", 1)
 body(
     doc,
-    "这条链路比音效板多一步采集：Auralis 先“听”应用 A，再把采集结果送到语音输出；"
+    "这条链路比音效播放多一步采集：Auralis 先“听”应用 A，再把采集结果送到语音输出；"
     "应用 B 从 CABLE Output 读取。应用 A 本身继续正常播放。",
 )
 image(doc, ASSETS / "flow-app-to-app.png", "图 7  应用 A → 聆境采集 → 语音输出 → CABLE → 应用 B")
 
 heading(doc, "操作步骤", 2)
 numbered(doc, 1, "让应用 A 持续播放声音（视频、音乐、游戏都行）；静音应用 A 会导致采集到静音。")
-numbered(doc, 2, "打开 Auralis → 应用采集；在“目标应用”下拉里选择应用 A（显示进程名 + PID）。")
+numbered(doc, 2, "打开 Auralis → 应用音频转发；在“源应用 A”下拉里选择应用 A（显示进程名 + PID）。")
 numbered(doc, 3, "设置增益（建议 70–85%）、延迟（先 0–80 ms）、路由选“语音输出”，点“添加应用”。")
 numbered(doc, 4, "观察列表：状态应为运行中，帧数持续增长，峰值有跳动。")
 numbered(doc, 5, "应用 B 的麦克风选 CABLE Output；让应用 B 进入语音频道/录音/监听状态。")
 numbered(doc, 6, "如果应用 B 听不到，先检查 Auralis 语音输出是否为 CABLE Input，再检查应用 B 是否选错成 CABLE Input。")
-numbered(doc, 7, "结束后在应用采集列表点停止，避免长期占用。")
+numbered(doc, 7, "配置会保存；Auralis 重启后，只要应用 A 还在运行，会自动恢复。需要彻底停用某条转发时，在列表点停止（会删除保存配置）。")
 
-image(doc, ROOT / "artifacts" / "desktop" / "desktop-capture.png", "图 8  应用采集页（空列表）：系统回环、应用选择、增益/延迟/路由", width=16.4)
+image(doc, ROOT / "artifacts" / "desktop" / "desktop-capture.png", "图 8  应用音频转发页（空列表）：系统回环、应用选择、增益/延迟/路由", width=16.4)
 
 callout(
     doc,
@@ -523,7 +524,7 @@ callout(
     fill="F4F4F4",
 )
 
-field_heading = heading(doc, "应用采集字段", 2)
+field_heading = heading(doc, "应用音频转发字段", 2)
 field_heading.paragraph_format.page_break_before = True
 table(
     doc,
@@ -533,7 +534,7 @@ table(
         ("增益", "采集后写入语音输出的音量", "70–85%；不要用 100% 硬顶"),
         ("延迟", "该应用独立延迟，0–500 ms", "先 0–80 ms；与画面不同步时再调"),
         ("路由", "主输出 / 语音输出 / 双路", "送应用选语音；自听选主输出；双路会两边都响"),
-        ("静音", "只静音该应用采集，不影响应用本身", "临时掐掉某一路时用"),
+        ("静音", "只静音该应用音频转发，不影响应用本身", "临时掐掉某一路时用"),
         ("帧数 / 峰值", "采集是否在推进、是否有信号", "帧数不涨=没采到；峰值为 0=应用没出声"),
     ],
     widths=[3.2, 7.4, 6.4],
@@ -558,20 +559,20 @@ body(
 heading(doc, "步骤", 2)
 numbered(doc, 1, "设置 → 语音输出选 CABLE Input，启用语音输出。")
 numbered(doc, 2, "设置 → 系统声音 → 打开“系统声音发送到语音输出”；设置系统音量、静音和延迟。")
-numbered(doc, 3, "应用采集页 → 系统整体回环 → 开始系统采集；确认 48 kHz / 2 ch 和峰值。")
+numbered(doc, 3, "应用音频转发页 → 系统整体回环 → 开始系统采集；确认 48 kHz / 2 ch 和峰值。")
 numbered(doc, 4, "目标应用麦克风选 CABLE Output。")
 
 heading(doc, "避免回授", 2)
 bullet(doc, "第一次调试戴耳机，不要用扬声器外放。")
 bullet(doc, "不要让 Auralis 的主输出与系统回环的默认输出形成“自己采自己”的闭环。")
-bullet(doc, "如果必须同时使用音效板和系统回环，优先用“应用采集”只采目标应用，而不是系统整体回环。")
+bullet(doc, "如果必须同时使用音效播放和系统回环，优先用“应用音频转发”只采目标应用，而不是系统整体回环。")
 bullet(doc, "听到重复/啸叫时，立即关闭系统声音路由或静音系统源，再排查。")
 
 callout(
     doc,
     "推荐做法",
     "系统回环采集的是 Windows 默认输出。如果 Auralis 主输出也走同一设备，它会把自己的声音再采回来。"
-    "把 Auralis 主输出切到另一副耳机/设备，或此时不要同时开音效板；最稳妥是改用应用采集。"
+    "把 Auralis 主输出切到另一副耳机/设备，或此时不要同时开音效播放；最稳妥是改用应用音频转发。"
     "目标应用只从 CABLE Output 取声音，不要再打开“监听此设备”。",
     fill="F7F7F7",
 )
@@ -588,9 +589,9 @@ table(
     doc,
     ["声音来源", "主输出（自己听）", "语音输出（送给应用）", "怎么开"],
     [
-        ("音效板", "✅ 始终", "✅ 可选", "设置 → 音效板发送到语音输出"),
+        ("音效播放", "✅ 始终", "✅ 可选", "设置 → 音效播放发送到语音输出"),
         ("系统整体声音", "—", "✅ 可选", "设置 → 系统声音发送到语音输出 + 系统采集"),
-        ("应用 A", "✅ 可选", "✅ 可选", "应用采集 → 路由 = 主输出 / 语音 / 双路"),
+        ("应用 A", "✅ 可选", "✅ 可选", "应用音频转发 → 路由 = 主输出 / 语音 / 双路"),
         ("麦克风", "❌ 不支持", "❌ 不支持", "Auralis 不做麦克风直通"),
         ("录音到文件", "❌ 当前不支持", "❌ 当前不支持", "请用 OBS 等录音工具"),
     ],
@@ -600,10 +601,10 @@ table(
 heading(doc, "三种典型配置", 2)
 table(
     doc,
-    ["场景", "主输出", "语音输出", "音效板发送", "系统声音发送"],
+    ["场景", "主输出", "语音输出", "音效播放发送", "系统声音发送"],
     [
         ("自己听音效", "耳机", "不使用", "关", "关"),
-        ("音效板进 Discord", "耳机", "CABLE Input", "开", "关"),
+        ("音效播放进 Discord", "耳机", "CABLE Input", "开", "关"),
         ("应用 A 进应用 B", "耳机", "CABLE Input", "按需", "关"),
         ("整台电脑进会议", "耳机", "CABLE Input", "按需", "开（注意回授）"),
     ],
@@ -613,7 +614,7 @@ table(
 heading(doc, "三个音量不要混淆", 2)
 bullet(doc, "主输出音量：你自己听到的总音量。")
 bullet(doc, "语音输出音量：送给虚拟设备/目标应用的音量。")
-bullet(doc, "应用采集增益：单个被采集应用的增益，不影响该应用原本的主输出。")
+bullet(doc, "应用音频转发增益：单个被采集应用的增益，不影响该应用原本的主输出。")
 
 page_break(doc)
 
@@ -626,9 +627,9 @@ table(
         ("目标应用完全没有声音", "语音输出选成 CABLE Output；或未启用语音输出", "改成 CABLE Input；打开启用语音输出"),
         ("目标应用有电流声/断续", "采样率/缓冲不匹配；CABLE 格式不对", "Windows 声音 → CABLE Input/Output 都设为 48 kHz；延迟加到 120–200 ms"),
         ("声音重复/回声", "同时开了主输出+语音输出，或目标应用开了监听", "只保留语音输出；关闭“监听此设备”"),
-        ("啸叫/回授", "系统回环采到了 Auralis 自己的输出", "关闭系统声音路由；改用应用采集；戴耳机"),
-        ("应用采集列表没有目标", "应用没在播放；列表未刷新；Win10", "先播放声音；等 2–3 秒刷新；确认 Win11 22H2+"),
-        ("应用采集有帧但没声音", "应用 A 静音/独占；路由选错", "恢复 A 音量；路由改语音；检查峰值"),
+        ("啸叫/回授", "系统回环采到了 Auralis 自己的输出", "关闭系统声音路由；改用应用音频转发；戴耳机"),
+        ("应用音频转发列表没有目标", "应用没在播放；列表未刷新；Win10", "先播放声音；等 2–3 秒刷新；确认 Win11 22H2+"),
+        ("应用音频转发有帧但没声音", "应用 A 静音/独占；路由选错", "恢复 A 音量；路由改语音；检查峰值"),
         ("热键没反应", "被其他软件占用/尚未录制", "设置页查看冲突与绑定；改成其他组合或点击槽位"),
         ("目标应用麦克风电平不动", "应用内选错设备/被静音", "输入选 CABLE Output；检查 Windows 录音级别"),
         ("Discord 音乐被压扁", "降噪/AGC/回声消除", "关闭三项处理；使用“音乐”场景"),
@@ -641,7 +642,7 @@ table(
 callout(
     doc,
     "先做最小闭环",
-    "只开一个音效、一个目标应用、一个 CABLE。确认能听到后，再逐项加系统声音、应用采集和第二个应用。"
+    "只开一个音效、一个目标应用、一个 CABLE。确认能听到后，再逐项加系统声音、应用音频转发和第二个应用。"
     "一次改太多项，很难判断是哪一段断了。",
     fill="F2F2F2",
 )
@@ -659,16 +660,16 @@ table(
         ("网络", "不上传音频；无云同步；无账号"),
         ("日志", "本地日志，仅用于诊断"),
         ("卸载默认", "删除数据/缓存/日志/WebView2，只留 uninstall-meta.json"),
-        ("卸载保留", "设置中开启“卸载时保留数据”，保留媒体库/分区/标签/设置"),
+        ("卸载保留", "设置中开启“卸载时保留数据”，保留音乐库/分区/标签/设置"),
         ("诊断包", "设置 → 导出诊断包；不含音频，日志仅尾部 32 KB"),
     ],
     widths=[4.0, 13.0],
 )
 
 heading(doc, "建议的日常备份", 2)
-numbered(doc, 1, "媒体库本身只引用原文件；先备份你的音频文件夹。")
+numbered(doc, 1, "音乐库本身只引用原文件；先备份你的音频文件夹。")
 numbered(doc, 2, "需要保留分区/标签/槽位时，卸载前开启“卸载时保留数据”，或复制整个 %LOCALAPPDATA%\\Auralis。")
-numbered(doc, 3, "重装后如果继承了旧数据，先打开媒体库检查“缺失”条目，再重新定位路径。")
+numbered(doc, 3, "重装后如果继承了旧数据，先打开音乐库检查“缺失”条目，再重新定位路径。")
 
 heading(doc, "诊断信息", 2)
 body(
@@ -687,20 +688,20 @@ bullet(doc, "内置官方 VB-CABLE 安装器，但驱动安装需要 UAC 与重�
 bullet(doc, "不能直接选择“目标应用”作为输出，也不能绕过虚拟设备做进程间注入。")
 bullet(doc, "只有一个语音输出；不能把不同应用同时送到不同目标。")
 bullet(doc, "不提供麦克风直通、录音到文件、变声、AI 降噪。")
-bullet(doc, "应用级采集仅 Windows 11 22H2+；Windows 10 使用系统声音/音效板。")
+bullet(doc, "应用级采集仅 Windows 11 22H2+；Windows 10 使用系统声音/音效播放。")
 bullet(doc, "受保护内容、独占模式、反作弊环境可能采集不到。")
 bullet(doc, "当前版本未做 Authenticode 签名；公开下载可能触发 SmartScreen。")
 
 heading(doc, "发布前检查清单", 2)
 for item in [
-    "主输出能听到音效板",
+    "主输出能听到音效播放",
     "语音输出 = CABLE Input",
     "目标应用麦克风 = CABLE Output",
     "Windows 录音级别未静音",
     "只开一个音效、一个目标应用验证",
     "确认没有“监听此设备”",
     "应用 A 正在播放且未静音",
-    "应用采集路由 = 语音输出",
+    "应用音频转发路由 = 语音输出",
     "系统声音路由按需开启，注意回授",
     "卸载前决定是否保留数据",
 ]:
@@ -715,7 +716,7 @@ for item in [
 callout(
     doc,
     "一句话总结",
-    "音效板/系统声/应用 A → Auralis 混音 → 语音输出（CABLE Input）→ CABLE Output → 应用 B 麦克风。"
+    "音效播放/系统声/应用 A → Auralis 混音 → 语音输出（CABLE Input）→ CABLE Output → 应用 B 麦克风。"
     "Auralis 负责“送”，虚拟声卡负责“连”，目标应用负责“收”。",
     fill="F2F2F2",
     accent=14,

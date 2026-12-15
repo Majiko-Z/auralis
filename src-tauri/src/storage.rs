@@ -55,6 +55,15 @@ pub enum StorageError {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AppCaptureConfig {
+    pub process_name: String,
+    pub gain: f32,
+    pub delay_ms: f32,
+    pub route: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SoundRecord {
     pub id: String,
     pub path: String,
@@ -562,6 +571,37 @@ impl SettingsStore {
             &serde_json::to_string(&normalized)?,
         )?;
         Ok(normalized)
+    }
+
+    pub fn app_capture_configs(&self) -> Result<Vec<AppCaptureConfig>, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'app_capture_configs'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(value
+            .and_then(|value| serde_json::from_str::<Vec<AppCaptureConfig>>(&value).ok())
+            .unwrap_or_default())
+    }
+
+    pub fn save_app_capture_config(&self, config: &AppCaptureConfig) -> Result<(), StorageError> {
+        let mut configs = self.app_capture_configs()?;
+        configs.retain(|item| !item.process_name.eq_ignore_ascii_case(&config.process_name));
+        configs.push(config.clone());
+        self.set_setting("app_capture_configs", &serde_json::to_string(&configs)?)
+    }
+
+    pub fn remove_app_capture_config(&self, process_name: &str) -> Result<(), StorageError> {
+        let mut configs = self.app_capture_configs()?;
+        configs.retain(|item| !item.process_name.eq_ignore_ascii_case(process_name));
+        self.set_setting("app_capture_configs", &serde_json::to_string(&configs)?)
+    }
+
+    pub fn clear_app_capture_configs(&self) -> Result<(), StorageError> {
+        self.set_setting("app_capture_configs", "[]")
     }
 
     pub fn sound_at_slot(&self, slot: i64) -> Result<Option<SoundRecord>, StorageError> {
@@ -1188,6 +1228,27 @@ mod tests {
         let mut duplicate = next.clone();
         duplicate[1] = "CommandOrControl+Alt+M".to_string();
         assert!(store.set_global_hotkey_bindings(&duplicate).is_err());
+    }
+
+    #[test]
+    fn app_capture_configs_persist_and_remove() {
+        let store = memory_store();
+        let config = AppCaptureConfig {
+            process_name: "spotify.exe".to_string(),
+            gain: 0.6,
+            delay_ms: 120.0,
+            route: "voice".to_string(),
+        };
+        store
+            .save_app_capture_config(&config)
+            .expect("save capture config");
+        let saved = store.app_capture_configs().expect("configs");
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].process_name, "spotify.exe");
+        store
+            .remove_app_capture_config("SPOTIFY.EXE")
+            .expect("remove capture config");
+        assert!(store.app_capture_configs().expect("configs").is_empty());
     }
 
     #[test]

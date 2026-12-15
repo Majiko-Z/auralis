@@ -50,11 +50,11 @@ export function CommandPalette({
   const commands = useMemo<Command[]>(() => {
     const base: Command[] = [
       { id: "overview", group: "导航", label: "概览", hint: "工作台状态", keywords: "overview home 概览", icon: "overview", run: () => onNavigate("overview") },
-      { id: "soundboard", group: "导航", label: "音效板", hint: "16 槽位与快捷键", keywords: "soundboard pads 音效板", icon: "soundboard", run: () => onNavigate("soundboard") },
-      { id: "library", group: "导航", label: "媒体库", hint: "搜索、导入、批量操作", keywords: "library 媒体库 导入", icon: "library", run: () => onNavigate("library") },
+      { id: "soundboard", group: "导航", label: "音效播放", hint: "选音效、选输出设备、快捷键", keywords: "soundboard pads 音效播放", icon: "soundboard", run: () => onNavigate("soundboard") },
+      { id: "library", group: "导航", label: "音乐库", hint: "导入、整理、预览", keywords: "library 音乐库 导入", icon: "library", run: () => onNavigate("library") },
       { id: "devices", group: "导航", label: "设备占用", hint: "Windows 音频会话", keywords: "devices sessions 设备占用", icon: "device", run: () => onNavigate("device-usage") },
-      { id: "capture", group: "导航", label: "应用采集", hint: "系统回环与应用采集", keywords: "capture loopback 采集 回环", icon: "capture", run: () => onNavigate("capture") },
-      { id: "settings", group: "导航", label: "设置", hint: "主题、音频、安装信息", keywords: "settings 设置 音频", icon: "settings", run: () => onNavigate("settings") },
+      { id: "capture", group: "导航", label: "应用音频转发", hint: "应用 A 的声音送到应用 B", keywords: "capture loopback 采集 回环", icon: "capture", run: () => onNavigate("capture") },
+      { id: "settings", group: "导航", label: "设置", hint: "输出设备、快捷键、安装", keywords: "settings 设置 音频", icon: "settings", run: () => onNavigate("settings") },
       { id: "theme", group: "操作", label: "切换明暗主题", hint: "白底黑字 / 黑底白字", keywords: "theme dark light 主题", icon: "moon", run: onToggleTheme },
       { id: "stop", group: "操作", label: "停止所有声音", hint: "清空当前播放", keywords: "stop 停止 播放", icon: "stop", run: onStopAll },
     ];

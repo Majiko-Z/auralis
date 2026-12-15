@@ -11,8 +11,8 @@ use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
 use crate::process_wasapi::{AppCaptureStatus, ProcessCapture};
 use crate::storage::{
-    is_valid_theme, unix_seconds, CollectionRecord, SettingsStore, SlotRecord, SoundRecord,
-    StorageError, TagRecord,
+    is_valid_theme, unix_seconds, AppCaptureConfig, CollectionRecord, SettingsStore, SlotRecord,
+    SoundRecord, StorageError, TagRecord,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -538,16 +538,71 @@ impl AppState {
         captures.retain(|capture| capture.status().pid != pid);
         let bus = crate::capture::AppBus::from_name(route);
         captures.push(ProcessCapture::start(pid, gain, delay_ms, bus)?);
-        Ok(captures.iter().map(ProcessCapture::status).collect())
+        let statuses = captures.iter().map(ProcessCapture::status).collect();
+        drop(captures);
+        if let Some(process_name) = crate::occupancy::process_name_for_pid(pid) {
+            let _ = self.with_store(|store| {
+                store.save_app_capture_config(&AppCaptureConfig {
+                    process_name,
+                    gain,
+                    delay_ms,
+                    route: route.to_string(),
+                })
+            });
+        }
+        Ok(statuses)
     }
 
     pub fn set_app_capture_route(&self, pid: u32, route: &str) -> Vec<AppCaptureStatus> {
+        let mut saved: Option<(f32, f32)> = None;
         if let Ok(captures) = self.app_captures.lock() {
             if let Some(capture) = captures.iter().find(|capture| capture.status().pid == pid) {
                 capture.set_route(crate::capture::AppBus::from_name(route));
+                let status = capture.status();
+                saved = Some((status.gain, status.delay_ms));
             }
         }
+        if let (Some((gain, delay_ms)), Some(process_name)) =
+            (saved, crate::occupancy::process_name_for_pid(pid))
+        {
+            let _ = self.with_store(|store| {
+                store.save_app_capture_config(&AppCaptureConfig {
+                    process_name,
+                    gain,
+                    delay_ms,
+                    route: route.to_string(),
+                })
+            });
+        }
         self.app_capture_statuses()
+    }
+
+    pub fn saved_app_captures(&self) -> Vec<AppCaptureConfig> {
+        self.with_store(|store| store.app_capture_configs())
+            .unwrap_or_default()
+    }
+
+    pub fn restore_app_captures(&self) {
+        let configs = self.saved_app_captures();
+        for config in configs {
+            let Some(pid) = crate::occupancy::pid_for_process_name(&config.process_name) else {
+                continue;
+            };
+            let already_running = self
+                .app_captures
+                .lock()
+                .map(|captures| captures.iter().any(|capture| capture.status().pid == pid))
+                .unwrap_or(false);
+            if already_running {
+                continue;
+            }
+            if let Ok(mut captures) = self.app_captures.lock() {
+                let bus = crate::capture::AppBus::from_name(&config.route);
+                if let Ok(capture) = ProcessCapture::start(pid, config.gain, config.delay_ms, bus) {
+                    captures.push(capture);
+                }
+            }
+        }
     }
 
     pub fn set_app_capture_mute(&self, pid: u32, muted: bool) -> Vec<AppCaptureStatus> {
@@ -566,7 +621,12 @@ impl AppState {
                 .position(|capture| capture.status().pid == pid)?;
             Some(captures.remove(index))
         });
-        drop(removed);
+        if let Some(capture) = removed {
+            if let Some(process_name) = crate::occupancy::process_name_for_pid(capture.status().pid)
+            {
+                let _ = self.with_store(|store| store.remove_app_capture_config(&process_name));
+            }
+        }
         self.app_capture_statuses()
     }
 
@@ -577,6 +637,7 @@ impl AppState {
             .ok()
             .map(|mut guard| std::mem::take(&mut *guard));
         drop(captures);
+        let _ = self.with_store(|store| store.clear_app_capture_configs());
         self.app_capture_statuses()
     }
 

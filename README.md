@@ -2,11 +2,11 @@
 
 <img src="design/logo.svg" width="72" height="72" alt="Auralis 黑白工业印花 Ψ× 图标">
 
-> 本机音效板 × 音频路由工作台。
+> 本机音效播放 × 音频路由工作台。
 >
 > **开黑时把语音包/BGM 送进游戏语音；直播或会议时把系统声/应用声送进麦克风；也可以把应用 A 的声音转给应用 B。**
 
-[![当前版本](https://img.shields.io/badge/release-v0.46.0-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1)
+[![当前版本](https://img.shields.io/badge/release-v0.47.0-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.47.0)
 [![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)](#系统要求)
 [![CI](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml/badge.svg)](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml)
 
@@ -14,10 +14,10 @@
 
 **[→ 下载最新版](https://github.com/Majiko-Z/auralis/releases/latest)**
 
-当前版本 **0.46.0** 已发布，下面三个固定直链已校验可下载：
+当前版本 **0.47.0** 已发布，下面三个固定直链已校验可下载：
 
-- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.46.0/Auralis_0.46.0_x64-setup.exe) · 5.1 MB
-- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.46.0/Auralis_0.46.0_x64_en-US.msi) · 6.1 MB
+- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis_0.47.0_x64-setup.exe) · 5.4 MB
+- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis_0.47.0_x64_en-US.msi) · 6.5 MB
 - [SHA256SUMS.txt](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/SHA256SUMS.txt)
 
 安装包发布在 **GitHub Releases**，不在 Git 仓库正文里。
@@ -28,7 +28,7 @@
 | `Auralis_<版本>_x64_en-US.msi` | MSI 安装包，适合批量部署或需要 MSI 的环境 |
 | `SHA256SUMS.txt` | 安装包校验值 |
 
-- 当前版本：**0.46.0**
+- 当前版本：**0.47.0**
 - 支持系统：Windows 10 / Windows 11 x64
 - 安装目录：`%LOCALAPPDATA%\Programs\Auralis`
 - 数据目录：`%LOCALAPPDATA%\Auralis`
@@ -39,18 +39,18 @@
 
 ## 它是什么
 
-Auralis 不是只有“点一下放音效”的音效板，它把三件事放在一个本地应用里：
+Auralis 不是只有“点一下放音效”的音效播放，它把三件事放在一个本地应用里：
 
-1. **16 槽位音效板**  
+1. **16 槽位音效播放**
    导入本地音频，点击或按热键立即播放；32 路同时混音；支持叠加播放。
 2. **音乐播放器式播放控制**  
-   音效板内置 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首、停止当前、连续播放。
+   音效播放内置 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首、停止当前、连续播放。
 3. **音频路由**  
-   主输出、语音输出、系统回环、应用采集；把 Auralis 的混音送到扬声器、OBS、会议，或通过虚拟音频线送进游戏语音/聊天软件的麦克风。
+   主输出、语音输出、系统回环、应用音频转发；把 Auralis 的混音送到扬声器、OBS、会议，或通过虚拟音频线送进游戏语音/聊天软件的麦克风。
 
 所有素材只引用本地路径；不上传、不登录、不依赖云端。导入的音频只保存在本机 SQLite 索引中。
 
-![音效板与播放控制](docs/assets/transport.png)
+![音效播放与播放控制](docs/assets/transport.png)
 
 ---
 
@@ -106,7 +106,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 操作：
 
 1. 完成上面的 VB-CABLE 配置：语音输出 `CABLE Input`，游戏或聊天软件麦克风 `CABLE Output`。
-2. 打开 **音效板** → 点击空槽位或 **导入音频**，导入音效、语音包、搞笑片段。
+2. 打开 **音效播放** → 点击空槽位或 **导入音频**，导入音效、语音包、搞笑片段。
 3. 点击槽位播放，或使用页面快捷键：
    - 第一排：`1` `2` `3` `4`
    - 第二排：`Q` `W` `E` `R`
@@ -120,7 +120,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 - 先戴耳机调试，避免扬声器回声；
 - 如果游戏/语音软件把麦克风设为独占模式，关闭独占模式后重试；
 - `CABLE Input` 与 `CABLE Output` 是一对虚拟线，不要把两端选反；
-- 关闭音效板“发送到语音输出”时只在本机播放，不会送进语音软件。
+- 关闭音效播放“发送到语音输出”时只在本机播放，不会送进语音软件。
 
 ### 场景二：开黑/BGM/整活：连续播放一列表
 
@@ -128,7 +128,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 操作：
 
-1. 把要连续播放的音频放进音效板槽位，顺序就是队列顺序。
+1. 把要连续播放的音频放进音效播放槽位，顺序就是队列顺序。
 2. 点击第一首。
 3. 在 **NOW PLAYING** 中：
    - 拖动进度条跳转；
@@ -138,7 +138,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 4. 需要播完自动接下一首时，打开 **连续播放**。
 5. 语音输出仍然送到 `CABLE Input`，游戏/聊天软件从 `CABLE Output` 接收。
 
-> 队列范围是当前音效板的 16 个槽位，不是整个媒体库。需要“整张专辑”时，先把曲目放进音效板槽位。
+> 队列范围是当前音效播放的 16 个槽位，不是整个音乐库。需要“整张专辑”时，先把曲目放进音效播放槽位。
 
 ### 场景三：直播 / 会议：把系统声音或 Auralis 混音送进去
 
@@ -160,7 +160,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 **回授风险**：系统回环采集的是 Windows **默认输出**。如果 Auralis 主输出也在同一个默认输出设备，系统回环会再次采到 Auralis 自己的声音，形成循环。解决：
 
 - 把 Auralis 主输出切到另一副耳机/设备；
-- 或改用 **应用采集** 只采目标应用；
+- 或改用 **应用音频转发** 只采目标应用；
 - 或调低系统声音/关闭系统声音路由；
 - 一旦听到重复、啸叫或延迟回声，立即静音系统声音路由。
 
@@ -172,14 +172,15 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 操作：
 
-1. **应用采集** → 添加应用 A；
+1. **应用音频转发** → 选择源应用 A；
 2. A 正常播放音频；
 3. 设置 → 语音输出 → `CABLE Input`，启用语音输出；
 4. 采集路由选择 **仅语音 / voice**；
 5. 应用 B 的麦克风选择 `CABLE Output`。
+6. 添加后会保存配置；Auralis 重启后，只要应用 A 还在运行，会自动恢复。
 
 ```
-应用 A 播放 ──→ Auralis 应用采集 ──→ 语音输出 ──→ CABLE Input
+应用 A 播放 ──→ Auralis 应用音频转发 ──→ 语音输出 ──→ CABLE Input
                                                      │
                                                  VB-CABLE
                                                      │
@@ -188,9 +189,9 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 注意：
 
-- Windows 10 没有应用级回环，只能用 **系统回环** 或 **音效板**；
+- Windows 10 没有应用级回环，只能用 **系统回环** 或 **音效播放**；
 - 应用 A 退出或没有声音时，采集不会凭空产生声音；
-- 应用 A 重启后需要在“应用采集”中重新绑定；
+- 应用 A 重启后需要在“应用音频转发”中重新绑定；
 - 目标应用 B 只能是“从虚拟麦克风取声”，Auralis 不会向任意进程注入音频。
 
 ### 场景五：当音乐播放器用：进度、暂停、下一首
@@ -199,9 +200,9 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 操作：
 
-1. 把音频导入音效板槽位；
+1. 把音频导入音效播放槽位；
 2. 点击播放；
-3. 使用音效板顶部 **NOW PLAYING**：
+3. 使用音效播放顶部 **NOW PLAYING**：
    - 进度条：拖动跳转；
    - 暂停/继续；
    - 上一首/下一首：按槽位顺序；
@@ -225,7 +226,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 1. 跳过 VB-CABLE；
 2. 设置 → 音频设备 → 主输出选择耳机/扬声器；
 3. 关闭“发送到语音输出”；
-4. 音效板播放。
+4. 音效播放播放。
 
 这条路径不需要管理员权限，也不安装驱动。
 
@@ -233,7 +234,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 **适合**：素材很多，需要找语音包、按分区管理、批量打标签。
 
-- **媒体库**：查看全部素材，按标题/路径搜索；
+- **音乐库**：查看全部素材，按标题/路径搜索；
 - 支持已分配/未分配/缺失筛选；
 - 扁平分区、标签、分区+标签组合筛选；
 - 多选、全选可见、批量移动/加标签/移除；
@@ -247,7 +248,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 1. 检查 Auralis 设置 → 语音输出是否为 `CABLE Input`，是否已启用；
 2. 检查目标应用麦克风是否为 `CABLE Output`；
-3. 检查音效板“发送到语音输出”是否开启；
+3. 检查音效播放“发送到语音输出”是否开启；
 4. 在语音应用的“麦克风测试”里观察电平；
 5. 如果是系统声音，确认系统声音路由已打开，且系统回环没有采到自己；
 6. 检查 Windows 输入设备是否被其他软件独占；
@@ -274,7 +275,7 @@ CABLE Output ──→ 游戏 / 聊天 / 直播 / 会议软件的麦克风
 
 - Windows 10 / Windows 11 x64；
 - 应用级采集：Windows 11 22H2（Build 22621）或更高；
-- 系统回环和音效板：Windows 10/11 均可用；
+- 系统回环和音效播放：Windows 10/11 均可用；
 - 不需要联网，不需要账号，不需要云端。
 
 **明确不支持**
@@ -320,11 +321,11 @@ A：目标应用里又开了“监听此设备”，或 Auralis 主输出与系�
 **Q：只放音效，不需要虚拟声卡，可以吗？**  
 A：可以。主输出直接选耳机/扬声器，关闭语音输出即可。
 
-**Q：为什么应用采集在 Windows 10 上不可用？**  
-A：应用级回环要求 Windows 11 22H2+；Windows 10 使用系统回环或音效板。
+**Q：为什么应用音频转发在 Windows 10 上不可用？**
+A：应用级回环要求 Windows 11 22H2+；Windows 10 使用系统回环或音效播放。
 
-**Q：音效板能像音乐播放器一样拖进度吗？**  
-A：可以。0.45 起音效板顶部有 NOW PLAYING，支持进度、暂停、上一首/下一首和连续播放。
+**Q：音效播放能像音乐播放器一样拖进度吗？**
+A：可以。0.45 起音效播放顶部有 NOW PLAYING，支持进度、暂停、上一首/下一首和连续播放。
 
 ---
 
@@ -406,6 +407,7 @@ src-tauri/target/release/bundle/nsis/Auralis_<版本>_x64-setup.exe
 ```powershell
 npm run desktop:check   # 需要已构建的 release exe；会启动真实 Tauri/WebView2
 npm run install:smoke   # 需要已构建的 MSI/NSIS；真实安装/卸载回归
+npm run restore:check   # 重启后验证应用音频转发配置自动恢复
 npm run release:manifest
 npm run sbom
 ```
@@ -417,7 +419,7 @@ npm run sbom
 发布前同步版本号：
 
 ```powershell
-npm run version:set -- 0.46.1
+npm run version:set -- 0.47.1
 ```
 
 然后：
@@ -445,21 +447,21 @@ GitHub 的安装包不放在仓库文件树里，而是放在 **Releases → Ass
 流程：
 
 ```powershell
-npm run version:set -- 0.46.1
+npm run version:set -- 0.47.1
 # 更新 CHANGELOG.md
 npm run version:check
 
 git add -A
-git commit -m "release: v0.46.1"
-git tag -a v0.46.1 -m "Auralis 0.46.1"
+git commit -m "release: v0.47.1"
+git tag -a v0.47.1 -m "Auralis 0.47.1"
 git push origin main --tags
 ```
 
 推送后打开仓库的 **Actions → Release** 等待完成即可。完成后：
 
 - 最新版页面：`https://github.com/Majiko-Z/auralis/releases/latest`
-- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.46.1/Auralis_0.46.1_x64-setup.exe`
-- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.46.1/Auralis_0.46.1_x64_en-US.msi`
+- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.47.1/Auralis_0.47.1_x64-setup.exe`
+- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.47.1/Auralis_0.47.1_x64_en-US.msi`
 
 > 首次发布当前 `0.45.1` 时，如果标签早于工作流提交，请用方式 B 手动创建 Release；或先发一个更高的补丁版本。
 
@@ -500,9 +502,11 @@ git push origin main --tags
 | [发布与下载链接](docs/RELEASE.md) | GitHub Release 手动/自动发布、校验和、直链格式 |
 | [安装、卸载与版本](docs/06-installation-and-versioning.md) | MSI/NSIS、数据清理、SemVer |
 | [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 能力矩阵 |
-| [音效板播放控制](docs/49-qa-m5-soundboard-transport.md) | 进度/暂停/队列/时长限制 |
+| [音效播放播放控制](docs/49-qa-m5-soundboard-transport.md) | 进度/暂停/队列/时长限制 |
 | [内置 VB-CABLE](docs/47-qa-m5-vb-cable.md) | 官方包校验、UAC 安装与许可 |
 | [全局快捷键](docs/51-qa-m6-global-hotkeys.md) | 每槽位自定义、录制、后台触发 |
+| [UI 简化与应用音频转发](docs/53-qa-m6-ui-simplification.md) | 页面改名、输出选择、A→B 持久化 |
+| [UI 简化交叉审查](docs/54-m6-ui-simplification-cross-review.md) | 术语、采集恢复与风险 |
 | [全局快捷键交叉审查](docs/52-m6-hotkeys-cross-review.md) | 冲突、关闭行为与托盘边界 |
 | [完整 QA 与交叉审查](docs/) | 各里程碑的质量记录 |
 

@@ -11,6 +11,24 @@ use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED,
 };
 
+pub fn process_name_for_pid(pid: u32) -> Option<String> {
+    let processes = System::new_all();
+    processes
+        .process(Pid::from_u32(pid))
+        .map(|process| process.name().to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+}
+
+pub fn pid_for_process_name(name: &str) -> Option<u32> {
+    let processes = System::new_all();
+    processes.processes().iter().find_map(|(pid, process)| {
+        let process_name = process.name().to_string_lossy();
+        process_name
+            .eq_ignore_ascii_case(name)
+            .then(|| pid.as_u32())
+    })
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AudioSessionInfo {

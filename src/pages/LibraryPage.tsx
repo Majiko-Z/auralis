@@ -212,7 +212,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const runImport = useCallback(async (paths: string[]) => {
     if (!desktop || paths.length === 0) return;
     if (!data.storageReady) {
-      setMessage(data.storageError ?? "媒体库不可用");
+      setMessage(data.storageError ?? "音乐库不可用");
       return;
     }
     importCancelledRef.current = false;
@@ -232,7 +232,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       } else {
         setMessage(
           result.imported > 0
-            ? `导入 ${result.imported} 个音频到媒体库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
+            ? `导入 ${result.imported} 个音频到音乐库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
             : `没有导入新的音频${result.errors.length ? `：${result.errors[0]}` : "。"}`,
         );
       }
@@ -279,7 +279,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handleImport = useCallback(async () => {
     if (!desktop || !data.storageReady) {
-      setMessage(desktop ? data.storageError ?? "媒体库不可用" : "浏览器预览不支持导入音频。");
+      setMessage(desktop ? data.storageError ?? "音乐库不可用" : "浏览器预览不支持导入音频。");
       return;
     }
     try {
@@ -335,11 +335,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handleRemove = useCallback(async () => {
     if (!selected) return;
-    if (!window.confirm(`从媒体库移除“${selected.sound.title}”？原始文件不会被删除。`)) return;
+    if (!window.confirm(`从音乐库移除“${selected.sound.title}”？原始文件不会被删除。`)) return;
     try {
       await removeSound(selected.sound.id);
       setSelectedId(null);
-      setMessage("已从媒体库移除，原始文件保持不变。");
+      setMessage("已从音乐库移除，原始文件保持不变。");
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -398,7 +398,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (!selected || !selected.duplicateGroup) return;
     if (
       !window.confirm(
-        `保留“${selected.sound.title}”，从媒体库移除同内容的其他 ${selected.duplicateCount - 1} 个索引？原始文件不会被删除。`,
+        `保留“${selected.sound.title}”，从音乐库移除同内容的其他 ${selected.duplicateCount - 1} 个索引？原始文件不会被删除。`,
       )
     ) {
       return;
@@ -497,7 +497,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handleBatchRemove = useCallback(async () => {
     if (selectedIds.size === 0) return;
-    if (!window.confirm(`从媒体库移除 ${selectedIds.size} 个素材？原始文件不会被删除。`)) return;
+    if (!window.confirm(`从音乐库移除 ${selectedIds.size} 个素材？原始文件不会被删除。`)) return;
     try {
       await batchRemoveSounds([...selectedIds]);
       setSelectedIds(new Set());
@@ -520,15 +520,15 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         <div className="drop-overlay" role="status">
           <div className="drop-overlay-card">
             <Icon name="library" size={26} />
-            <strong>释放以导入媒体库</strong>
+            <strong>释放以导入音乐库</strong>
             <span>支持音频文件与文件夹；原文件只被引用，不会复制或修改。</span>
           </div>
         </div>
       ) : null}
       <header className="page-header">
         <div className="page-header-copy">
-          <span className="eyebrow">M2 · MEDIA LIBRARY</span>
-          <h1>媒体库</h1>
+          <span className="eyebrow">MUSIC LIBRARY</span>
+          <h1>音乐库</h1>
           <p>所有导入过的素材都在这里；搜索、筛选，再决定它属于哪个音效槽位。</p>
         </div>
         <div className="page-header-aside">
@@ -544,7 +544,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         <div className="notice-banner is-quiet" role="status">
           <Icon name="info" size={16} />
           <div>
-            <strong>浏览器预览不读取本地媒体库</strong>
+            <strong>浏览器预览不读取本地音乐库</strong>
             <p>这里只检查布局；真实素材索引在桌面应用中使用 SQLite。</p>
           </div>
         </div>
@@ -564,7 +564,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="搜索标题或文件路径…"
-            aria-label="搜索媒体库"
+            aria-label="搜索音乐库"
           />
           {query ? (
             <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label="清除搜索">
@@ -572,7 +572,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             </button>
           ) : null}
         </div>
-        <div className="filter-chips" role="group" aria-label="媒体库筛选">
+        <div className="filter-chips" role="group" aria-label="音乐库筛选">
           {FILTERS.map((item) => (
             <button
               key={item.id}
@@ -587,13 +587,13 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
         <label className="library-sort">
           <span>排序</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="媒体库排序">
+          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="音乐库排序">
             <option value="recent">最近加入</option>
             <option value="title">标题 A–Z</option>
             <option value="duration">时长</option>
           </select>
         </label>
-        <div className="view-toggle" role="group" aria-label="媒体库视图">
+        <div className="view-toggle" role="group" aria-label="音乐库视图">
           <button
             type="button"
             className={viewMode === "list" ? "is-active" : ""}
@@ -624,7 +624,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           className="button button-primary library-import"
           onClick={() => void handleImport()}
           disabled={!desktop || busy || !data.storageReady}
-          title="导入到媒体库"
+          title="导入到音乐库"
         >
           <Icon name="plus" size={15} />
           <span>{busy ? "导入中…" : "导入到库"}</span>
@@ -654,7 +654,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
       ) : null}
 
-      <div className="collection-bar" role="group" aria-label="媒体库分区">
+      <div className="collection-bar" role="group" aria-label="音乐库分区">
         <span className="collection-caption">COLLECTIONS</span>
         <button
           type="button"
@@ -712,7 +712,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       </div>
 
       {library.tags.length > 0 ? (
-        <div className="tag-filter-bar" role="group" aria-label="媒体库标签">
+        <div className="tag-filter-bar" role="group" aria-label="音乐库标签">
           <span className="collection-caption">TAGS</span>
           {library.tags.map((tag) => (
             <button
@@ -815,11 +815,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       </div>
 
       <div className="library-layout">
-        <section className="library-list" aria-label="媒体库素材">
+        <section className="library-list" aria-label="音乐库素材">
           {empty ? (
             <div className="library-empty">
               <span className="library-empty-mark"><Icon name="library" size={24} /></span>
-              <h2>{query || filter !== "all" ? "没有匹配的素材" : "媒体库还是空的"}</h2>
+              <h2>{query || filter !== "all" ? "没有匹配的素材" : "音乐库还是空的"}</h2>
               <p>{query || filter !== "all" ? "换一个关键词或筛选条件。" : "导入本地音频；文件只被引用，不会复制到应用目录。"}</p>
               {!query && filter === "all" ? (
                 <button type="button" className="button button-ghost" onClick={() => void handleImport()} disabled={!desktop || busy}>
@@ -961,7 +961,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                     <Icon name="hash" size={15} />
                     <div>
                       <strong>内容重复：{selected.duplicateCount} 个索引</strong>
-                      <span>只删除媒体库索引/槽位引用，不删除任何原始文件。</span>
+                      <span>只删除音乐库索引/槽位引用，不删除任何原始文件。</span>
                     </div>
                     <button type="button" className="button button-ghost" onClick={() => void handleResolveDuplicates()}>
                       保留此文件
@@ -1070,14 +1070,14 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           ) : (
             <section className="panel library-empty-inspector">
               <Icon name="info" size={18} />
-              <p>选择左侧素材查看详情、预览或分配到音效板。</p>
+              <p>选择左侧素材查看详情、预览或分配到播放槽位。</p>
             </section>
           )}
         </aside>
       </div>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · M2 媒体库垂直切片</span>
+        <span>聆境 Auralis · 本地音乐库</span>
         <span>PATH REFERENCES ONLY / NO FILE COPIES</span>
       </footer>
     </div>

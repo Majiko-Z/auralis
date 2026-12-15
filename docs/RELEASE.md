@@ -4,28 +4,28 @@
 
 > Auralis 的安装包**不放进 Git 仓库**。仓库只保存源码、文档和构建配置；`.msi` / `.exe` 作为 GitHub Release 的 Assets 上传。`artifacts/` 已在 `.gitignore` 中。
 
-## 1. 当前版本产物（0.45.1）
+## 1. 当前版本产物（0.47.0）
 
 本地构建产物位于：
 
 ```text
 artifacts/installers/
-├─ Auralis_0.45.1_x64_en-US.msi
-├─ Auralis_0.45.1_x64-setup.exe
+├─ Auralis_0.47.0_x64_en-US.msi
+├─ Auralis_0.47.0_x64-setup.exe
 ├─ release-manifest.json
 └─ SHA256SUMS.txt
 ```
 
 | 文件 | 大小 | SHA256 |
 | --- | --- | --- |
-| `Auralis_0.45.1_x64_en-US.msi` | 6,283,264 B | `FD4F4C0FB2C758845659E0D1CA1433EA9E1792D324B8E6A9E3C6675038C44283` |
-| `Auralis_0.45.1_x64-setup.exe` | 5,223,698 B | `BB52C7EDB20D204BF206B4FA818A6E50CF478E29578D8355DF4CBA8BCEBE8180` |
+| `Auralis_0.47.0_x64_en-US.msi` | 6,467,584 B | `513577DE70604B44DE1492EE0DA575096367DE61DDAC0DA30BF0F193444CC02E` |
+| `Auralis_0.47.0_x64-setup.exe` | 5,364,927 B | `9F351CF27412C3710B15A54F14A49DB46EF4AE7602957651CE6A8E5CAC135494` |
 
-**0.45.1 已发布**：<https://github.com/Majiko-Z/auralis/releases/tag/v0.45.1>。下面的直链已生效。
+**0.47.0 已发布**：<https://github.com/Majiko-Z/auralis/releases/tag/v0.47.0>。下面的直链已生效。
 
 ## 2. 手动发布（其他版本或重新发布）
 
-> 0.45.1 已在 GitHub 发布，本节用于后续版本手动发布，或在自动工作流不可用时兜底。
+> 0.47.0 已在 GitHub 发布，本节用于后续版本手动发布，或在自动工作流不可用时兜底。
 
 1. 在本地确认构建产物存在：
 
@@ -39,12 +39,12 @@ artifacts/installers/
 
 3. 点击 **Draft a new release**。
 
-4. 在 **Choose a tag** 创建 `v0.45.1`（或选择已有标签）。
+4. 在 **Choose a tag** 创建 `v0.47.0`（或选择已有标签）。
 
 5. 标题填：
 
    ```text
-   Auralis 0.45.1
+   Auralis 0.47.0
    ```
 
 6. 正文至少包含：
@@ -55,8 +55,8 @@ artifacts/installers/
 
 7. 把以下文件拖进 **Attach binaries**：
 
-   - `Auralis_0.45.1_x64-setup.exe`
-   - `Auralis_0.45.1_x64_en-US.msi`
+   - `Auralis_0.47.0_x64-setup.exe`
+   - `Auralis_0.47.0_x64_en-US.msi`
    - `SHA256SUMS.txt`
 
 8. 勾选 **Set as the latest release**，点击 **Publish release**。
@@ -74,8 +74,8 @@ https://github.com/Majiko-Z/auralis/releases/latest
 指定版本安装包：
 
 ```text
-https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64-setup.exe
-https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/Auralis_0.45.1_x64_en-US.msi
+https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis_0.47.0_x64-setup.exe
+https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis_0.47.0_x64_en-US.msi
 ```
 
 规则：
@@ -108,20 +108,20 @@ git push origin main --tags
 
 然后到仓库 **Actions → Release** 查看构建结果。工作流完成后，Release 会自动包含 MSI、NSIS 与 `SHA256SUMS.txt`。
 
-> 工作流只对**推送标签**生效。当前 `v0.45.1` 是手动发布的；后续版本直接使用自动工作流即可。
+> 工作流只对**推送标签**生效。当前 `v0.47.0` 是手动发布的；后续版本直接使用自动工作流即可。
 
 ## 4. Release 正文模板
 
 ```markdown
 ## 下载
 
-- Windows x64（推荐）：[Auralis_0.45.1_x64-setup.exe](...)
-- MSI：[Auralis_0.45.1_x64_en-US.msi](...)
+- Windows x64（推荐）：[Auralis_0.47.0_x64-setup.exe](...)
+- MSI：[Auralis_0.47.0_x64_en-US.msi](...)
 - 校验值：[SHA256SUMS.txt](...)
 
 ## 变更
 
-见 CHANGELOG 的 0.45.1 段。
+见 CHANGELOG 的 0.47.0 段。
 
 ## 已知限制
 

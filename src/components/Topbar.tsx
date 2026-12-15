@@ -14,7 +14,6 @@ interface TopbarProps {
 export function Topbar({ page, data, themeMode, onThemeChange }: TopbarProps) {
   const meta = pageMeta(page);
   const title = page === "settings" ? "设置" : meta?.title ?? "概览";
-  const milestone = page === "settings" ? "PREF" : meta?.milestone ?? "M0";
 
   return (
     <header className="topbar">
@@ -22,7 +21,6 @@ export function Topbar({ page, data, themeMode, onThemeChange }: TopbarProps) {
         <span className="topbar-root">AURALIS</span>
         <span className="topbar-slash">/</span>
         <span className="topbar-current">{title}</span>
-        <span className="topbar-milestone">{milestone}</span>
       </div>
       <div className="topbar-right">
         <span className="os-chip" title={data.os.label}>

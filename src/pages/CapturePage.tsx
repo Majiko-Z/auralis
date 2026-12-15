@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type {
+  AppCaptureConfig,
   AppCaptureStatus,
   AudioSessionInfo,
   BootstrapPayload,
@@ -9,6 +10,8 @@ import {
   getAppCaptures,
   getAudioSessions,
   getLoopbackStatus,
+  getSavedAppCaptures,
+  restoreAppCaptures,
   isDesktopRuntime,
   setAppCaptureMute,
   setAppCaptureRoute,
@@ -36,6 +39,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [appCaptures, setAppCaptures] = useState<AppCaptureStatus[]>([]);
+  const [savedCaptures, setSavedCaptures] = useState<AppCaptureConfig[]>([]);
   const [sessions, setSessions] = useState<AudioSessionInfo[]>([]);
   const [appPid, setAppPid] = useState(0);
   const [appGain, setAppGain] = useState(0.8);
@@ -70,10 +74,16 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
         setAppPid((current) => current || list.find((item) => item.direction === "output")?.pid || 0);
       });
       void getAppCaptures().then(setAppCaptures);
+      void getSavedAppCaptures().then(setSavedCaptures);
     };
     load();
     const timer = window.setInterval(load, 2500);
     return () => window.clearInterval(timer);
+  }, [desktop]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    void restoreAppCaptures().then(setAppCaptures).catch(() => undefined);
   }, [desktop]);
 
   async function toggle() {
@@ -96,6 +106,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setError(null);
     try {
       setAppCaptures(await startAppCapture(appPid, appGain, appDelay, appRoute));
+      setSavedCaptures(await getSavedAppCaptures());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -129,6 +140,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setAppBusy(true);
     try {
       setAppCaptures(await stopAppCapture(pid));
+      setSavedCaptures(await getSavedAppCaptures());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -140,6 +152,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     setAppBusy(true);
     try {
       setAppCaptures(await stopAllAppCaptures());
+      setSavedCaptures(await getSavedAppCaptures());
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -156,9 +169,9 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
     <div className="page capture-page">
       <header className="page-header">
         <div className="page-header-copy">
-          <span className="eyebrow">M3 · AUDIO CAPTURE</span>
-          <h1>应用采集</h1>
-          <p>系统整体回环与多应用进程回环可同时运行；每个应用独立增益/延迟，统一混入语音输出。</p>
+          <span className="eyebrow">APP AUDIO / A → B</span>
+          <h1>应用音频转发</h1>
+          <p>把应用 A 正在播放的声音，通过虚拟麦克风送进应用 B。配置会保存，源应用下次启动后自动恢复。</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">LOOPBACK / {appCaptures.length} APPS</span>
@@ -209,7 +222,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                 ? "浏览器预览不打开 Windows 回环。"
                 : status.running
                   ? "正在读取默认输出设备；独占模式或受保护内容可能读不到。"
-                  : "系统整体回环可与应用采集同时运行。"}
+                  : "系统整体回环可与应用转发同时运行。"}
             </small>
           </div>
 
@@ -219,19 +232,28 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
         <section className="panel capture-panel">
           <div className="panel-head">
             <div>
-              <span className="card-index">02 / APPLICATION LOOPBACK</span>
-              <h2>应用级采集</h2>
+              <span className="card-index">02 / APP AUDIO ROUTING</span>
+              <h2>应用 A → 应用 B</h2>
             </div>
-            <span className="panel-meta">M3 / {appCaptures.length > 0 ? `${appCaptures.length} LIVE` : "IDLE"}</span>
+            <span className="panel-meta">APP AUDIO / {appCaptures.length > 0 ? `${appCaptures.length} LIVE` : "IDLE"}</span>
           </div>
           <p className="section-copy">
-            按进程树采集多个应用；可与系统整体回环同时运行，多个应用叠加到同一语音输出。
+            在下面选择要转发的源应用 A。路由选“语音输出”，然后在目标应用 B 的麦克风设置里选择 CABLE Output。保存后，A 再次运行时自动恢复。
+          </p>
+          <p className="panel-note">
+            已保存 {savedCaptures.length} 条转发配置
+            {savedCaptures.length > 0
+              ? `：${savedCaptures.map((capture) => capture.processName).join("、")}`
+              : "。配置后重启 Auralis 不需要重新添加。"}
+          </p>
+          <p className="panel-note">
+            目标应用 B：麦克风输入选择 <code>CABLE Output</code>；Auralis 的语音输出选择 <code>CABLE Input</code>。
           </p>
           {capability?.available ? (
             <>
               <div className="app-add-row">
                 <label className="app-picker">
-                  <span>目标应用</span>
+                  <span>源应用 A</span>
                   <select
                     value={appPid}
                     onChange={(event) => setAppPid(Number(event.target.value))}
@@ -298,19 +320,22 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                   onClick={() => void removeAll()}
                   disabled={!desktop || appBusy || appCaptures.length === 0}
                 >
-                  全部停止
+                  全部停止并清除
                 </button>
               </div>
 
               <div className="app-capture-list">
                 {appCaptures.length === 0 ? (
-                  <p className="session-empty">当前没有应用采集。</p>
+                  <p className="session-empty">当前没有应用转发。</p>
                 ) : (
                   appCaptures.map((capture) => (
                     <div className="app-capture-row" key={capture.pid}>
                       <span className={`session-state ${capture.running ? "is-active" : ""}`} />
                       <div className="app-capture-copy">
-                        <strong>PID {capture.pid}</strong>
+                        <strong>
+                          {sessions.find((session) => session.pid === capture.pid)?.processName ??
+                            `PID ${capture.pid}`}
+                        </strong>
                         <small>
                           {capture.frames} FRAMES · PEAK {Math.round(capture.peak * 100)}% · GAIN{" "}
                           {Math.round(capture.gain * 100)}% · DELAY {Math.round(capture.delayMs)} ms
@@ -385,13 +410,13 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
         <div>
           <strong>采集边界</strong>
           <p>
-            采集数据只在本机内存中混音，不落盘、不上传。系统整体回环与多应用采集可同时运行；每个应用有独立增益/延迟，静音/重采样共享。
+            采集数据只在本机内存中混音，不落盘、不上传。系统整体回环与多应用转发可同时运行；每个应用有独立增益/延迟，静音/重采样共享。
           </p>
         </div>
       </div>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · M3 音频采集</span>
+        <span>聆境 Auralis · 应用音频转发</span>
         <span>LOOPBACK / MULTI-APP / NO CLOUD</span>
       </footer>
     </div>

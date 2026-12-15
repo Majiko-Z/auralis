@@ -56,6 +56,13 @@ export interface AppCaptureStatus {
   error: string | null;
 }
 
+export interface AppCaptureConfig {
+  processName: string;
+  gain: number;
+  delayMs: number;
+  route: "main" | "voice" | "both" | string;
+}
+
 export interface AudioSessionInfo {
   direction: "output" | "input" | string;
   device: string;

@@ -41,7 +41,6 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
           >
             <Icon name="overview" size={17} />
             <span>概览</span>
-            <span className="nav-badge">M0</span>
           </button>
           {items.map((item) => (
             <button
@@ -53,9 +52,6 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
             >
               <Icon name={item.icon} size={17} />
               <span>{item.shortTitle}</span>
-              <span className={`nav-badge ${item.milestone === "M3" ? "is-later" : ""}`}>
-                {item.milestone}
-              </span>
             </button>
           ))}
         </nav>

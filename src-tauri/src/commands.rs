@@ -567,6 +567,19 @@ pub fn set_master_volume(state: State<'_, AppState>, volume: f32) -> Result<Play
 }
 
 #[tauri::command]
+pub fn get_saved_app_captures(state: State<'_, AppState>) -> Vec<crate::storage::AppCaptureConfig> {
+    state.saved_app_captures()
+}
+
+#[tauri::command]
+pub fn restore_app_captures(
+    state: State<'_, AppState>,
+) -> Vec<crate::process_wasapi::AppCaptureStatus> {
+    state.restore_app_captures();
+    state.app_capture_statuses()
+}
+
+#[tauri::command]
 pub fn get_app_captures(
     state: State<'_, AppState>,
 ) -> Vec<crate::process_wasapi::AppCaptureStatus> {

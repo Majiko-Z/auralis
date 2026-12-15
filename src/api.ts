@@ -8,6 +8,7 @@ import type {
   AudioInfo,
   AudioSessionInfo,
   AppCaptureStatus,
+  AppCaptureConfig,
   LoopbackStatus,
   PlaybackState,
   SoundboardView,
@@ -252,14 +253,14 @@ export async function assignSoundSlot(
   slot: number,
 ): Promise<LibraryView> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持媒体库");
+    throw new Error("浏览器预览不支持音乐库");
   }
   return invoke<LibraryView>("assign_sound_slot", { soundId, slot });
 }
 
 export async function removeSound(id: string): Promise<LibraryView> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持媒体库");
+    throw new Error("浏览器预览不支持音乐库");
   }
   return invoke<LibraryView>("remove_sound", { id });
 }
@@ -359,6 +360,16 @@ export async function setSystemVoiceRoute(enabled: boolean): Promise<VoiceStatus
 export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceStatus> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
   return invoke<VoiceStatus>("set_soundboard_voice_send", { enabled });
+}
+
+export async function getSavedAppCaptures(): Promise<AppCaptureConfig[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AppCaptureConfig[]>("get_saved_app_captures");
+}
+
+export async function restoreAppCaptures(): Promise<AppCaptureStatus[]> {
+  if (!isTauriRuntime()) return [];
+  return invoke<AppCaptureStatus[]>("restore_app_captures");
 }
 
 export async function getAppCaptures(): Promise<AppCaptureStatus[]> {

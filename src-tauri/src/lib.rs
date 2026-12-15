@@ -52,6 +52,12 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(state)
         .setup(|app| {
+            let capture_handle = app.handle().clone();
+            capture_handle.state::<AppState>().restore_app_captures();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                capture_handle.state::<AppState>().restore_app_captures();
+            });
             let show = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出 Auralis", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -122,6 +128,8 @@ pub fn run() {
             commands::get_audio_sessions,
             commands::set_output_device,
             commands::get_app_captures,
+            commands::get_saved_app_captures,
+            commands::restore_app_captures,
             commands::start_app_capture,
             commands::stop_app_capture,
             commands::set_app_capture_mute,

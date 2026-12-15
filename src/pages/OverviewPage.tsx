@@ -14,12 +14,12 @@ interface OverviewProps {
 }
 
 const milestones = [
-  { id: "M0", title: "工程基座", note: "安装 / 卸载 / 主题 / 版本", state: "已完成" },
-  { id: "M1", title: "音效板", note: "导入 / 播放 / 音量 / 快捷键", state: "进行中" },
-  { id: "M2", title: "媒体库", note: "分区、搜索与格式", state: "下一步" },
-  { id: "M3", title: "路由与采集", note: "双输出、设备占用", state: "计划" },
-  { id: "M4", title: "Beta", note: "兼容性与体验打磨", state: "计划" },
-  { id: "M5", title: "1.0", note: "发布与硬化", state: "计划" },
+  { id: "M0", title: "安装与卸载", note: "MSI / NSIS，本地数据", state: "可用" },
+  { id: "M1", title: "音效播放", note: "点按、输出设备、全局快捷键", state: "可用" },
+  { id: "M2", title: "音乐库", note: "导入、分区、标签、搜索", state: "可用" },
+  { id: "M3", title: "应用音频转发", note: "应用 A → 应用 B，配置自动恢复", state: "Win11" },
+  { id: "M4", title: "后台与体验", note: "托盘、最小化后台、快捷键录制", state: "可用" },
+  { id: "M5", title: "发布", note: "安装包、校验值、GitHub Release", state: "进行中" },
 ];
 
 export function OverviewPage({
@@ -45,15 +45,15 @@ export function OverviewPage({
     <div className="page overview-page">
       <header className="page-header">
         <div className="page-header-copy">
-          <span className="eyebrow">M1 · LOCAL PLAYBACK</span>
-          <h1>本地工作台</h1>
-          <p>基座已验证；现在音效板可以用本地文件和默认输出真正发声。</p>
+          <span className="eyebrow">LOCAL AUDIO WORKSPACE</span>
+          <h1>概览</h1>
+          <p>从这里进入音效播放、音乐库和应用音频转发；当前输出与快捷键状态会在这里汇总。</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">v{data.appVersion}</span>
           <span className="status-stamp">
             <span className="status-dot" />
-            M1 ACTIVE
+            LOCAL ONLY
           </span>
         </div>
       </header>
@@ -85,32 +85,32 @@ export function OverviewPage({
             <span>{data.runtime === "desktop" ? "DESKTOP" : "PREVIEW"}</span>
           </div>
           <h2>
-            可安装、可播放、
+            本地播放，
             <br />
-            可清理的本地工作台。
+            直接送到你选的设备。
           </h2>
           <p>
-            M0 把安装、卸载、主题与版本做成了可靠地基；M1 接入 Symphonia 解码、默认
-            WASAPI 输出与 16 槽音效板。音频文件只被路径引用，原始文件不会被修改。
+            在音效播放里选择音效和输出设备；在音乐库整理素材；在应用音频转发里把
+            应用 A 的声音送到应用 B。音频文件只被引用路径，原始文件不会被修改。
           </p>
           <div className="hero-actions">
-            <button type="button" className="button button-primary" onClick={() => onNavigate("settings")}>
-              打开设置
+            <button type="button" className="button button-primary" onClick={() => onNavigate("library")}>
+              打开音乐库
               <Icon name="arrow-right" size={15} />
             </button>
             <button type="button" className="button button-ghost" onClick={scrollToMilestones}>
-              查看里程碑
+              查看功能状态
             </button>
           </div>
-          <div className="hero-tags" aria-label="M0 能力标签">
-            <span>MSI + NSIS</span>
-            <span>SYMPHONIA</span>
-            <span>WASAPI</span>
-            <span>SQLITE</span>
+          <div className="hero-tags" aria-label="本地能力">
+            <span>本地文件</span>
+            <span>16 个槽位</span>
+            <span>VB-CABLE 可选</span>
+            <span>全局快捷键</span>
           </div>
         </div>
         <div className="hero-mark" aria-hidden="true">
-          <span className="hero-index">M1</span>
+          <span className="hero-index">LOCAL</span>
           <img
             src={resolvedTheme === "light" ? "/auralis-mark-inverse.svg" : "/auralis-mark.svg"}
             alt=""
@@ -170,7 +170,7 @@ export function OverviewPage({
                 · 最低 {captureGate.minimum}
               </p>
               <button type="button" className="text-link" onClick={() => onNavigate("capture")}>
-                查看应用采集 <Icon name="arrow-right" size={13} />
+                查看应用转发 <Icon name="arrow-right" size={13} />
               </button>
             </>
           ) : null}
@@ -218,10 +218,10 @@ export function OverviewPage({
         <article className="panel milestones-panel" id="milestones">
           <div className="panel-head">
             <div>
-              <span className="card-index">05 / ROADMAP</span>
-              <h2>里程碑</h2>
+              <span className="card-index">05 / FEATURES</span>
+              <h2>功能状态</h2>
             </div>
-            <span className="panel-meta">6 PHASES</span>
+            <span className="panel-meta">LOCAL / READY</span>
           </div>
           <ol className="milestone-list">
             {milestones.map((item) => (
@@ -274,7 +274,7 @@ export function OverviewPage({
       </section>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · M0 基座 / M1 本地播放</span>
+        <span>聆境 Auralis · 本地音效播放与转发</span>
         <span>LOCAL-FIRST / NO CLOUD / NO DRIVERS</span>
       </footer>
     </div>

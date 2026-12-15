@@ -8,6 +8,22 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-16
+
+### Changed
+
+- Renamed navigation to concrete tasks: 音效播放, 音乐库, 应用音频转发; removed the unused routing placeholder.
+- Rewrote overview, onboarding and command-palette copy to describe concrete actions.
+- 音效播放 now has a "播放到" output-device selector next to the transport controls.
+- 应用音频转发 is its own tab and explains source A, CABLE, and target B.
+
+### Added
+
+- App-audio routing configs persist by process name with gain, delay and route.
+- Saved captures restore at startup and are re-checked while the app runs.
+- Storage commands for saved app-capture configs.
+
+
 ## [0.46.0] - 2026-12-16
 
 ### Added
