@@ -20,6 +20,7 @@ artifacts/installers/
 | --- | --- | --- |
 | `Auralis_0.47.0_x64_en-US.msi` | 6,455,296 B | `0F385EA9DC305B6513193CDFA96FBF8D7C139B4C4BBFFFB82EE7C6C2098305DD` |
 | `Auralis_0.47.0_x64-setup.exe` | 5,354,334 B | `4FA96733AEE941B2E232E07CFCD43951EABD3B7935478CF208D10E3294E281E6` |
+| `Auralis-user-manual-zh-CN.pdf` | 1,726,725 B | `7B81BBFDD3555F339CFC8E1FC4FB6BCA69500BDA4B839FAD754E68B3B9C2C280` |
 
 **0.47.0 已发布**：<https://github.com/Majiko-Z/auralis/releases/tag/v0.47.0>。下面的直链已生效。
 

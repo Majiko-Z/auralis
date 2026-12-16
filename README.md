@@ -498,7 +498,7 @@ git push origin main --tags
 | 文档 | 内容 |
 | --- | --- |
 | [开发者文档](docs/DEVELOPER.md) | 架构、里程碑、测试、历史 README（内部维护） |
-| [详细使用手册 PDF](docs/manual/Auralis-使用手册.pdf) | 29 页完整手册：界面、快捷键、音乐库、A→B、排障 |
+| [详细使用手册 PDF](docs/manual/Auralis-使用手册.pdf) · [Release 下载](https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis-user-manual-zh-CN.pdf) | 29 页完整手册：界面、快捷键、音乐库、A→B、排障 |
 | [新手使用指南 PDF](docs/guide/Auralis-新手使用指南.pdf) | 16 页快速入门，已内置到安装包 |
 | [发布与下载链接](docs/RELEASE.md) | GitHub Release 手动/自动发布、校验和、直链格式 |
 | [安装、卸载与版本](docs/06-installation-and-versioning.md) | MSI/NSIS、数据清理、SemVer |
