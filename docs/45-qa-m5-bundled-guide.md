@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本 | 0.47.0 |
+| 版本 | 0.48.0 |
 | 日期 | 2026-11-26 |
 | 范围 | 指南 PDF 随安装包、界面入口、系统 PDF 打开 |
 | 结论 | PDF 已嵌入 exe 并随 MSI/NSIS 安装；首次打开释放到应用数据目录 |
@@ -18,13 +18,13 @@
   2. 缺失时把内置 PDF 释放到 `%LOCALAPPDATA%\com.auralis.desktop\guide\`；
   3. 调用 Windows `ShellExecuteW` 交给系统默认 PDF 程序。
 - 新增 `user_guide_path` 命令用于自动验证，不启动 PDF 阅读器。
-- 指南内容版本 0.47.0，共 16 页。
+- 指南内容版本 0.48.0，共 17 页。
 
 ## 2. 验证
 
 | 检查 | 结果 |
 | --- | --- |
-| 内置 PDF 大小 | 1,136,885 B |
+| 内置 PDF 大小 | 1,165,535 B |
 | `user_guide_path` | 通过 |
 | PDF 头 | `%PDF` |
 | 安装资源缺失时释放 | 通过（`com.auralis.desktop\guide`） |

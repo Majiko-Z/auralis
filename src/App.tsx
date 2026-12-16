@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { BootstrapPayload, PageId } from "./types";
 import { isDesktopRuntime, loadBootstrap, playSound, setGlobalHotkeyBindings, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
 import { pageMeta } from "./lib/pages";
@@ -26,6 +27,16 @@ type LoadState =
 
 export default function App() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+
+  useEffect(() => {
+    if (state.status !== "ready" || state.data.runtime !== "desktop") return;
+    const window = getCurrentWindow();
+    if (state.data.startMinimized) {
+      void window.hide();
+    } else {
+      void window.show();
+    }
+  }, [state]);
 
   const load = useCallback(async () => {
     setState({ status: "loading" });

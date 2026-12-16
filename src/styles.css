@@ -4016,8 +4016,21 @@ pre,
   cursor: pointer;
 }
 
-.library-import {
+.library-play-all {
   margin-left: auto;
+}
+
+.library-play-all:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.library-import {
+  margin-left: 0;
+}
+
+.library-queue {
+  margin: 0 0 14px;
 }
 
 .library-import:disabled {

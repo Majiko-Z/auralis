@@ -1,4 +1,5 @@
 mod audio;
+mod autostart;
 mod capture;
 pub mod cleanup;
 mod commands;
@@ -86,11 +87,26 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+            // The window starts hidden. The frontend shows it after the
+            // bootstrap completes; this fallback keeps a normal launch usable
+            // even if the webview fails before reaching that effect.
+            if !std::env::args().any(|arg| arg == "--minimized") {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1200));
+                    if let Some(window) = handle.get_webview_window("main") {
+                        if !window.is_visible().unwrap_or(false) {
+                            show_main_window(&handle);
+                        }
+                    }
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             commands::bootstrap,
             commands::set_theme,
+            commands::set_autostart,
             commands::set_onboarding_seen,
             commands::set_uninstall_keep_data,
             commands::export_diagnostics,

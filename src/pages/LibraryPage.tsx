@@ -16,12 +16,14 @@ import {
   getLibrary,
   getPlaybackState,
   isDesktopRuntime,
+  pauseSound,
   pickAudioFiles,
   pickRelocationFile,
   playSound,
   relocateSound,
   removeSound,
   resolveDuplicates,
+  resumeSound,
   scanDuplicates,
   setSoundCollection,
   setSoundTags,
@@ -100,6 +102,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const importCancelledRef = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
+  const [queue, setQueue] = useState<LibrarySoundView[]>([]);
+  const [queueIndex, setQueueIndex] = useState(-1);
+  const [queueAutoNext, setQueueAutoNext] = useState(true);
+  const queueWasPlayingRef = useRef(false);
+  const queueAdvancingRef = useRef(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const announce = useAnnounce();
 
@@ -113,6 +120,10 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   );
   const activeVoice = selected
     ? playback?.voices.find((voice) => voice.soundId === selected.sound.id)
+    : undefined;
+  const queueCurrent = queueIndex >= 0 ? queue[queueIndex] ?? null : null;
+  const queueVoice = queueCurrent
+    ? playback?.voices.find((voice) => voice.soundId === queueCurrent.sound.id)
     : undefined;
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -321,6 +332,105 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
     }
   }, [selected]);
+
+  const handlePlayAll = useCallback(async () => {
+    if (!desktop) return;
+    const items = library.sounds.filter((item) => !item.sound.missing);
+    const first = items[0];
+    if (!first) {
+      setMessage("没有可播放的素材；先导入音频或换一个筛选条件。");
+      return;
+    }
+    try {
+      if (queueCurrent && queueVoice) {
+        setPlayback(await stopSound(queueCurrent.sound.id));
+      }
+      setQueue(items);
+      setQueueIndex(0);
+      setQueueAutoNext(true);
+      setPlayback(await playSound(first.sound.id));
+      queueWasPlayingRef.current = true;
+      setMessage(`播放队列：${items.length} 个素材。`);
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [desktop, library.sounds, queueCurrent, queueVoice]);
+
+  const handleQueueAdvance = useCallback(
+    async (delta: number, allowWrap = true) => {
+      if (!desktop || queue.length === 0 || queueAdvancingRef.current) return;
+      queueAdvancingRef.current = true;
+      queueWasPlayingRef.current = false;
+      try {
+        let nextIndex =
+          queueIndex < 0 ? (delta < 0 ? queue.length - 1 : 0) : queueIndex + delta;
+        if (nextIndex < 0 || nextIndex >= queue.length) {
+          if (!allowWrap) {
+            if (queueCurrent && queueVoice) {
+              setPlayback(await stopSound(queueCurrent.sound.id));
+            }
+            return;
+          }
+          nextIndex = (nextIndex + queue.length) % queue.length;
+        }
+        if (queueCurrent && queueVoice) {
+          setPlayback(await stopSound(queueCurrent.sound.id));
+        }
+        const target = queue[nextIndex];
+        if (!target) return;
+        const next = await playSound(target.sound.id);
+        setPlayback(next);
+        setQueueIndex(nextIndex);
+        queueWasPlayingRef.current = true;
+        announce(`正在播放 ${target.sound.title}，队列 ${nextIndex + 1}/${queue.length}`);
+      } catch (reason) {
+        setMessage(reason instanceof Error ? reason.message : String(reason));
+      } finally {
+        queueAdvancingRef.current = false;
+      }
+    },
+    [announce, desktop, queue, queueCurrent, queueIndex, queueVoice],
+  );
+
+  const handleQueueTogglePause = useCallback(async () => {
+    if (!queueCurrent || !queueVoice) return;
+    try {
+      setPlayback(
+        queueVoice.paused
+          ? await resumeSound(queueCurrent.sound.id)
+          : await pauseSound(queueCurrent.sound.id),
+      );
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [queueCurrent, queueVoice]);
+
+  const handleQueueStop = useCallback(async () => {
+    if (!queueCurrent) return;
+    try {
+      if (queueVoice) setPlayback(await stopSound(queueCurrent.sound.id));
+      queueWasPlayingRef.current = false;
+      setQueue([]);
+      setQueueIndex(-1);
+      setMessage("已停止音乐库队列。");
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : String(reason));
+    }
+  }, [queueCurrent, queueVoice]);
+
+  useEffect(() => {
+    if (!desktop || queueAdvancingRef.current || !queueCurrent) return;
+    if (queueVoice) {
+      queueWasPlayingRef.current = true;
+      return;
+    }
+    if (queueWasPlayingRef.current) {
+      queueWasPlayingRef.current = false;
+      if (queueAutoNext) {
+        void handleQueueAdvance(1, false);
+      }
+    }
+  }, [desktop, handleQueueAdvance, queueAutoNext, queueCurrent, queueVoice]);
 
   const handleAssign = useCallback(async () => {
     if (!selected) return;
@@ -621,6 +731,16 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
         <button
           type="button"
+          className="button button-ghost library-play-all"
+          onClick={() => void handlePlayAll()}
+          disabled={!desktop || busy || library.sounds.length === 0}
+          title="按当前筛选结果连续播放"
+        >
+          <Icon name="play" size={14} />
+          <span>播放全部</span>
+        </button>
+        <button
+          type="button"
           className="button button-primary library-import"
           onClick={() => void handleImport()}
           disabled={!desktop || busy || !data.storageReady}
@@ -652,6 +772,64 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             取消
           </button>
         </div>
+      ) : null}
+
+      {queue.length > 0 ? (
+        <section className="now-playing library-queue" aria-label="音乐库播放队列">
+          <div className="now-playing-head">
+            <span className="card-index">QUEUE / 音乐库队列</span>
+            <strong>{queueCurrent?.sound.title ?? "队列结束"}</strong>
+            <small>
+              {queueIndex >= 0 ? queueIndex + 1 : 0} / {queue.length} · 按当前筛选结果顺序播放
+            </small>
+          </div>
+          <div className="now-playing-controls">
+            <button
+              type="button"
+              className="transport-button"
+              aria-label="上一首"
+              onClick={() => void handleQueueAdvance(-1)}
+              disabled={!desktop}
+            >
+              <Icon name="previous" size={15} />
+            </button>
+            <button
+              type="button"
+              className="transport-button is-primary"
+              aria-label={queueVoice?.paused ? "继续播放" : "暂停播放"}
+              onClick={() => void handleQueueTogglePause()}
+              disabled={!desktop || !queueVoice}
+            >
+              <Icon name={queueVoice?.paused ? "play" : "pause"} size={16} />
+            </button>
+            <button
+              type="button"
+              className="transport-button"
+              aria-label="下一首"
+              onClick={() => void handleQueueAdvance(1)}
+              disabled={!desktop}
+            >
+              <Icon name="next" size={15} />
+            </button>
+            <button
+              type="button"
+              className="transport-button"
+              aria-label="停止队列"
+              onClick={() => void handleQueueStop()}
+              disabled={!desktop}
+            >
+              <Icon name="stop" size={14} />
+            </button>
+            <label className="auto-next">
+              <input
+                type="checkbox"
+                checked={queueAutoNext}
+                onChange={(event) => setQueueAutoNext(event.target.checked)}
+              />
+              <span>连续播放</span>
+            </label>
+          </div>
+        </section>
       ) : null}
 
       <div className="collection-bar" role="group" aria-label="音乐库分区">

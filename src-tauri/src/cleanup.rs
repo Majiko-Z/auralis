@@ -10,9 +10,9 @@ use crate::storage::unix_seconds;
 ///
 /// `Auralis.exe --uninstall-cleanup`
 ///
-/// The helper removes all app-owned state, then leaves one small metadata
-/// file. It intentionally does not touch the installation directory, audio
-/// devices, registry, services, or user media files.
+/// The helper removes all app-owned state and the per-user autostart entry,
+/// then leaves one small metadata file. It intentionally does not touch the
+/// installation directory, audio devices, services, or user media files.
 pub fn try_run_from_args() -> bool {
     let requested = std::env::args_os().any(|arg| arg == "--uninstall-cleanup");
     if !requested {
@@ -23,6 +23,11 @@ pub fn try_run_from_args() -> bool {
 }
 
 fn run_cleanup() {
+    // The program is about to disappear; never leave a login entry pointing
+    // at a missing executable.
+    if let Err(error) = crate::autostart::set_enabled(false) {
+        eprintln!("Auralis cleanup: cannot remove autostart entry: {error}");
+    }
     let paths = AppPaths::resolve();
     let install_meta = read_install_meta(&paths.install_meta);
     let keep_data = read_keep_data(&paths.uninstall_pref);

@@ -204,6 +204,8 @@ export interface BootstrapPayload {
   voice: VoiceStatus;
   onboardingSeen: boolean;
   uninstallKeepData: boolean;
+  autostart: boolean;
+  startMinimized: boolean;
   storageReady: boolean;
   storageError: string | null;
   warnings: string[];

@@ -6,7 +6,7 @@
 >
 > **开黑时把语音包/BGM 送进游戏语音；直播或会议时把系统声/应用声送进麦克风；也可以把应用 A 的声音转给应用 B。**
 
-[![当前版本](https://img.shields.io/badge/release-v0.47.0-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.47.0)
+[![当前版本](https://img.shields.io/badge/release-v0.48.0-2EA44F)](https://github.com/Majiko-Z/auralis/releases/tag/v0.48.0)
 [![平台](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-5B8CFF)](#系统要求)
 [![CI](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml/badge.svg)](https://github.com/Majiko-Z/auralis/actions/workflows/ci.yml)
 
@@ -14,11 +14,11 @@
 
 **[→ 下载最新版](https://github.com/Majiko-Z/auralis/releases/latest)**
 
-当前版本 **0.47.0** 已发布，下面三个固定直链已校验可下载：
+当前版本 **0.48.0** 已发布，下面三个固定直链已校验可下载：
 
-- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis_0.47.0_x64-setup.exe) · 5.4 MB
-- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis_0.47.0_x64_en-US.msi) · 6.5 MB
-- [SHA256SUMS.txt](https://github.com/Majiko-Z/auralis/releases/download/v0.45.1/SHA256SUMS.txt)
+- [NSIS 安装包（推荐）](https://github.com/Majiko-Z/auralis/releases/download/v0.48.0/Auralis_0.48.0_x64-setup.exe) · 5.4 MB
+- [MSI 安装包](https://github.com/Majiko-Z/auralis/releases/download/v0.48.0/Auralis_0.48.0_x64_en-US.msi) · 6.5 MB
+- [SHA256SUMS.txt](https://github.com/Majiko-Z/auralis/releases/download/v0.48.0/SHA256SUMS.txt)
 
 安装包发布在 **GitHub Releases**，不在 Git 仓库正文里。
 
@@ -28,7 +28,7 @@
 | `Auralis_<版本>_x64_en-US.msi` | MSI 安装包，适合批量部署或需要 MSI 的环境 |
 | `SHA256SUMS.txt` | 安装包校验值 |
 
-- 当前版本：**0.47.0**
+- 当前版本：**0.48.0**
 - 支持系统：Windows 10 / Windows 11 x64
 - 安装目录：`%LOCALAPPDATA%\Programs\Auralis`
 - 数据目录：`%LOCALAPPDATA%\Auralis`
@@ -45,10 +45,13 @@ Auralis 不是只有“点一下放音效”的音效播放，它把三件事放
    导入本地音频，点击或按热键立即播放；32 路同时混音；支持叠加播放。
 2. **音乐播放器式播放控制**  
    音效播放内置 NOW PLAYING：拖动进度、暂停/继续、上一首/下一首、停止当前、连续播放。
+   音乐库顶部“播放全部”按当前筛选结果建立队列，支持上一首/暂停/下一首/停止/连续播放。
 3. **音频路由**  
    主输出、语音输出、系统回环、应用音频转发；把 Auralis 的混音送到扬声器、OBS、会议，或通过虚拟音频线送进游戏语音/聊天软件的麦克风。
 
 所有素材只引用本地路径；不上传、不登录、不依赖云端。导入的音频只保存在本机 SQLite 索引中。
+
+设置 → 启动与后台可开启开机启动；登录后最小化到托盘，卸载会删除该启动项。关闭窗口/Alt+F4 仍正常退出。
 
 ![音效播放与播放控制](docs/assets/transport.png)
 
@@ -408,6 +411,7 @@ src-tauri/target/release/bundle/nsis/Auralis_<版本>_x64-setup.exe
 npm run desktop:check   # 需要已构建的 release exe；会启动真实 Tauri/WebView2
 npm run install:smoke   # 需要已构建的 MSI/NSIS；真实安装/卸载回归
 npm run restore:check   # 重启后验证应用音频转发配置自动恢复
+npm run startup:check   # 普通启动可见、--minimized 启动隐藏
 npm run release:manifest
 npm run sbom
 ```
@@ -419,7 +423,7 @@ npm run sbom
 发布前同步版本号：
 
 ```powershell
-npm run version:set -- 0.47.1
+npm run version:set -- 0.48.1
 ```
 
 然后：
@@ -447,21 +451,21 @@ GitHub 的安装包不放在仓库文件树里，而是放在 **Releases → Ass
 流程：
 
 ```powershell
-npm run version:set -- 0.47.1
+npm run version:set -- 0.48.1
 # 更新 CHANGELOG.md
 npm run version:check
 
 git add -A
-git commit -m "release: v0.47.1"
-git tag -a v0.47.1 -m "Auralis 0.47.1"
+git commit -m "release: v0.48.1"
+git tag -a v0.48.1 -m "Auralis 0.48.1"
 git push origin main --tags
 ```
 
 推送后打开仓库的 **Actions → Release** 等待完成即可。完成后：
 
 - 最新版页面：`https://github.com/Majiko-Z/auralis/releases/latest`
-- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.47.1/Auralis_0.47.1_x64-setup.exe`
-- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.47.1/Auralis_0.47.1_x64_en-US.msi`
+- 资源直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.48.1/Auralis_0.48.1_x64-setup.exe`
+- MSI 直链：`https://github.com/Majiko-Z/auralis/releases/download/v0.48.1/Auralis_0.48.1_x64_en-US.msi`
 
 > 首次发布当前 `0.45.1` 时，如果标签早于工作流提交，请用方式 B 手动创建 Release；或先发一个更高的补丁版本。
 
@@ -498,8 +502,8 @@ git push origin main --tags
 | 文档 | 内容 |
 | --- | --- |
 | [开发者文档](docs/DEVELOPER.md) | 架构、里程碑、测试、历史 README（内部维护） |
-| [详细使用手册 PDF](docs/manual/Auralis-使用手册.pdf) · [Release 下载](https://github.com/Majiko-Z/auralis/releases/download/v0.47.0/Auralis-user-manual-zh-CN.pdf) | 29 页完整手册：界面、快捷键、音乐库、A→B、排障 |
-| [新手使用指南 PDF](docs/guide/Auralis-新手使用指南.pdf) | 16 页快速入门，已内置到安装包 |
+| [详细使用手册 PDF](docs/manual/Auralis-使用手册.pdf) · [Release 下载](https://github.com/Majiko-Z/auralis/releases/download/v0.48.0/Auralis-user-manual-zh-CN.pdf) | 29 页完整手册：界面、快捷键、音乐库、A→B、排障 |
+| [新手使用指南 PDF](docs/guide/Auralis-新手使用指南.pdf) | 17 页快速入门，已内置到安装包 |
 | [发布与下载链接](docs/RELEASE.md) | GitHub Release 手动/自动发布、校验和、直链格式 |
 | [安装、卸载与版本](docs/06-installation-and-versioning.md) | MSI/NSIS、数据清理、SemVer |
 | [Windows 兼容性](docs/05-windows-compatibility.md) | Win10/Win11 能力矩阵 |
@@ -508,6 +512,8 @@ git push origin main --tags
 | [全局快捷键](docs/51-qa-m6-global-hotkeys.md) | 每槽位自定义、录制、后台触发 |
 | [UI 简化与应用音频转发](docs/53-qa-m6-ui-simplification.md) | 页面改名、输出选择、A→B 持久化 |
 | [UI 简化交叉审查](docs/54-m6-ui-simplification-cross-review.md) | 术语、采集恢复与风险 |
+| [音乐库队列与开机启动](docs/55-qa-m7-library-queue-and-startup.md) | 播放全部、连续播放、自启与卸载清理 |
+| [队列与启动交叉审查](docs/56-m7-library-queue-and-startup-cross-review.md) | 队列边界、窗口可见性与注册表残留 |
 | [全局快捷键交叉审查](docs/52-m6-hotkeys-cross-review.md) | 冲突、关闭行为与托盘边界 |
 | [完整 QA 与交叉审查](docs/) | 各里程碑的质量记录 |
 

@@ -116,6 +116,8 @@ pub struct BootstrapPayload {
     pub global_hotkeys: Vec<String>,
     pub onboarding_seen: bool,
     pub uninstall_keep_data: bool,
+    pub autostart: bool,
+    pub start_minimized: bool,
     pub voice: VoiceStatus,
 }
 
@@ -150,6 +152,8 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         global_hotkeys: state.global_hotkey_bindings(),
         onboarding_seen: state.onboarding_seen(),
         uninstall_keep_data: state.uninstall_keep_data(),
+        autostart: crate::autostart::is_enabled(),
+        start_minimized: std::env::args().any(|arg| arg == "--minimized"),
         voice: state.voice_status(),
     }
 }
@@ -157,6 +161,12 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
 #[tauri::command]
 pub fn set_theme(state: State<'_, AppState>, theme: String) -> Result<(), String> {
     state.set_theme(&theme)
+}
+
+#[tauri::command]
+pub fn set_autostart(enabled: bool) -> Result<bool, String> {
+    crate::autostart::set_enabled(enabled)?;
+    Ok(crate::autostart::is_enabled())
 }
 
 #[tauri::command]

@@ -92,6 +92,8 @@ function browserPreview(): BootstrapPayload {
     },
     onboardingSeen: true,
     uninstallKeepData: false,
+    autostart: false,
+    startMinimized: false,
     paths: {
       dataRoot: "浏览器预览不写入本地数据",
       database: "—",
@@ -492,6 +494,11 @@ export async function userGuidePath(): Promise<string> {
 export async function exportDiagnostics(path?: string): Promise<string> {
   if (!isTauriRuntime()) throw new Error("浏览器预览不支持导出诊断包");
   return invoke<string>("export_diagnostics", { path: path ?? null });
+}
+
+export async function setAutostart(enabled: boolean): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return invoke<boolean>("set_autostart", { enabled });
 }
 
 export async function setUninstallKeepData(keep: boolean): Promise<void> {

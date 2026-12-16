@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 from docx import Document
 from docx.enum.section import WD_SECTION
@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.47.0")
+    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.48.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -678,6 +678,22 @@ body(
     "不包含音频内容，但日志可能含本地路径，发送前请先检查。",
     size=9.5,
 )
+
+page_break(doc)
+heading(doc, "音乐库队列与开机启动", 1)
+heading(doc, "音乐库“播放全部”", 2)
+body(doc, "音乐库顶部多了“播放全部”：它按当前搜索/筛选结果建立播放队列，不占用 16 个音效槽位。")
+bullet(doc, "队列条支持上一首、暂停/继续、下一首、停止队列、连续播放。")
+bullet(doc, "队列使用当前主输出设备；需要送进语音软件时，先在音效播放页把“播放到”选成 CABLE Input。")
+bullet(doc, "“播放全部”会连续播放当前筛选结果；单曲预览仍只播放选中项，不影响槽位。")
+bullet(doc, "队列在音乐库页面内维护；离开页面后队列不会继续自动切歌。")
+heading(doc, "开机启动", 2)
+body(doc, "设置 → 启动与后台 可打开“开机启动”。")
+bullet(doc, "写入当前用户的 Windows 启动项，不需要管理员权限。")
+bullet(doc, "登录后以 --minimized 启动，窗口隐藏到托盘；托盘图标可恢复主窗口。")
+bullet(doc, "关闭窗口/Alt+F4 仍会退出；最小化才会后台运行。")
+bullet(doc, "升级或移动程序后重新打开开关即可更新启动路径；卸载会删除该启动项。")
+callout(doc, "什么时候用", "每天开机就要放音效/音乐时用“开机启动”；只是临时后台触发时，最小化窗口 + 全局快捷键就够了。", fill="F5F5F5")
 
 page_break(doc)
 

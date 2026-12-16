@@ -468,6 +468,24 @@ try {
   }
   await page.screenshot({ path: path.join(artifacts, "desktop-library-grid.png"), fullPage: false });
 
+  await page.locator(".library-play-all").click();
+  await page.locator(".library-queue").waitFor();
+  await page.waitForTimeout(350);
+  const queueUi = await page.evaluate(() => ({
+    text: document.querySelector(".library-queue")?.textContent ?? "",
+    title: document.querySelector(".library-queue .now-playing-head strong")?.textContent ?? "",
+  }));
+  if (!queueUi.text.includes("音乐库队列") || !queueUi.title) {
+    throw new Error(`Library queue did not start: ${JSON.stringify(queueUi)}`);
+  }
+  await page.waitForTimeout(2600);
+  const queueAfter = await page.evaluate(() => ({
+    title: document.querySelector(".library-queue .now-playing-head strong")?.textContent ?? "",
+  }));
+  await page.screenshot({ path: path.join(artifacts, "desktop-library-queue.png"), fullPage: false });
+  await page.locator('.library-queue .transport-button[aria-label="停止队列"]').click();
+  await page.waitForTimeout(250);
+
   const removedLibrary = await page.evaluate(async ({ soundId, collectionId }) => {
     const invoke = window.__TAURI_INTERNALS__.invoke;
     const library = await invoke("batch_remove_sounds", { soundIds: [soundId] });
@@ -736,6 +754,30 @@ try {
     throw new Error(`Global hotkey binding failed: ${JSON.stringify(hotkeyCheck)}`);
   }
 
+  const autostartCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const enabled = await invoke("set_autostart", { enabled: true });
+    const bootstrap = await invoke("bootstrap");
+    const disabled = await invoke("set_autostart", { enabled: false });
+    const after = await invoke("bootstrap");
+    return { enabled, on: bootstrap.autostart, disabled, off: after.autostart };
+  });
+  if (
+    autostartCheck.enabled !== true ||
+    autostartCheck.on !== true ||
+    autostartCheck.disabled !== false ||
+    autostartCheck.off !== false
+  ) {
+    throw new Error(`Autostart toggle failed: ${JSON.stringify(autostartCheck)}`);
+  }
+  const autostartUi = await page.evaluate(() => {
+    const text = document.querySelector(".settings-page")?.textContent ?? "";
+    return { hasStartup: text.includes("启动与后台"), hasAutostart: text.includes("开机启动") };
+  });
+  if (!autostartUi.hasStartup || !autostartUi.hasAutostart) {
+    throw new Error(`Startup settings panel missing: ${JSON.stringify(autostartUi)}`);
+  }
+
   const guidePath = await page.evaluate(async () => {
     return window.__TAURI_INTERNALS__.invoke("user_guide_path");
   });
@@ -792,6 +834,8 @@ try {
     globalHotkeyTriggered: hotkeyTriggered,
     reconnectedAudio: reconnectedAudio.audio,
     libraryCheck,
+    queueCheck: { queueUi, queueAfter },
+    autostartCheck,
     batchCheck,
     batchBarVisible,
     tableRowCount,

@@ -8,9 +8,18 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-16
+
+### Added
+
+- 音乐库“播放全部”：按当前搜索/筛选结果建立队列，支持上一首、暂停/继续、下一首、停止队列和连续播放。
+- 设置 → 启动与后台：可选开机启动，登录后最小化到托盘；关闭窗口/Alt+F4 仍正常退出。
+- 卸载清理会删除当前用户的 Auralis 启动项，避免遗留失效路径。
+
 ### Documentation
 
 - Add a 29-page detailed Auralis user manual covering UI, playback, music library, global hotkeys, app A→B forwarding, troubleshooting and data/uninstall.
+- Document the music-library queue and startup setting in both the built-in quick guide and the detailed manual.
 
 
 ## [0.47.0] - 2026-12-16

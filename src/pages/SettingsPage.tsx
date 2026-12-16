@@ -6,7 +6,7 @@ import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
 import { formatBuild, formatUnixDate, joinDiagnostics, shortId } from "../lib/format";
-import { configureVoice, exportDiagnostics, getAudioDevices, installVbCable, openUserGuide, openVbCablePage, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData } from "../api";
+import { configureVoice, exportDiagnostics, getAudioDevices, installVbCable, openUserGuide, openVbCablePage, setOnboardingSeen, setOutputDevice, setSoundboardVoiceSend, setSystemVoiceDelay, setSystemVoiceMute, setSystemVoiceRoute, setSystemVoiceVolume, setUninstallKeepData, setAutostart } from "../api";
 
 const HOTKEY_MODIFIERS = new Set(["Control", "Alt", "Shift", "Meta"]);
 
@@ -60,6 +60,8 @@ export function SettingsPage({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [keepData, setKeepData] = useState(data.uninstallKeepData);
   const [savingKeepData, setSavingKeepData] = useState(false);
+  const [autostart, setAutostartValue] = useState(data.autostart);
+  const [savingAutostart, setSavingAutostart] = useState(false);
   const [exportingDiagnostics, setExportingDiagnostics] = useState(false);
   const [installingVbCable, setInstallingVbCable] = useState(false);
   const [vbCableNotice, setVbCableNotice] = useState<string | null>(null);
@@ -221,6 +223,18 @@ export function SettingsPage({
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
       setExportingDiagnostics(false);
+    }
+  }
+
+  async function changeAutostart(next: boolean) {
+    setSavingAutostart(true);
+    setDeviceError(null);
+    try {
+      setAutostartValue(await setAutostart(next));
+    } catch (reason) {
+      setDeviceError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setSavingAutostart(false);
     }
   }
 
@@ -838,6 +852,46 @@ export function SettingsPage({
           <p className="panel-note">
             卸载清理由安装器在移除程序文件前调用本应用的
             <code>--uninstall-cleanup</code>命令完成。用户媒体文件不会被删除或移动。
+          </p>
+        </section>
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="card-index">04.5 / STARTUP</span>
+              <h2>启动与后台</h2>
+            </div>
+            <Icon name="refresh" size={18} />
+          </div>
+          <dl className="settings-list">
+            <div>
+              <dt>开机启动</dt>
+              <dd>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autostart}
+                  aria-label="开机启动并最小化到托盘"
+                  className={`switch ${autostart ? "is-on" : ""}`}
+                  disabled={browser || savingAutostart}
+                  onClick={() => void changeAutostart(!autostart)}
+                >
+                  <span />
+                </button>
+                <span className="settings-os-note">
+                  {browser
+                    ? "浏览器预览不写入 Windows 启动项"
+                    : "登录 Windows 后自动启动，并隐藏到托盘；关闭窗口仍会退出"}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>后台播放</dt>
+              <dd>最小化窗口后音频继续，全局快捷键继续生效；托盘图标可恢复主窗口。</dd>
+            </div>
+          </dl>
+          <p className="panel-note">
+            开机启动使用当前用户的 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>
+            项，不需要管理员权限。升级/移动程序路径后，重新打开此开关即可修正启动路径。
           </p>
         </section>
       </div>
