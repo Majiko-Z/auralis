@@ -20,6 +20,7 @@ import {
 } from "../api";
 import { Icon } from "../components/Icon";
 import { useAnnounce } from "../lib/announcer";
+import { playbackQueue } from "../lib/playbackQueue";
 import type { GlobalHotkeyStatus } from "../hooks/useGlobalHotkeys";
 import { PAD_KEYS } from "../lib/hotkeys";
 
@@ -264,6 +265,7 @@ export function SoundboardPage({
   const handleStopAll = useCallback(async () => {
     if (!desktop) return;
     try {
+      await playbackQueue.stop(true);
       setPlayback(await stopAll());
       setCurrentId(null);
     } catch (reason) {

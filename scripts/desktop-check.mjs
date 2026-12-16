@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Real Tauri/WebView2 smoke test for the release binary.
  *
@@ -25,10 +25,9 @@ if (!existsSync(exe)) {
   throw new Error(`Release binary not found: ${exe}. Run npm run tauri:build first.`);
 }
 
-function writeTestTone(path) {
+function writeTestTone(path, seconds = 2) {
   const sampleRate = 48_000;
   const channels = 2;
-  const seconds = 2;
   const frames = sampleRate * seconds;
   const dataSize = frames * channels * 2;
   const buffer = Buffer.alloc(44 + dataSize);
@@ -64,6 +63,8 @@ const testTonePath = path.join(fixtureDir, "音效测试.wav");
 writeTestTone(testTonePath);
 const libraryTonePath = path.join(fixtureDir, "库测试.wav");
 writeTestTone(libraryTonePath);
+const watchTonePath = path.join(fixtureDir, "变化检测.wav");
+writeTestTone(watchTonePath, 2);
 
 const app = spawn(exe, [], {
   cwd: path.dirname(exe),
@@ -254,7 +255,7 @@ try {
       ),
     };
   });
-  const hotkeyMatch = globalHotkeyStatus.text.match(/(\d+)\/16 已注册/);
+  const hotkeyMatch = globalHotkeyStatus.text.match(/(\d+)\/20 已注册/);
   if (!hotkeyMatch || Number(hotkeyMatch[1]) < 1) {
     throw new Error(`Global hotkeys did not register: ${JSON.stringify(globalHotkeyStatus)}`);
   }
@@ -469,21 +470,28 @@ try {
   await page.screenshot({ path: path.join(artifacts, "desktop-library-grid.png"), fullPage: false });
 
   await page.locator(".library-play-all").click();
-  await page.locator(".library-queue").waitFor();
+  await page.locator(".global-queue").waitFor();
   await page.waitForTimeout(350);
   const queueUi = await page.evaluate(() => ({
-    text: document.querySelector(".library-queue")?.textContent ?? "",
-    title: document.querySelector(".library-queue .now-playing-head strong")?.textContent ?? "",
+    text: document.querySelector(".global-queue")?.textContent ?? "",
+    title: document.querySelector(".global-queue .now-playing-head strong")?.textContent ?? "",
   }));
-  if (!queueUi.text.includes("音乐库队列") || !queueUi.title) {
+  if (!queueUi.text.includes("播放队列") || !queueUi.title) {
     throw new Error(`Library queue did not start: ${JSON.stringify(queueUi)}`);
   }
+  await page.locator(".nav-item").filter({ hasText: "概览" }).click();
+  await page.locator(".global-queue").waitFor();
+  const queueAcrossPages = await page.evaluate(() => ({
+    title: document.querySelector(".global-queue .now-playing-head strong")?.textContent ?? "",
+  }));
+  await page.locator(".nav-item").filter({ hasText: "音乐库" }).click();
+  await page.locator(".library-page").waitFor();
   await page.waitForTimeout(2600);
   const queueAfter = await page.evaluate(() => ({
-    title: document.querySelector(".library-queue .now-playing-head strong")?.textContent ?? "",
+    title: document.querySelector(".global-queue .now-playing-head strong")?.textContent ?? "",
   }));
   await page.screenshot({ path: path.join(artifacts, "desktop-library-queue.png"), fullPage: false });
-  await page.locator('.library-queue .transport-button[aria-label="停止队列"]').click();
+  await page.locator('.global-queue .transport-button[aria-label="停止队列"]').click();
   await page.waitForTimeout(250);
 
   const removedLibrary = await page.evaluate(async ({ soundId, collectionId }) => {
@@ -521,6 +529,67 @@ try {
   });
   if (duplicateResolveCheck.before < 2 || duplicateResolveCheck.after !== 1 || duplicateResolveCheck.groups !== 0) {
     throw new Error(`Duplicate resolution failed: ${JSON.stringify(duplicateResolveCheck)}`);
+  }
+
+  const metadataCheck = await page.evaluate(async ({ fixtures }) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    await invoke("import_audio", {
+      paths: [fixtures.mp3, fixtures.flac, fixtures.mp4, fixtures.watch],
+      assignSlots: false,
+    });
+    const library = await invoke("get_library", { query: "", filter: "all" });
+    const find = (title) => library.sounds.find((item) => item.sound.title === title);
+    const mp3 = find("Mp3 Title");
+    const flac = find("Flac Title");
+    const video = find("Mp4 Title");
+    const cover = mp3 ? await invoke("get_sound_cover", { id: mp3.sound.id }) : null;
+    const watch = find("变化检测");
+    return {
+      mp3: mp3
+        ? { artist: mp3.sound.artist, album: mp3.sound.album, cover: mp3.sound.hasCover }
+        : null,
+      flac: flac
+        ? { artist: flac.sound.artist, album: flac.sound.album, cover: flac.sound.hasCover }
+        : null,
+      video: video ? { duration: video.sound.durationMs, audio: video.sound.sampleRate } : null,
+      coverPrefix: typeof cover === "string" ? cover.slice(0, 16) : null,
+      watchId: watch?.sound.id ?? null,
+      watchDuration: watch?.sound.durationMs ?? null,
+    };
+  }, {
+    fixtures: {
+      mp3: path.join(root, "src-tauri", "tests", "fixtures", "tagged.mp3"),
+      flac: path.join(root, "src-tauri", "tests", "fixtures", "tagged.flac"),
+      mp4: path.join(root, "src-tauri", "tests", "fixtures", "video.mp4"),
+      watch: watchTonePath,
+    },
+  });
+  if (
+    metadataCheck.mp3?.artist !== "Mp3 Artist" ||
+    metadataCheck.mp3?.album !== "Mp3 Album" ||
+    metadataCheck.mp3?.cover !== true ||
+    metadataCheck.flac?.artist !== "Flac Artist" ||
+    metadataCheck.flac?.album !== "Flac Album" ||
+    metadataCheck.flac?.cover !== true ||
+    !metadataCheck.video ||
+    metadataCheck.video.duration < 900 ||
+    metadataCheck.video.audio <= 0 ||
+    !metadataCheck.coverPrefix?.startsWith("data:image/") ||
+    !metadataCheck.watchId
+  ) {
+    throw new Error(`Metadata/cover/video import failed: ${JSON.stringify(metadataCheck)}`);
+  }
+  writeTestTone(watchTonePath, 1);
+  await page.waitForTimeout(9_500);
+  const watchCheck = await page.evaluate(async (soundId) => {
+    const library = await window.__TAURI_INTERNALS__.invoke("get_library", {
+      query: "",
+      filter: "all",
+    });
+    return library.sounds.find((item) => item.sound.id === soundId)?.sound.durationMs ?? -1;
+  }, metadataCheck.watchId);
+  if (watchCheck < 900 || watchCheck > 1100) {
+    throw new Error(`File watcher did not refresh changed file: ${JSON.stringify({ watchCheck })}`);
   }
 
   const deviceCheck = await page.evaluate(async () => {
@@ -721,7 +790,7 @@ try {
     rows: document.querySelectorAll(".hotkey-row").length,
   }));
   await page.screenshot({ path: path.join(artifacts, "desktop-hotkeys.png"), fullPage: false });
-  if (!hotkeyUi.text.includes("全局快捷键") || hotkeyUi.rows !== 16) {
+  if (!hotkeyUi.text.includes("全局快捷键") || hotkeyUi.rows !== 20) {
     throw new Error(`Global hotkey panel missing: ${JSON.stringify(hotkeyUi)}`);
   }
 
@@ -752,6 +821,23 @@ try {
   });
   if (hotkeyCheck.length !== 16 || hotkeyCheck.saved !== "CommandOrControl+Alt+Shift+F9") {
     throw new Error(`Global hotkey binding failed: ${JSON.stringify(hotkeyCheck)}`);
+  }
+
+  const transportHotkeyCheck = await page.evaluate(async () => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const bootstrap = await invoke("bootstrap");
+    const original = bootstrap.globalTransportHotkeys;
+    const next = [...original];
+    next[0] = "CommandOrControl+Alt+Shift+F10";
+    const saved = await invoke("set_global_transport_hotkey_bindings", { bindings: next });
+    await invoke("set_global_transport_hotkey_bindings", { bindings: original });
+    return { length: original.length, saved: saved[0], restored: original[0] };
+  });
+  if (
+    transportHotkeyCheck.length !== 4 ||
+    transportHotkeyCheck.saved !== "CommandOrControl+Alt+Shift+F10"
+  ) {
+    throw new Error(`Transport hotkey binding failed: ${JSON.stringify(transportHotkeyCheck)}`);
   }
 
   const autostartCheck = await page.evaluate(async () => {
@@ -834,8 +920,9 @@ try {
     globalHotkeyTriggered: hotkeyTriggered,
     reconnectedAudio: reconnectedAudio.audio,
     libraryCheck,
-    queueCheck: { queueUi, queueAfter },
+    queueCheck: { queueUi, queueAfter, queueAcrossPages },
     autostartCheck,
+    transportHotkeyCheck,
     batchCheck,
     batchBarVisible,
     tableRowCount,
@@ -844,6 +931,8 @@ try {
     duplicateCheck,
     directoryImportCount: directoryImport.imported,
     duplicateResolveCheck,
+    metadataCheck,
+    watchCheck,
     libraryTotalAfterRemove: removedLibrary.total,
     libraryCollectionsAfterDelete: removedLibrary.collections,
     deviceCheck,

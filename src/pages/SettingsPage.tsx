@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AudioDevicesView, AudioInfo, BootstrapPayload, ThemeMode, ThemeName, VoiceStatus } from "../types";
 import type { GlobalHotkeyStatus } from "../hooks/useGlobalHotkeys";
-import { DEFAULT_GLOBAL_SHORTCUTS, shortcutLabel } from "../lib/hotkeys";
+import { DEFAULT_GLOBAL_SHORTCUTS, DEFAULT_TRANSPORT_SHORTCUTS, TRANSPORT_ACTION_LABELS, shortcutLabel } from "../lib/hotkeys";
 import { ThemePicker } from "../components/ThemePicker";
 import { CapabilityNotice } from "../components/CapabilityNotice";
 import { Icon } from "../components/Icon";
@@ -37,11 +37,13 @@ interface SettingsProps {
   themeError: string | null;
   onThemeChange: (mode: ThemeMode) => void;
   hotkeyBindings: string[];
+  transportHotkeyBindings: string[];
   hotkeyStatus: GlobalHotkeyStatus;
   globalHotkeysEnabled: boolean;
   onToggleGlobalHotkeys: (enabled: boolean) => void;
   hotkeySettingError: string | null;
   onHotkeyBindingsChange: (bindings: string[]) => Promise<void>;
+  onTransportHotkeyBindingsChange: (bindings: string[]) => Promise<void>;
 }
 
 export function SettingsPage({
@@ -51,11 +53,13 @@ export function SettingsPage({
   themeError,
   onThemeChange,
   hotkeyBindings,
+  transportHotkeyBindings,
   hotkeyStatus,
   globalHotkeysEnabled,
   onToggleGlobalHotkeys,
   hotkeySettingError,
   onHotkeyBindingsChange,
+  onTransportHotkeyBindingsChange,
 }: SettingsProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [keepData, setKeepData] = useState(data.uninstallKeepData);
@@ -66,6 +70,7 @@ export function SettingsPage({
   const [installingVbCable, setInstallingVbCable] = useState(false);
   const [vbCableNotice, setVbCableNotice] = useState<string | null>(null);
   const [recordingSlot, setRecordingSlot] = useState<number | null>(null);
+  const [recordingTransport, setRecordingTransport] = useState<number | null>(null);
   const [hotkeyError, setHotkeyError] = useState<string | null>(null);
   const [devices, setDevices] = useState<AudioDevicesView>({ outputs: [], inputs: [] });
   const [audioInfo, setAudioInfo] = useState<AudioInfo>(data.audio);
@@ -149,6 +154,32 @@ export function SettingsPage({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [hotkeyBindings, onHotkeyBindingsChange, recordingSlot]);
+
+  useEffect(() => {
+    if (recordingTransport === null) return;
+    function onKeyDown(event: KeyboardEvent) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape") {
+        setRecordingTransport(null);
+        return;
+      }
+      if (HOTKEY_MODIFIERS.has(event.key)) return;
+      const accelerator = acceleratorFromKeyEvent(event);
+      if (!accelerator) {
+        setHotkeyError("请按 Ctrl/Alt/Meta 或 F1–F12；可再加 Shift。");
+        return;
+      }
+      const next = transportHotkeyBindings.map((binding, index) =>
+        index === recordingTransport ? accelerator : binding,
+      );
+      setHotkeyError(null);
+      setRecordingTransport(null);
+      void onTransportHotkeyBindingsChange(next);
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [onTransportHotkeyBindingsChange, recordingTransport, transportHotkeyBindings]);
 
   async function changeOutput(name: string) {
     setSelectedOutput(name);
@@ -683,7 +714,15 @@ export function SettingsPage({
             <h2>全局快捷键</h2>
           </div>
           <div className="hotkey-head-actions">
-            <button type="button" className="button button-ghost" onClick={() => void onHotkeyBindingsChange([...DEFAULT_GLOBAL_SHORTCUTS])} disabled={browser}>
+            <button
+              type="button"
+              className="button button-ghost"
+              onClick={() => {
+                void onHotkeyBindingsChange([...DEFAULT_GLOBAL_SHORTCUTS]);
+                void onTransportHotkeyBindingsChange([...DEFAULT_TRANSPORT_SHORTCUTS]);
+              }}
+              disabled={browser}
+            >
               恢复默认
             </button>
             <button
@@ -700,7 +739,7 @@ export function SettingsPage({
           </div>
         </div>
         <p className="panel-note">
-          给每个音效槽位设置全局快捷键。窗口最小化或失去焦点后仍可触发；关闭窗口/Alt+F4 会退出程序。默认保留 <code>Ctrl+Alt+槽位键</code>。
+          给每个音效槽位和音乐库播放队列设置全局快捷键。窗口最小化或失去焦点后仍可触发；关闭窗口/Alt+F4 会退出程序。
         </p>
         <div className="hotkey-grid">
           {data.soundboard.slots.map((pad, index) => {
@@ -718,7 +757,10 @@ export function SettingsPage({
                 <button
                   type="button"
                   className="button button-ghost hotkey-record"
-                  onClick={() => setRecordingSlot(recording ? null : index)}
+                  onClick={() => {
+                    setRecordingTransport(null);
+                    setRecordingSlot(recording ? null : index);
+                  }}
                   disabled={browser}
                 >
                   {recording ? "取消" : "录制"}
@@ -742,6 +784,49 @@ export function SettingsPage({
             );
           })}
         </div>
+        <div className="hotkey-grid transport-hotkeys">
+          {transportHotkeyBindings.map((binding, index) => {
+            const recording = recordingTransport === index;
+            return (
+              <div className={`hotkey-row ${recording ? "is-recording" : ""}`} key={`transport-${index}`}>
+                <span className="hotkey-index">♪</span>
+                <span className="hotkey-title">{TRANSPORT_ACTION_LABELS[index] ?? `播放控制 ${index + 1}`}</span>
+                <code className="hotkey-value">
+                  {recording ? "按下组合键…" : binding ? shortcutLabel(binding) : "未设置"}
+                </code>
+                <button
+                  type="button"
+                  className="button button-ghost hotkey-record"
+                  onClick={() => {
+                    setRecordingSlot(null);
+                    setRecordingTransport(recording ? null : index);
+                  }}
+                  disabled={browser}
+                >
+                  {recording ? "取消" : "录制"}
+                </button>
+                <button
+                  type="button"
+                  className="hotkey-clear"
+                  aria-label={`清除${TRANSPORT_ACTION_LABELS[index] ?? "播放控制"}快捷键`}
+                  title="清除快捷键"
+                  onClick={() => {
+                    setHotkeyError(null);
+                    void onTransportHotkeyBindingsChange(
+                      transportHotkeyBindings.map((value, action) =>
+                        action === index ? "" : value,
+                      ),
+                    );
+                  }}
+                  disabled={browser || !binding}
+                >
+                  <Icon name="close" size={12} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <p className="panel-note">播放控制快捷键作用于音乐库“播放全部”的全局队列，可在任意页面使用。</p>
         <div className="hotkey-status" role="status" aria-live="polite">
           <span className={`live-dot ${hotkeyStatus.registered > 0 ? "is-active" : ""}`} />
           {browser

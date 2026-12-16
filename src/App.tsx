@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { BootstrapPayload, PageId } from "./types";
-import { isDesktopRuntime, loadBootstrap, playSound, setGlobalHotkeyBindings, setGlobalHotkeysEnabled, setOnboardingSeen, stopAll } from "./api";
+import { isDesktopRuntime, loadBootstrap, playSound, setGlobalHotkeyBindings, setGlobalHotkeysEnabled, setGlobalTransportHotkeys, setOnboardingSeen, stopAll } from "./api";
 import { pageMeta } from "./lib/pages";
-import { DEFAULT_GLOBAL_SHORTCUTS } from "./lib/hotkeys";
+import { DEFAULT_GLOBAL_SHORTCUTS, DEFAULT_TRANSPORT_SHORTCUTS } from "./lib/hotkeys";
 import { useTheme } from "./hooks/useTheme";
 import { useGlobalHotkeys } from "./hooks/useGlobalHotkeys";
 import { Sidebar } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
+import { PlaybackQueueBar } from "./components/PlaybackQueueBar";
 import { OverviewPage } from "./pages/OverviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SoundboardPage } from "./pages/SoundboardPage";
@@ -96,8 +97,13 @@ function Workspace({ data }: { data: BootstrapPayload }) {
       ? data.globalHotkeys
       : DEFAULT_GLOBAL_SHORTCUTS,
   );
+  const [transportBindings, setTransportBindings] = useState<string[]>(
+    data.globalTransportHotkeys?.length === DEFAULT_TRANSPORT_SHORTCUTS.length
+      ? data.globalTransportHotkeys
+      : DEFAULT_TRANSPORT_SHORTCUTS,
+  );
   const theme = useTheme(data.theme);
-  const hotkeys = useGlobalHotkeys(globalHotkeysEnabled, hotkeyBindings);
+  const hotkeys = useGlobalHotkeys(globalHotkeysEnabled, hotkeyBindings, transportBindings);
   const scrollRef = useRef<HTMLElement | null>(null);
 
   const navigate = useCallback((next: PageId) => {
@@ -125,6 +131,21 @@ function Workspace({ data }: { data: BootstrapPayload }) {
       try {
         const saved = await setGlobalHotkeyBindings(next);
         setHotkeyBindings(saved);
+      } catch (reason) {
+        setHotkeySettingError(
+          reason instanceof Error ? reason.message : String(reason),
+        );
+      }
+    },
+    [],
+  );
+
+  const changeTransportBindings = useCallback(
+    async (next: string[]) => {
+      setHotkeySettingError(null);
+      try {
+        const saved = await setGlobalTransportHotkeys(next);
+        setTransportBindings(saved);
       } catch (reason) {
         setHotkeySettingError(
           reason instanceof Error ? reason.message : String(reason),
@@ -192,6 +213,7 @@ function Workspace({ data }: { data: BootstrapPayload }) {
           themeMode={theme.mode}
           onThemeChange={changeTheme}
         />
+        <PlaybackQueueBar />
         <main className="main-scroll" id="main-content" ref={scrollRef} tabIndex={-1}>
           {page === "overview" ? (
             <OverviewPage
@@ -210,11 +232,13 @@ function Workspace({ data }: { data: BootstrapPayload }) {
               themeError={theme.error}
               onThemeChange={changeTheme}
               hotkeyBindings={hotkeyBindings}
+              transportHotkeyBindings={transportBindings}
               hotkeyStatus={hotkeys}
               globalHotkeysEnabled={globalHotkeysEnabled}
               onToggleGlobalHotkeys={toggleGlobalHotkeys}
               hotkeySettingError={hotkeySettingError}
               onHotkeyBindingsChange={changeHotkeyBindings}
+              onTransportHotkeyBindingsChange={changeTransportBindings}
             />
           ) : page === "soundboard" ? (
             <SoundboardPage

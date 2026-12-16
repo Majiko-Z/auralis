@@ -36,6 +36,9 @@ pub struct SoundView {
     pub peaks: Vec<f32>,
     pub missing: bool,
     pub added_at: i64,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub has_cover: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -114,6 +117,7 @@ pub struct BootstrapPayload {
     pub master_volume: f32,
     pub global_hotkeys_enabled: bool,
     pub global_hotkeys: Vec<String>,
+    pub global_transport_hotkeys: Vec<String>,
     pub onboarding_seen: bool,
     pub uninstall_keep_data: bool,
     pub autostart: bool,
@@ -150,6 +154,7 @@ pub fn bootstrap(state: State<'_, AppState>) -> BootstrapPayload {
         master_volume: state.audio.state().master_volume,
         global_hotkeys_enabled: state.global_hotkeys_enabled(),
         global_hotkeys: state.global_hotkey_bindings(),
+        global_transport_hotkeys: state.global_transport_hotkey_bindings(),
         onboarding_seen: state.onboarding_seen(),
         uninstall_keep_data: state.uninstall_keep_data(),
         autostart: crate::autostart::is_enabled(),
@@ -217,8 +222,11 @@ pub fn relocate_audio_dialog() -> Result<Vec<String>, String> {
     let files = rfd::FileDialog::new()
         .set_title("重新定位音频文件")
         .add_filter(
-            "音频文件",
-            &["wav", "mp3", "flac", "ogg", "m4a", "aac", "aif", "aiff"],
+            "音频 / 视频",
+            &[
+                "wav", "mp3", "flac", "ogg", "m4a", "aac", "aif", "aiff", "mp4", "m4v", "mov",
+                "mkv", "webm",
+            ],
         )
         .add_filter("所有文件", &["*"])
         .pick_files()
@@ -234,8 +242,11 @@ pub fn import_audio_dialog() -> Result<Vec<String>, String> {
     let files = rfd::FileDialog::new()
         .set_title("导入音频到音效板")
         .add_filter(
-            "音频文件",
-            &["wav", "mp3", "flac", "ogg", "oga", "m4a", "aac"],
+            "音频 / 视频",
+            &[
+                "wav", "mp3", "flac", "ogg", "oga", "m4a", "aac", "mp4", "m4v", "mov", "mkv",
+                "webm",
+            ],
         )
         .pick_files()
         .unwrap_or_default();
@@ -413,11 +424,17 @@ pub async fn import_audio(
             };
 
         let id = Uuid::new_v4().to_string();
-        let title = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .unwrap_or(&display_name)
-            .to_string();
+        let title = decoded
+            .metadata
+            .title
+            .clone()
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| {
+                path.file_stem()
+                    .and_then(|stem| stem.to_str())
+                    .unwrap_or(&display_name)
+                    .to_string()
+            });
         let record = SoundRecord {
             id: id.clone(),
             path: raw_path.clone(),
@@ -428,11 +445,23 @@ pub async fn import_audio(
             peaks: decoded.peaks,
             added_at: unix_seconds(),
             collection_id: None,
+            artist: decoded.metadata.artist.clone(),
+            album: decoded.metadata.album.clone(),
+            has_cover: false,
         };
         if let Err(error) = state.add_sound(&record) {
             errors.push(format!("{display_name}：写入媒体库失败（{error}）"));
             continue;
         }
+        if let (Some(mime), Some(data)) = (
+            decoded.metadata.cover_mime.as_deref(),
+            decoded.metadata.cover_data.as_deref(),
+        ) {
+            if let Err(error) = state.set_sound_cover(&id, mime, data) {
+                errors.push(format!("{display_name}：写入封面失败（{error}）"));
+            }
+        }
+        state.remember_file_state(&id, Path::new(&raw_path));
         if let Ok((hash, size)) = file_fingerprint(Path::new(&raw_path)) {
             if let Err(error) = state.set_fingerprint(&id, &hash, size) {
                 errors.push(format!("{display_name}：写入内容指纹失败（{error}）"));
@@ -743,6 +772,14 @@ pub fn reconnect_audio(state: State<'_, AppState>) -> Result<AudioInfo, String> 
 }
 
 #[tauri::command]
+pub fn set_global_transport_hotkey_bindings(
+    state: State<'_, AppState>,
+    bindings: Vec<String>,
+) -> Result<Vec<String>, String> {
+    state.set_global_transport_hotkey_bindings(&bindings)
+}
+
+#[tauri::command]
 pub fn set_global_hotkey_bindings(
     state: State<'_, AppState>,
     bindings: Vec<String>,
@@ -776,6 +813,16 @@ pub fn get_library(
         tag.as_deref(),
         sort.as_deref(),
     )
+}
+
+#[tauri::command]
+pub fn get_sound_cover(state: State<'_, AppState>, id: String) -> Result<Option<String>, String> {
+    use base64::Engine as _;
+    let Some((mime, data)) = state.sound_cover(&id)? else {
+        return Ok(None);
+    };
+    let encoded = base64::engine::general_purpose::STANDARD.encode(data);
+    Ok(Some(format!("data:{mime};base64,{encoded}")))
 }
 
 #[tauri::command]
@@ -978,6 +1025,9 @@ fn sound_view(sound: &SoundRecord) -> SoundView {
         peaks: sound.peaks.clone(),
         missing: !Path::new(&sound.path).is_file(),
         added_at: sound.added_at,
+        artist: sound.artist.clone(),
+        album: sound.album.clone(),
+        has_cover: sound.has_cover,
     }
 }
 
@@ -1071,6 +1121,16 @@ fn library(
                 .unwrap_or_else(|| {
                     view.title.to_lowercase().contains(&normalized_query)
                         || view.path.to_lowercase().contains(&normalized_query)
+                        || view
+                            .artist
+                            .as_deref()
+                            .map(|value| value.to_lowercase().contains(&normalized_query))
+                            .unwrap_or(false)
+                        || view
+                            .album
+                            .as_deref()
+                            .map(|value| value.to_lowercase().contains(&normalized_query))
+                            .unwrap_or(false)
                 });
         if matches_filter && matches_collection && matches_tag && matches_query {
             views.push(LibrarySoundView {

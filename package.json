@@ -2,7 +2,7 @@
   "name": "auralis",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "version": "0.48.0",
+  "version": "0.49.0",
   "type": "module",
   "description": "Auralis — local-first soundboard and audio routing workspace for Windows",
   "scripts": {

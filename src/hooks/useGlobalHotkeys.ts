@@ -3,9 +3,12 @@ import { isRegistered, register, unregisterAll } from "@tauri-apps/plugin-global
 import { isDesktopRuntime, playSlot } from "../api";
 import {
   DEFAULT_GLOBAL_SHORTCUTS,
+  DEFAULT_TRANSPORT_SHORTCUTS,
   GLOBAL_HOTKEY_TOTAL,
+  TRANSPORT_ACTION_LABELS,
   shortcutLabel,
 } from "../lib/hotkeys";
+import { playbackQueue } from "../lib/playbackQueue";
 
 export interface GlobalHotkeyStatus {
   supported: boolean;
@@ -36,6 +39,7 @@ function friendlyError(label: string, reason: unknown): string {
 export function useGlobalHotkeys(
   enabled: boolean,
   bindings: string[],
+  transportBindings: string[] = DEFAULT_TRANSPORT_SHORTCUTS,
 ): GlobalHotkeyStatus {
   const [status, setStatus] = useState<GlobalHotkeyStatus>(initialStatus);
 
@@ -47,7 +51,13 @@ export function useGlobalHotkeys(
 
     let active = true;
     const effectiveBindings =
-      bindings.length === GLOBAL_HOTKEY_TOTAL ? bindings : DEFAULT_GLOBAL_SHORTCUTS;
+      bindings.length === DEFAULT_GLOBAL_SHORTCUTS.length
+        ? bindings
+        : DEFAULT_GLOBAL_SHORTCUTS;
+    const effectiveTransport =
+      transportBindings.length === DEFAULT_TRANSPORT_SHORTCUTS.length
+        ? transportBindings
+        : DEFAULT_TRANSPORT_SHORTCUTS;
     setStatus((current) => ({
       ...current,
       supported: true,
@@ -100,6 +110,29 @@ export function useGlobalHotkeys(
         }
       }
 
+      for (let action = 0; action < effectiveTransport.length; action += 1) {
+        if (!active) return;
+        const shortcut = effectiveTransport[action];
+        if (!shortcut) continue;
+        const label = TRANSPORT_ACTION_LABELS[action] ?? `播放控制 ${action + 1}`;
+        try {
+          await register(shortcut, (event) => {
+            if (event.state !== "Pressed") return;
+            if (action === 0) void playbackQueue.toggle();
+            else if (action === 1) void playbackQueue.advance(1);
+            else if (action === 2) void playbackQueue.advance(-1);
+            else if (action === 3) void playbackQueue.stop();
+          });
+          if (await isRegistered(shortcut)) {
+            registered += 1;
+          } else {
+            errors.push(`${label} 已被其他应用占用`);
+          }
+        } catch (reason) {
+          errors.push(friendlyError(label, reason));
+        }
+      }
+
       if (active) {
         setStatus({
           supported: true,
@@ -117,7 +150,7 @@ export function useGlobalHotkeys(
       active = false;
       void unregisterAll().catch(() => undefined);
     };
-  }, [enabled, bindings]);
+  }, [enabled, bindings, transportBindings]);
 
   return status;
 }

@@ -16,7 +16,7 @@ import type {
   ThemeMode,
 } from "./types";
 import { readStoredTheme } from "./lib/theme";
-import { DEFAULT_GLOBAL_SHORTCUTS } from "./lib/hotkeys";
+import { DEFAULT_GLOBAL_SHORTCUTS, DEFAULT_TRANSPORT_SHORTCUTS } from "./lib/hotkeys";
 
 const BROWSER_SLOTS = Array.from({ length: 16 }, (_, slot) => ({ slot, sound: null }));
 
@@ -78,6 +78,7 @@ function browserPreview(): BootstrapPayload {
     masterVolume: 1,
     globalHotkeysEnabled: false,
     globalHotkeys: [...DEFAULT_GLOBAL_SHORTCUTS],
+    globalTransportHotkeys: [...DEFAULT_TRANSPORT_SHORTCUTS],
     voice: {
       enabled: false,
       volume: 1,
@@ -265,6 +266,11 @@ export async function removeSound(id: string): Promise<LibraryView> {
     throw new Error("浏览器预览不支持音乐库");
   }
   return invoke<LibraryView>("remove_sound", { id });
+}
+
+export async function getSoundCover(id: string): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("get_sound_cover", { id });
 }
 
 export async function playSound(id: string): Promise<PlaybackState> {
@@ -509,6 +515,11 @@ export async function setUninstallKeepData(keep: boolean): Promise<void> {
 export async function setOnboardingSeen(seen: boolean): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke("set_onboarding_seen", { seen });
+}
+
+export async function setGlobalTransportHotkeys(bindings: string[]): Promise<string[]> {
+  if (!isTauriRuntime()) return bindings;
+  return invoke<string[]>("set_global_transport_hotkey_bindings", { bindings });
 }
 
 export async function setGlobalHotkeysEnabled(enabled: boolean): Promise<boolean> {

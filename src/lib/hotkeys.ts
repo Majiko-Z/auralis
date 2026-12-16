@@ -6,9 +6,19 @@ export const GLOBAL_SHORTCUTS = PAD_KEYS.map(
 
 export const GLOBAL_SHORTCUT_LABELS = PAD_KEYS.map((key) => `Ctrl+Alt+${key}`);
 
-export const GLOBAL_HOTKEY_TOTAL = GLOBAL_SHORTCUTS.length;
+export const TRANSPORT_SHORTCUTS = [
+  "CommandOrControl+Alt+F5",
+  "CommandOrControl+Alt+F6",
+  "CommandOrControl+Alt+F7",
+  "CommandOrControl+Alt+F8",
+];
+
+export const TRANSPORT_ACTION_LABELS = ["播放/暂停队列", "下一首", "上一首", "停止队列"];
+
+export const GLOBAL_HOTKEY_TOTAL = GLOBAL_SHORTCUTS.length + TRANSPORT_SHORTCUTS.length;
 
 export const DEFAULT_GLOBAL_SHORTCUTS = GLOBAL_SHORTCUTS;
+export const DEFAULT_TRANSPORT_SHORTCUTS = TRANSPORT_SHORTCUTS;
 
 export function shortcutLabel(shortcut: string): string {
   return shortcut

@@ -15,15 +15,14 @@ import {
   deleteCollection,
   getLibrary,
   getPlaybackState,
+  getSoundCover,
   isDesktopRuntime,
-  pauseSound,
   pickAudioFiles,
   pickRelocationFile,
   playSound,
   relocateSound,
   removeSound,
   resolveDuplicates,
-  resumeSound,
   scanDuplicates,
   setSoundCollection,
   setSoundTags,
@@ -34,6 +33,7 @@ import { importPathsInChunks, type ImportProgress } from "../lib/import";
 import { gridColumns, virtualRange } from "../lib/virtual";
 import { Icon } from "../components/Icon";
 import { useAnnounce } from "../lib/announcer";
+import { playbackQueue } from "../lib/playbackQueue";
 
 const FILTERS = [
   { id: "all", label: "全部" },
@@ -102,11 +102,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const importCancelledRef = useRef(false);
   const [message, setMessage] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
-  const [queue, setQueue] = useState<LibrarySoundView[]>([]);
-  const [queueIndex, setQueueIndex] = useState(-1);
-  const [queueAutoNext, setQueueAutoNext] = useState(true);
-  const queueWasPlayingRef = useRef(false);
-  const queueAdvancingRef = useRef(false);
+  const [cover, setCover] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const announce = useAnnounce();
 
@@ -121,10 +117,26 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const activeVoice = selected
     ? playback?.voices.find((voice) => voice.soundId === selected.sound.id)
     : undefined;
-  const queueCurrent = queueIndex >= 0 ? queue[queueIndex] ?? null : null;
-  const queueVoice = queueCurrent
-    ? playback?.voices.find((voice) => voice.soundId === queueCurrent.sound.id)
-    : undefined;
+
+  useEffect(() => {
+    let mounted = true;
+    if (!selected || !selected.sound.hasCover) {
+      setCover(null);
+      return () => {
+        mounted = false;
+      };
+    }
+    void getSoundCover(selected.sound.id)
+      .then((url) => {
+        if (mounted) setCover(url);
+      })
+      .catch(() => {
+        if (mounted) setCover(null);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [selected]);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(480);
@@ -335,102 +347,16 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handlePlayAll = useCallback(async () => {
     if (!desktop) return;
-    const items = library.sounds.filter((item) => !item.sound.missing);
-    const first = items[0];
-    if (!first) {
+    const items = library.sounds
+      .filter((item) => !item.sound.missing)
+      .map((item) => item.sound);
+    if (items.length === 0) {
       setMessage("没有可播放的素材；先导入音频或换一个筛选条件。");
       return;
     }
-    try {
-      if (queueCurrent && queueVoice) {
-        setPlayback(await stopSound(queueCurrent.sound.id));
-      }
-      setQueue(items);
-      setQueueIndex(0);
-      setQueueAutoNext(true);
-      setPlayback(await playSound(first.sound.id));
-      queueWasPlayingRef.current = true;
-      setMessage(`播放队列：${items.length} 个素材。`);
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    }
-  }, [desktop, library.sounds, queueCurrent, queueVoice]);
-
-  const handleQueueAdvance = useCallback(
-    async (delta: number, allowWrap = true) => {
-      if (!desktop || queue.length === 0 || queueAdvancingRef.current) return;
-      queueAdvancingRef.current = true;
-      queueWasPlayingRef.current = false;
-      try {
-        let nextIndex =
-          queueIndex < 0 ? (delta < 0 ? queue.length - 1 : 0) : queueIndex + delta;
-        if (nextIndex < 0 || nextIndex >= queue.length) {
-          if (!allowWrap) {
-            if (queueCurrent && queueVoice) {
-              setPlayback(await stopSound(queueCurrent.sound.id));
-            }
-            return;
-          }
-          nextIndex = (nextIndex + queue.length) % queue.length;
-        }
-        if (queueCurrent && queueVoice) {
-          setPlayback(await stopSound(queueCurrent.sound.id));
-        }
-        const target = queue[nextIndex];
-        if (!target) return;
-        const next = await playSound(target.sound.id);
-        setPlayback(next);
-        setQueueIndex(nextIndex);
-        queueWasPlayingRef.current = true;
-        announce(`正在播放 ${target.sound.title}，队列 ${nextIndex + 1}/${queue.length}`);
-      } catch (reason) {
-        setMessage(reason instanceof Error ? reason.message : String(reason));
-      } finally {
-        queueAdvancingRef.current = false;
-      }
-    },
-    [announce, desktop, queue, queueCurrent, queueIndex, queueVoice],
-  );
-
-  const handleQueueTogglePause = useCallback(async () => {
-    if (!queueCurrent || !queueVoice) return;
-    try {
-      setPlayback(
-        queueVoice.paused
-          ? await resumeSound(queueCurrent.sound.id)
-          : await pauseSound(queueCurrent.sound.id),
-      );
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    }
-  }, [queueCurrent, queueVoice]);
-
-  const handleQueueStop = useCallback(async () => {
-    if (!queueCurrent) return;
-    try {
-      if (queueVoice) setPlayback(await stopSound(queueCurrent.sound.id));
-      queueWasPlayingRef.current = false;
-      setQueue([]);
-      setQueueIndex(-1);
-      setMessage("已停止音乐库队列。");
-    } catch (reason) {
-      setMessage(reason instanceof Error ? reason.message : String(reason));
-    }
-  }, [queueCurrent, queueVoice]);
-
-  useEffect(() => {
-    if (!desktop || queueAdvancingRef.current || !queueCurrent) return;
-    if (queueVoice) {
-      queueWasPlayingRef.current = true;
-      return;
-    }
-    if (queueWasPlayingRef.current) {
-      queueWasPlayingRef.current = false;
-      if (queueAutoNext) {
-        void handleQueueAdvance(1, false);
-      }
-    }
-  }, [desktop, handleQueueAdvance, queueAutoNext, queueCurrent, queueVoice]);
+    await playbackQueue.playAll(items, true);
+    setMessage(`播放队列：${items.length} 个素材。`);
+  }, [desktop, library.sounds]);
 
   const handleAssign = useCallback(async () => {
     if (!selected) return;
@@ -774,64 +700,6 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         </div>
       ) : null}
 
-      {queue.length > 0 ? (
-        <section className="now-playing library-queue" aria-label="音乐库播放队列">
-          <div className="now-playing-head">
-            <span className="card-index">QUEUE / 音乐库队列</span>
-            <strong>{queueCurrent?.sound.title ?? "队列结束"}</strong>
-            <small>
-              {queueIndex >= 0 ? queueIndex + 1 : 0} / {queue.length} · 按当前筛选结果顺序播放
-            </small>
-          </div>
-          <div className="now-playing-controls">
-            <button
-              type="button"
-              className="transport-button"
-              aria-label="上一首"
-              onClick={() => void handleQueueAdvance(-1)}
-              disabled={!desktop}
-            >
-              <Icon name="previous" size={15} />
-            </button>
-            <button
-              type="button"
-              className="transport-button is-primary"
-              aria-label={queueVoice?.paused ? "继续播放" : "暂停播放"}
-              onClick={() => void handleQueueTogglePause()}
-              disabled={!desktop || !queueVoice}
-            >
-              <Icon name={queueVoice?.paused ? "play" : "pause"} size={16} />
-            </button>
-            <button
-              type="button"
-              className="transport-button"
-              aria-label="下一首"
-              onClick={() => void handleQueueAdvance(1)}
-              disabled={!desktop}
-            >
-              <Icon name="next" size={15} />
-            </button>
-            <button
-              type="button"
-              className="transport-button"
-              aria-label="停止队列"
-              onClick={() => void handleQueueStop()}
-              disabled={!desktop}
-            >
-              <Icon name="stop" size={14} />
-            </button>
-            <label className="auto-next">
-              <input
-                type="checkbox"
-                checked={queueAutoNext}
-                onChange={(event) => setQueueAutoNext(event.target.checked)}
-              />
-              <span>连续播放</span>
-            </label>
-          </div>
-        </section>
-      ) : null}
-
       <div className="collection-bar" role="group" aria-label="音乐库分区">
         <span className="collection-caption">COLLECTIONS</span>
         <button
@@ -1119,12 +987,24 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   </div>
                   <Icon name="overview" size={18} />
                 </div>
+                <div className="library-cover">
+                  {cover ? (
+                    <img src={cover} alt={`${selected.sound.title} 封面`} />
+                  ) : (
+                    <span className="library-cover-empty">
+                      <Icon name="library" size={24} />
+                      <small>{selected.sound.hasCover ? "读取封面…" : "无封面"}</small>
+                    </span>
+                  )}
+                </div>
                 <div className="detail-wave" aria-hidden="true">
                   {waveform(selected.sound.peaks).map((peak, index) => (
                     <span key={index} style={{ height: `${Math.max(5, peak * 100)}%` }} />
                   ))}
                 </div>
                 <dl className="data-list library-meta">
+                  {selected.sound.artist ? <div><dt>艺术家</dt><dd>{selected.sound.artist}</dd></div> : null}
+                  {selected.sound.album ? <div><dt>专辑</dt><dd>{selected.sound.album}</dd></div> : null}
                   <div><dt>时长</dt><dd>{formatDuration(selected.sound.durationMs)}</dd></div>
                   <div><dt>格式</dt><dd>{formatRate(selected.sound.sampleRate)} · {formatChannels(selected.sound.channels)}</dd></div>
                   <div><dt>加入时间</dt><dd>{formatUnixDate(selected.sound.addedAt)}</dd></div>

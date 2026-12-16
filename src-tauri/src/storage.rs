@@ -5,7 +5,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 pub const SOUNDBOARD_SLOTS: i64 = 16;
 const GLOBAL_HOTKEY_DEFAULTS: [&str; 16] = [
     "CommandOrControl+Alt+1",
@@ -24,6 +24,12 @@ const GLOBAL_HOTKEY_DEFAULTS: [&str; 16] = [
     "CommandOrControl+Alt+X",
     "CommandOrControl+Alt+C",
     "CommandOrControl+Alt+V",
+];
+const TRANSPORT_HOTKEY_DEFAULTS: [&str; 4] = [
+    "CommandOrControl+Alt+F5",
+    "CommandOrControl+Alt+F6",
+    "CommandOrControl+Alt+F7",
+    "CommandOrControl+Alt+F8",
 ];
 const VALID_THEMES: [&str; 3] = ["system", "light", "dark"];
 
@@ -74,6 +80,9 @@ pub struct SoundRecord {
     pub peaks: Vec<f32>,
     pub added_at: i64,
     pub collection_id: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub has_cover: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -239,6 +248,23 @@ impl SettingsStore {
                 "#,
             )?;
             self.conn.pragma_update(None, "user_version", 4)?;
+        }
+
+        if current < 5 {
+            self.conn.execute_batch(
+                r#"
+                ALTER TABLE sounds ADD COLUMN artist TEXT;
+                ALTER TABLE sounds ADD COLUMN album TEXT;
+                ALTER TABLE sounds ADD COLUMN cover_mime TEXT;
+                ALTER TABLE sounds ADD COLUMN cover_data BLOB;
+                CREATE TABLE IF NOT EXISTS sound_file_state (
+                    sound_id TEXT PRIMARY KEY NOT NULL REFERENCES sounds(id) ON DELETE CASCADE,
+                    mtime INTEGER NOT NULL,
+                    size INTEGER NOT NULL
+                );
+                "#,
+            )?;
+            self.conn.pragma_update(None, "user_version", 5)?;
         }
 
         Ok(())
@@ -566,8 +592,79 @@ impl SettingsStore {
                 )));
             }
         }
+        for binding in self.global_transport_hotkey_bindings()? {
+            if binding.is_empty() {
+                continue;
+            }
+            let key = binding.to_ascii_lowercase();
+            if !seen.insert(key) {
+                return Err(StorageError::InvalidHotkey(format!(
+                    "duplicate transport binding: {binding}"
+                )));
+            }
+        }
         self.set_setting(
             "global_hotkey_bindings",
+            &serde_json::to_string(&normalized)?,
+        )?;
+        Ok(normalized)
+    }
+
+    pub fn global_transport_hotkey_bindings(&self) -> Result<Vec<String>, StorageError> {
+        let value: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'global_transport_hotkey_bindings'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let bindings = value
+            .and_then(|value| serde_json::from_str::<Vec<String>>(&value).ok())
+            .filter(|bindings| bindings.len() == TRANSPORT_HOTKEY_DEFAULTS.len())
+            .unwrap_or_else(|| {
+                TRANSPORT_HOTKEY_DEFAULTS
+                    .iter()
+                    .map(|value| (*value).to_string())
+                    .collect()
+            });
+        Ok(bindings)
+    }
+
+    pub fn set_global_transport_hotkey_bindings(
+        &self,
+        bindings: &[String],
+    ) -> Result<Vec<String>, StorageError> {
+        if bindings.len() != TRANSPORT_HOTKEY_DEFAULTS.len() {
+            return Err(StorageError::InvalidHotkey(format!(
+                "expected {} transport bindings, got {}",
+                TRANSPORT_HOTKEY_DEFAULTS.len(),
+                bindings.len()
+            )));
+        }
+        let normalized: Vec<String> = bindings
+            .iter()
+            .map(|value| value.trim().to_string())
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        for binding in self.global_hotkey_bindings()? {
+            if !binding.is_empty() {
+                seen.insert(binding.to_ascii_lowercase());
+            }
+        }
+        for binding in &normalized {
+            if binding.is_empty() {
+                continue;
+            }
+            let key = binding.to_ascii_lowercase();
+            if !seen.insert(key) {
+                return Err(StorageError::InvalidHotkey(format!(
+                    "duplicate binding: {binding}"
+                )));
+            }
+        }
+        self.set_setting(
+            "global_transport_hotkey_bindings",
             &serde_json::to_string(&normalized)?,
         )?;
         Ok(normalized)
@@ -669,8 +766,8 @@ impl SettingsStore {
         let peaks = serde_json::to_string(&sound.peaks)?;
         self.conn.execute(
             r#"
-            INSERT INTO sounds (id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+            INSERT INTO sounds (id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id, artist, album)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
             "#,
             params![
                 &sound.id,
@@ -681,7 +778,9 @@ impl SettingsStore {
                 sound.channels,
                 peaks,
                 sound.added_at,
-                sound.collection_id
+                sound.collection_id,
+                sound.artist,
+                sound.album
             ],
         )?;
         Ok(())
@@ -703,7 +802,7 @@ impl SettingsStore {
         // The column name is selected by the caller from the two hard-coded
         // methods above, never from user input.
         let sql = format!(
-            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id FROM sounds WHERE {column} = ?1"
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id, artist, album, CASE WHEN cover_data IS NOT NULL THEN 1 ELSE 0 END FROM sounds WHERE {column} = ?1"
         );
         let row = self
             .conn
@@ -718,6 +817,9 @@ impl SettingsStore {
                     row.get::<_, String>(6)?,
                     row.get::<_, i64>(7)?,
                     row.get::<_, Option<String>>(8)?,
+                    row.get::<_, Option<String>>(9)?,
+                    row.get::<_, Option<String>>(10)?,
+                    row.get::<_, bool>(11)?,
                 ))
             })
             .optional()?;
@@ -790,7 +892,7 @@ impl SettingsStore {
 
     pub fn all_sounds(&self) -> Result<Vec<SoundRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id FROM sounds ORDER BY added_at DESC, title COLLATE NOCASE ASC",
+            "SELECT id, path, title, duration_ms, sample_rate, channels, peaks, added_at, collection_id, artist, album, CASE WHEN cover_data IS NOT NULL THEN 1 ELSE 0 END FROM sounds ORDER BY added_at DESC, title COLLATE NOCASE ASC",
         )?;
         let rows = stmt
             .query_map([], |row| {
@@ -804,6 +906,9 @@ impl SettingsStore {
                     row.get::<_, String>(6)?,
                     row.get::<_, i64>(7)?,
                     row.get::<_, Option<String>>(8)?,
+                    row.get::<_, Option<String>>(9)?,
+                    row.get::<_, Option<String>>(10)?,
+                    row.get::<_, bool>(11)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
@@ -1091,13 +1196,103 @@ impl SettingsStore {
         self.sound_tags(sound_id)
     }
 
+    pub fn file_state(&self, sound_id: &str) -> Result<Option<(i64, i64)>, StorageError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT mtime, size FROM sound_file_state WHERE sound_id = ?1",
+                params![sound_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?)
+    }
+
+    pub fn set_file_state(
+        &self,
+        sound_id: &str,
+        mtime: i64,
+        size: i64,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            r#"
+            INSERT INTO sound_file_state (sound_id, mtime, size)
+            VALUES (?1, ?2, ?3)
+            ON CONFLICT(sound_id) DO UPDATE SET mtime = excluded.mtime, size = excluded.size
+            "#,
+            params![sound_id, mtime, size],
+        )?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_scanned_sound(
+        &self,
+        id: &str,
+        title: &str,
+        duration_ms: i64,
+        sample_rate: u32,
+        channels: u16,
+        peaks: &[f32],
+        artist: Option<&str>,
+        album: Option<&str>,
+        cover_mime: Option<&str>,
+        cover_data: Option<&[u8]>,
+    ) -> Result<(), StorageError> {
+        let peaks = serde_json::to_string(peaks)?;
+        self.conn.execute(
+            r#"
+            UPDATE sounds
+            SET title = ?1, duration_ms = ?2, sample_rate = ?3, channels = ?4, peaks = ?5,
+                artist = ?6, album = ?7, cover_mime = ?8, cover_data = ?9
+            WHERE id = ?10
+            "#,
+            params![
+                title,
+                duration_ms,
+                sample_rate,
+                channels,
+                peaks,
+                artist,
+                album,
+                cover_mime,
+                cover_data,
+                id
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_sound_cover(
+        &self,
+        sound_id: &str,
+        mime: &str,
+        data: &[u8],
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sounds SET cover_mime = ?1, cover_data = ?2 WHERE id = ?3",
+            params![mime, data, sound_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn sound_cover(&self, sound_id: &str) -> Result<Option<(String, Vec<u8>)>, StorageError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT cover_mime, cover_data FROM sounds WHERE id = ?1 AND cover_data IS NOT NULL",
+                params![sound_id],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
+            )
+            .optional()?)
+    }
+
     pub fn search_sounds(&self, query: &str) -> Result<Option<Vec<SoundRecord>>, StorageError> {
         if query.chars().count() < 3 {
             return Ok(None);
         }
         let escaped = format!("\"{}\"", query.replace('"', "\"\""));
         let mut stmt = match self.conn.prepare(
-            "SELECT s.id, s.path, s.title, s.duration_ms, s.sample_rate, s.channels, s.peaks, s.added_at, s.collection_id FROM sounds s JOIN sounds_fts f ON f.rowid = s.rowid WHERE sounds_fts MATCH ?1 ORDER BY s.added_at DESC",
+            "SELECT s.id, s.path, s.title, s.duration_ms, s.sample_rate, s.channels, s.peaks, s.added_at, s.collection_id, s.artist, s.album, CASE WHEN s.cover_data IS NOT NULL THEN 1 ELSE 0 END FROM sounds s JOIN sounds_fts f ON f.rowid = s.rowid WHERE sounds_fts MATCH ?1 ORDER BY s.added_at DESC",
         ) {
             Ok(stmt) => stmt,
             Err(_) => return Ok(None),
@@ -1134,6 +1329,9 @@ fn sound_row(row: &Row<'_>) -> Result<SoundRecord, rusqlite::Error> {
         peaks: serde_json::from_str(&row.get::<_, String>(6)?).unwrap_or_default(),
         added_at: row.get(7)?,
         collection_id: row.get(8)?,
+        artist: row.get(9)?,
+        album: row.get(10)?,
+        has_cover: row.get(11)?,
     })
 }
 
@@ -1148,6 +1346,9 @@ fn sound_from_row(
         String,
         i64,
         Option<String>,
+        Option<String>,
+        Option<String>,
+        bool,
     ),
 ) -> Result<SoundRecord, StorageError> {
     Ok(SoundRecord {
@@ -1160,6 +1361,9 @@ fn sound_from_row(
         peaks: serde_json::from_str(&row.6)?,
         added_at: row.7,
         collection_id: row.8,
+        artist: row.9,
+        album: row.10,
+        has_cover: row.11,
     })
 }
 
@@ -1287,9 +1491,9 @@ mod tests {
         )
         .expect("create v1 schema");
         let store = SettingsStore { conn };
-        store.migrate().expect("migrate v1 to v4");
+        store.migrate().expect("migrate v1 to v5");
         assert_eq!(store.theme().expect("theme"), "dark");
-        assert_eq!(store.schema_version().expect("schema"), 4);
+        assert_eq!(store.schema_version().expect("schema"), 5);
         assert_eq!(store.slots().expect("slots").len(), 16);
     }
 
@@ -1306,6 +1510,9 @@ mod tests {
             peaks: vec![0.1, 0.8, 0.3],
             added_at: 1_792_000_000,
             collection_id: None,
+            artist: None,
+            album: None,
+            has_cover: false,
         };
         store.add_sound(&sound).expect("add sound");
         store.assign_slot(0, &sound.id).expect("assign");
@@ -1385,6 +1592,9 @@ mod tests {
             peaks: vec![0.2],
             added_at: 1_792_000_000,
             collection_id: None,
+            artist: None,
+            album: None,
+            has_cover: false,
         };
         store.add_sound(&sound).expect("add sound");
         store
@@ -1422,6 +1632,9 @@ mod tests {
                 peaks: vec![0.1],
                 added_at: 1_792_000_000 + index,
                 collection_id: None,
+                artist: None,
+                album: None,
+                has_cover: false,
             };
             store.add_sound(&sound).expect("add sound");
         }
@@ -1453,6 +1666,9 @@ mod tests {
             peaks: vec![0.2, 0.7],
             added_at: 1_792_000_100,
             collection_id: None,
+            artist: None,
+            album: None,
+            has_cover: false,
         };
         store.add_sound(&sound).expect("add sound");
         let collection = store.create_collection("环境").expect("collection");

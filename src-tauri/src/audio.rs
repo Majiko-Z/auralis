@@ -13,7 +13,9 @@ use symphonia::core::codecs::DecoderOptions;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::FormatOptions;
 use symphonia::core::io::MediaSourceStream;
-use symphonia::core::meta::MetadataOptions;
+use symphonia::core::meta::{
+    MetadataOptions, MetadataRevision, StandardTagKey, StandardVisualKey, Value,
+};
 use symphonia::core::probe::Hint;
 use symphonia::default::{get_codecs, get_probe};
 
@@ -84,6 +86,16 @@ pub struct DecodedSound {
     pub sound: SoundData,
     pub peaks: Vec<f32>,
     pub duration_ms: i64,
+    pub metadata: AudioMetadata,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct AudioMetadata {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub cover_mime: Option<String>,
+    pub cover_data: Option<Vec<u8>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -961,7 +973,7 @@ pub fn decode_file(path: &Path) -> Result<DecodedSound, AudioError> {
         hint.with_extension(&extension);
     }
     let source = MediaSourceStream::new(Box::new(file), Default::default());
-    let probed = get_probe()
+    let mut probed = get_probe()
         .format(
             &hint,
             source,
@@ -969,11 +981,29 @@ pub fn decode_file(path: &Path) -> Result<DecodedSound, AudioError> {
             &MetadataOptions::default(),
         )
         .map_err(|error| AudioError::Decode(error.to_string()))?;
+    let probe_revision = {
+        let mut metadata = probed.metadata.get();
+        metadata
+            .as_mut()
+            .and_then(|metadata| metadata.skip_to_latest())
+            .cloned()
+    };
     let mut format = probed.format;
-    let track = format
-        .tracks()
+    let format_revision = format.metadata().skip_to_latest().cloned();
+    let metadata = extract_metadata([format_revision, probe_revision]);
+    let tracks = format.tracks();
+    let track = tracks
         .iter()
-        .find(|track| track.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
+        .find(|track| {
+            track.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL
+                && (track.codec_params.channels.is_some()
+                    || track.codec_params.sample_rate.is_some())
+        })
+        .or_else(|| {
+            tracks
+                .iter()
+                .find(|track| track.codec_params.codec != symphonia::core::codecs::CODEC_TYPE_NULL)
+        })
         .ok_or_else(|| AudioError::Unsupported("文件没有可识别的音频轨道".to_string()))?;
     let track_id = track.id;
     let mut decoder = get_codecs()
@@ -1059,7 +1089,59 @@ pub fn decode_file(path: &Path) -> Result<DecodedSound, AudioError> {
         },
         peaks,
         duration_ms,
+        metadata,
     })
+}
+
+fn extract_metadata(revisions: [Option<MetadataRevision>; 2]) -> AudioMetadata {
+    let mut metadata = AudioMetadata::default();
+    for revision in revisions.into_iter().flatten() {
+        for tag in revision.tags() {
+            let text = match &tag.value {
+                Value::String(value) => value.trim(),
+                _ => continue,
+            };
+            if text.is_empty() {
+                continue;
+            }
+            let key = match tag.std_key {
+                Some(StandardTagKey::TrackTitle) => "title",
+                Some(StandardTagKey::Artist) => "artist",
+                Some(StandardTagKey::Album) => "album",
+                _ => match tag.key.to_ascii_lowercase().as_str() {
+                    "title" => "title",
+                    "artist" => "artist",
+                    "album" => "album",
+                    _ => continue,
+                },
+            };
+            match key {
+                "title" if metadata.title.is_none() => metadata.title = Some(text.to_string()),
+                "artist" if metadata.artist.is_none() => metadata.artist = Some(text.to_string()),
+                "album" if metadata.album.is_none() => metadata.album = Some(text.to_string()),
+                _ => {}
+            }
+        }
+        if metadata.cover_data.is_none() {
+            let cover = revision
+                .visuals()
+                .iter()
+                .find(|visual| visual.usage == Some(StandardVisualKey::FrontCover))
+                .or_else(|| revision.visuals().first());
+            if let Some(visual) = cover {
+                const MAX_COVER_BYTES: usize = 4 * 1024 * 1024;
+                if !visual.data.is_empty() && visual.data.len() <= MAX_COVER_BYTES {
+                    metadata.cover_mime = Some(if visual.media_type.trim().is_empty() {
+                        "image/jpeg".to_string()
+                    } else {
+                        visual.media_type.clone()
+                    });
+                    metadata.cover_data = Some(visual.data.to_vec());
+                }
+            }
+        }
+    }
+    metadata
 }
 
 fn compute_peaks(samples: &[f32], channels: usize, frames: usize) -> Vec<f32> {
@@ -1098,7 +1180,18 @@ pub fn supported_extension(path: &Path) -> bool {
             .unwrap_or_default()
             .to_ascii_lowercase()
             .as_str(),
-        "wav" | "mp3" | "flac" | "ogg" | "oga" | "m4a" | "aac"
+        "wav"
+            | "mp3"
+            | "flac"
+            | "ogg"
+            | "oga"
+            | "m4a"
+            | "aac"
+            | "mp4"
+            | "m4v"
+            | "mov"
+            | "mkv"
+            | "webm"
     )
 }
 
@@ -1152,6 +1245,91 @@ mod tests {
         assert!((decoded.duration_ms - 100).abs() <= 2);
         assert_eq!(decoded.peaks.len(), 48);
         assert!(decoded.peaks.iter().any(|peak| *peak > 0.1));
+    }
+
+    fn fixture_path(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "auralis-fixture-{}-{}-{}",
+            std::process::id(),
+            name,
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::write(&path, bytes).expect("write fixture");
+        path
+    }
+
+    #[test]
+    fn decodes_mp3_metadata_and_cover() {
+        let path = fixture_path("tagged.mp3", include_bytes!("../tests/fixtures/tagged.mp3"));
+        let decoded = decode_file(&path).expect("decode mp3");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(decoded.metadata.title.as_deref(), Some("Mp3 Title"));
+        assert_eq!(decoded.metadata.artist.as_deref(), Some("Mp3 Artist"));
+        assert_eq!(decoded.metadata.album.as_deref(), Some("Mp3 Album"));
+        assert!(decoded.metadata.cover_data.is_some());
+        assert_eq!(decoded.sound.sample_rate, 44_100);
+    }
+
+    #[test]
+    fn decodes_flac_metadata_and_cover() {
+        let path = fixture_path(
+            "tagged.flac",
+            include_bytes!("../tests/fixtures/tagged.flac"),
+        );
+        let decoded = decode_file(&path).expect("decode flac");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(decoded.metadata.title.as_deref(), Some("Flac Title"));
+        assert_eq!(decoded.metadata.artist.as_deref(), Some("Flac Artist"));
+        assert_eq!(decoded.metadata.album.as_deref(), Some("Flac Album"));
+        assert!(decoded.metadata.cover_data.is_some());
+    }
+
+    #[test]
+    fn decodes_audio_from_mp4_video() {
+        let path = fixture_path("video.mp4", include_bytes!("../tests/fixtures/video.mp4"));
+        let decoded = decode_file(&path).expect("decode video audio");
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(decoded.metadata.title.as_deref(), Some("Mp4 Title"));
+        assert!(decoded.duration_ms >= 900);
+        assert!(decoded.sound.frames > 0);
+        assert!(supported_extension(std::path::Path::new("clip.MP4")));
+    }
+
+    #[test]
+    fn extracts_tags_and_front_cover() {
+        use symphonia::core::meta::{MetadataBuilder, Tag, Visual};
+
+        let mut builder = MetadataBuilder::new();
+        builder.add_tag(Tag::new(
+            Some(StandardTagKey::TrackTitle),
+            "TITLE",
+            Value::String("Auralis Theme".into()),
+        ));
+        builder.add_tag(Tag::new(
+            Some(StandardTagKey::Artist),
+            "ARTIST",
+            Value::String("Auralis".into()),
+        ));
+        builder.add_tag(Tag::new(
+            Some(StandardTagKey::Album),
+            "ALBUM",
+            Value::String("Local Sessions".into()),
+        ));
+        builder.add_visual(Visual {
+            media_type: "image/png".into(),
+            dimensions: None,
+            bits_per_pixel: None,
+            color_mode: None,
+            usage: Some(StandardVisualKey::FrontCover),
+            tags: Vec::new(),
+            data: vec![1, 2, 3, 4].into_boxed_slice(),
+        });
+        let metadata = extract_metadata([Some(builder.metadata()), None]);
+        assert_eq!(metadata.title.as_deref(), Some("Auralis Theme"));
+        assert_eq!(metadata.artist.as_deref(), Some("Auralis"));
+        assert_eq!(metadata.album.as_deref(), Some("Local Sessions"));
+        assert_eq!(metadata.cover_mime.as_deref(), Some("image/png"));
+        assert_eq!(metadata.cover_data.as_deref(), Some(&[1, 2, 3, 4][..]));
     }
 
     #[test]

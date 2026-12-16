@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::audio::{AudioEngine, AudioInfo};
+use crate::audio::{decode_file, AudioEngine, AudioInfo};
 use crate::capture::{LoopbackCapture, LoopbackStatus};
 use crate::paths::AppPaths;
 use crate::platform::{self, CapabilityGate, OsInfo};
@@ -284,6 +284,25 @@ impl AppState {
         self.with_store(|store| store.set_global_hotkey_bindings(bindings))
     }
 
+    pub fn global_transport_hotkey_bindings(&self) -> Vec<String> {
+        self.storage
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .as_ref()
+                    .and_then(|store| store.global_transport_hotkey_bindings().ok())
+            })
+            .unwrap_or_default()
+    }
+
+    pub fn set_global_transport_hotkey_bindings(
+        &self,
+        bindings: &[String],
+    ) -> Result<Vec<String>, String> {
+        self.with_store(|store| store.set_global_transport_hotkey_bindings(bindings))
+    }
+
     pub fn set_output_device(&self, name: Option<&str>) -> Result<(), String> {
         self.with_store(|store| store.set_output_device(name))
     }
@@ -404,6 +423,94 @@ impl AppState {
         self.with_store(|store| {
             store.update_sound_file(id, path, duration_ms, sample_rate, channels, peaks)
         })
+    }
+
+    pub fn remember_file_state(&self, sound_id: &str, path: &Path) {
+        if let Ok(metadata) = std::fs::metadata(path) {
+            let mtime = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs() as i64)
+                .unwrap_or(0);
+            let _ = self
+                .with_store(|store| store.set_file_state(sound_id, mtime, metadata.len() as i64));
+        }
+    }
+
+    /// Poll-based watcher for already indexed files. It only re-decodes files
+    /// whose mtime/size changed, or files that have not been inspected yet.
+    pub fn refresh_changed_files(&self) -> usize {
+        let sounds = self.all_sounds().unwrap_or_default();
+        let mut refreshed = 0;
+        for sound in sounds {
+            let path = Path::new(&sound.path);
+            let Ok(metadata) = std::fs::metadata(path) else {
+                continue;
+            };
+            let mtime = metadata
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|duration| duration.as_secs() as i64)
+                .unwrap_or(0);
+            let size = metadata.len() as i64;
+            let stored = self
+                .with_store(|store| store.file_state(&sound.id))
+                .ok()
+                .flatten();
+            if stored == Some((mtime, size)) {
+                continue;
+            }
+            let decoded = match decode_file(path) {
+                Ok(decoded) => decoded,
+                Err(_) => {
+                    let _ = self.with_store(|store| store.set_file_state(&sound.id, mtime, size));
+                    continue;
+                }
+            };
+            let title = decoded
+                .metadata
+                .title
+                .clone()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| {
+                    path.file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .unwrap_or(&sound.title)
+                        .to_string()
+                });
+            let cover_mime = decoded.metadata.cover_mime.as_deref();
+            let cover_data = decoded.metadata.cover_data.as_deref();
+            let updated = self.with_store(|store| {
+                store.update_scanned_sound(
+                    &sound.id,
+                    &title,
+                    decoded.duration_ms,
+                    decoded.sound.sample_rate,
+                    decoded.sound.channels,
+                    &decoded.peaks,
+                    decoded.metadata.artist.as_deref(),
+                    decoded.metadata.album.as_deref(),
+                    cover_mime,
+                    cover_data,
+                )
+            });
+            if updated.is_ok() {
+                let _ = self.with_store(|store| store.set_file_state(&sound.id, mtime, size));
+                self.audio.remove_sound(&sound.id);
+                refreshed += 1;
+            }
+        }
+        refreshed
+    }
+
+    pub fn set_sound_cover(&self, sound_id: &str, mime: &str, data: &[u8]) -> Result<(), String> {
+        self.with_store(|store| store.set_sound_cover(sound_id, mime, data))
+    }
+
+    pub fn sound_cover(&self, sound_id: &str) -> Result<Option<(String, Vec<u8>)>, String> {
+        self.with_store(|store| store.sound_cover(sound_id))
     }
 
     pub fn set_fingerprint(&self, sound_id: &str, hash: &str, size: i64) -> Result<(), String> {

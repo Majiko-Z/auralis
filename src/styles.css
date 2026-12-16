@@ -4033,6 +4033,14 @@ pre,
   margin: 0 0 14px;
 }
 
+.transport-hotkeys {
+  margin-top: 10px;
+}
+
+.global-queue {
+  margin: 0 26px 10px;
+}
+
 .library-import:disabled {
   cursor: not-allowed;
   opacity: 0.42;
@@ -4238,6 +4246,36 @@ pre,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.library-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-height: 220px;
+  margin: 10px 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.library-cover img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.library-cover-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 28px 0;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
 }
 
 .library-path {

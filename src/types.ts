@@ -99,6 +99,9 @@ export interface SoundView {
   channels: number;
   peaks: number[];
   missing: boolean;
+  artist?: string | null;
+  album?: string | null;
+  hasCover?: boolean;
   addedAt: number;
 }
 
@@ -201,6 +204,7 @@ export interface BootstrapPayload {
   masterVolume: number;
   globalHotkeysEnabled: boolean;
   globalHotkeys: string[];
+  globalTransportHotkeys: string[];
   voice: VoiceStatus;
   onboardingSeen: boolean;
   uninstallKeepData: boolean;

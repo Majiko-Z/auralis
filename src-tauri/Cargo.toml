@@ -1,6 +1,6 @@
 [package]
 name = "auralis"
-version = "0.48.0"
+version = "0.49.0"
 description = "Auralis — local-first soundboard and audio routing workspace"
 authors = ["Auralis Contributors"]
 edition = "2021"
@@ -21,11 +21,12 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 thiserror = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 sha2 = "0.10"
+base64 = "0.23"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 cpal = "0.15"
 wasapi = "0.26"
-symphonia = { version = "0.5", default-features = false, features = ["aac", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+symphonia = { version = "0.5", default-features = false, features = ["aac", "alac", "flac", "isomp4", "mkv", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 rfd = "0.15"
 
 [target.'cfg(windows)'.dependencies]

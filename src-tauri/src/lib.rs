@@ -59,6 +59,11 @@ pub fn run() {
                 std::thread::sleep(std::time::Duration::from_secs(5));
                 capture_handle.state::<AppState>().restore_app_captures();
             });
+            let refresh_handle = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(8));
+                refresh_handle.state::<AppState>().refresh_changed_files();
+            });
             let show = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出 Auralis", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -116,6 +121,7 @@ pub fn run() {
             commands::open_vb_cable_page,
             commands::get_soundboard,
             commands::get_library,
+            commands::get_sound_cover,
             commands::assign_sound_slot,
             commands::remove_sound,
             commands::create_collection,
@@ -164,7 +170,8 @@ pub fn run() {
             commands::set_master_volume,
             commands::clear_slot,
             commands::set_global_hotkeys_enabled,
-            commands::set_global_hotkey_bindings
+            commands::set_global_hotkey_bindings,
+            commands::set_global_transport_hotkey_bindings
         ])
         .run(tauri::generate_context!())
         .expect("failed to run Auralis");
