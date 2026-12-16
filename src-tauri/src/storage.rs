@@ -1335,22 +1335,22 @@ fn sound_row(row: &Row<'_>) -> Result<SoundRecord, rusqlite::Error> {
     })
 }
 
-fn sound_from_row(
-    row: (
-        String,
-        String,
-        String,
-        i64,
-        u32,
-        u16,
-        String,
-        i64,
-        Option<String>,
-        Option<String>,
-        Option<String>,
-        bool,
-    ),
-) -> Result<SoundRecord, StorageError> {
+type SoundRow = (
+    String,
+    String,
+    String,
+    i64,
+    u32,
+    u16,
+    String,
+    i64,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    bool,
+);
+
+fn sound_from_row(row: SoundRow) -> Result<SoundRecord, StorageError> {
     Ok(SoundRecord {
         id: row.0,
         path: row.1,
