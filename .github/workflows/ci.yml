@@ -37,3 +37,7 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: UI smoke checks
         run: npm run ui:check
+      - name: English UI checks
+        run: npm run i18n:check
+      - name: Accessibility checks
+        run: npm run a11y:check

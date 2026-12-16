@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import type {
   AppCaptureConfig,
@@ -170,8 +171,8 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
       <header className="page-header">
         <div className="page-header-copy">
           <span className="eyebrow">APP AUDIO / A → B</span>
-          <h1>应用音频转发</h1>
-          <p>把应用 A 正在播放的声音，通过虚拟麦克风送进应用 B。配置会保存，源应用下次启动后自动恢复。</p>
+          <h1>{t("应用音频转发")}</h1>
+          <p>{t("把应用 A 正在播放的声音，通过虚拟麦克风送进应用 B。配置会保存，源应用下次启动后自动恢复。")}</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">LOOPBACK / {appCaptures.length} APPS</span>
@@ -187,15 +188,22 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
           <div className="panel-head">
             <div>
               <span className="card-index">01 / SYSTEM LOOPBACK</span>
-              <h2>系统整体回环</h2>
+              <h2>{t("系统整体回环")}</h2>
             </div>
             <Icon name="capture" size={17} />
           </div>
           <p className="section-copy">
-            从默认输出设备回环读取系统混音，只计算峰值/RMS，不把采集音频直接送入语音输出。
+            {t("从默认输出设备回环读取系统混音，只计算峰值/RMS，不把采集音频直接送入语音输出。")}
           </p>
 
-          <div className="capture-meter" aria-label={`回环峰值 ${Math.round(status.peak * 100)}%`}>
+          <div
+            className="capture-meter"
+            role="meter"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(status.peak * 100)}
+            aria-label={t("回环峰值 {0}%", [Math.round(status.peak * 100)])}
+          >
             <span style={{ width: `${Math.round(status.peak * 100)}%` }} />
             <i style={{ left: `${Math.round(status.rms * 100)}%` }} />
           </div>
@@ -215,14 +223,14 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
               disabled={!desktop || busy}
             >
               <Icon name={status.running ? "stop" : "capture"} size={13} />
-              {busy ? "处理中…" : status.running ? "停止系统采集" : "开始系统采集"}
+              {busy ? t("处理中…") : status.running ? t("停止系统采集") : t("开始系统采集")}
             </button>
             <small>
               {!desktop
-                ? "浏览器预览不打开 Windows 回环。"
+                ? t("浏览器预览不打开 Windows 回环。")
                 : status.running
-                  ? "正在读取默认输出设备；独占模式或受保护内容可能读不到。"
-                  : "系统整体回环可与应用转发同时运行。"}
+                  ? t("正在读取默认输出设备；独占模式或受保护内容可能读不到。")
+                  : t("系统整体回环可与应用转发同时运行。")}
             </small>
           </div>
 
@@ -233,27 +241,27 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
           <div className="panel-head">
             <div>
               <span className="card-index">02 / APP AUDIO ROUTING</span>
-              <h2>应用 A → 应用 B</h2>
+              <h2>{t("应用 A → 应用 B")}</h2>
             </div>
             <span className="panel-meta">APP AUDIO / {appCaptures.length > 0 ? `${appCaptures.length} LIVE` : "IDLE"}</span>
           </div>
           <p className="section-copy">
-            在下面选择要转发的源应用 A。路由选“语音输出”，然后在目标应用 B 的麦克风设置里选择 CABLE Output。保存后，A 再次运行时自动恢复。
+            {t("在下面选择要转发的源应用 A。路由选“语音输出”，然后在目标应用 B 的麦克风设置里选择 CABLE Output。保存后，A 再次运行时自动恢复。")}
           </p>
           <p className="panel-note">
-            已保存 {savedCaptures.length} 条转发配置
+            {t("已保存")} {savedCaptures.length} {t("条转发配置")}
             {savedCaptures.length > 0
               ? `：${savedCaptures.map((capture) => capture.processName).join("、")}`
-              : "。配置后重启 Auralis 不需要重新添加。"}
+              : t("。配置后重启 Auralis 不需要重新添加。")}
           </p>
           <p className="panel-note">
-            目标应用 B：麦克风输入选择 <code>CABLE Output</code>；Auralis 的语音输出选择 <code>CABLE Input</code>。
+            {t("目标应用 B：麦克风输入选择")} <code>CABLE Output</code>{t("；Auralis 的语音输出选择")} <code>CABLE Input</code>。
           </p>
           {capability?.available ? (
             <>
               <div className="app-add-row">
                 <label className="app-picker">
-                  <span>源应用 A</span>
+                  <span>{t("源应用 A")}</span>
                   <select
                     value={appPid}
                     onChange={(event) => setAppPid(Number(event.target.value))}
@@ -262,13 +270,13 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                     {outputApps.map((session) => (
                       <option key={session.pid} value={session.pid}>
                         {session.processName} · PID {session.pid}
-                        {runningPids.has(session.pid) ? " · 已采集" : ""}
+                        {runningPids.has(session.pid) ? t(" · 已采集") : ""}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="app-gain">
-                  <span>增益 {Math.round(appGain * 100)}%</span>
+                  <span>{t("增益")} {Math.round(appGain * 100)}%</span>
                   <input
                     type="range"
                     min="0"
@@ -280,7 +288,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                   />
                 </label>
                 <label className="app-gain">
-                  <span>延迟 {appDelay} ms</span>
+                  <span>{t("延迟")} {appDelay} ms</span>
                   <input
                     type="range"
                     min="0"
@@ -292,15 +300,15 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                   />
                 </label>
                 <label className="app-gain">
-                  <span>路由</span>
+                  <span>{t("路由")}</span>
                   <select
                     value={appRoute}
                     onChange={(event) => setAppRoute(event.target.value as "main" | "voice" | "both")}
                     disabled={!desktop || appBusy}
                   >
-                    <option value="voice">语音输出</option>
-                    <option value="main">主输出</option>
-                    <option value="both">双路</option>
+                    <option value="voice">{t("语音输出")}</option>
+                    <option value="main">{t("主输出")}</option>
+                    <option value="both">{t("双路")}</option>
                   </select>
                 </label>
               </div>
@@ -312,7 +320,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                   disabled={!desktop || appBusy || appPid === 0 || runningPids.has(appPid)}
                 >
                   <Icon name="plus" size={13} />
-                  添加应用
+                  {t("添加应用")}
                 </button>
                 <button
                   type="button"
@@ -320,13 +328,13 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                   onClick={() => void removeAll()}
                   disabled={!desktop || appBusy || appCaptures.length === 0}
                 >
-                  全部停止并清除
+                  {t("全部停止并清除")}
                 </button>
               </div>
 
               <div className="app-capture-list">
                 {appCaptures.length === 0 ? (
-                  <p className="session-empty">当前没有应用转发。</p>
+                  <p className="session-empty">{t("当前没有应用转发。")}</p>
                 ) : (
                   appCaptures.map((capture) => (
                     <div className="app-capture-row" key={capture.pid}>
@@ -350,11 +358,11 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                         value={capture.route}
                         onChange={(event) => void changeRoute(capture.pid, event.target.value)}
                         disabled={appBusy}
-                        aria-label={`PID ${capture.pid} 路由`}
+                        aria-label={t("PID {0} 路由", [capture.pid])}
                       >
-                        <option value="voice">语音</option>
-                        <option value="main">主输出</option>
-                        <option value="both">双路</option>
+                        <option value="voice">{t("语音")}</option>
+                        <option value="main">{t("主输出")}</option>
+                        <option value="both">{t("双路")}</option>
                       </select>
                       <button
                         type="button"
@@ -368,7 +376,7 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`停止 PID ${capture.pid}`}
+                        aria-label={t("停止 PID {0}", [capture.pid])}
                         onClick={() => void removeApp(capture.pid)}
                         disabled={appBusy}
                       >
@@ -383,20 +391,20 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
             <>
               <dl className="capture-facts">
                 <div>
-                  <dt>系统能力</dt>
-                  <dd>不可用</dd>
+                  <dt>{t("系统能力")}</dt>
+                  <dd>{t("不可用")}</dd>
                 </div>
                 <div>
-                  <dt>最低要求</dt>
+                  <dt>{t("最低要求")}</dt>
                   <dd>{capability?.minimum ?? "Windows 11 22H2（Build 22621）"}</dd>
                 </div>
                 <div>
-                  <dt>当前系统</dt>
+                  <dt>{t("当前系统")}</dt>
                   <dd>{capability?.current ?? data.os.label}</dd>
                 </div>
                 <div>
-                  <dt>替代路径</dt>
-                  <dd>{capability?.alternative ?? "系统整体回环"}</dd>
+                  <dt>{t("替代路径")}</dt>
+                  <dd>{capability?.alternative ?? t("系统整体回环")}</dd>
                 </div>
               </dl>
               {capability?.reason ? <p className="panel-note">{capability.reason}</p> : null}
@@ -408,15 +416,15 @@ export function CapturePage({ data }: { data: BootstrapPayload }) {
       <div className="notice-banner is-quiet">
         <Icon name="shield" size={16} />
         <div>
-          <strong>采集边界</strong>
+          <strong>{t("采集边界")}</strong>
           <p>
-            采集数据只在本机内存中混音，不落盘、不上传。系统整体回环与多应用转发可同时运行；每个应用有独立增益/延迟，静音/重采样共享。
+            {t("采集数据只在本机内存中混音，不落盘、不上传。系统整体回环与多应用转发可同时运行；每个应用有独立增益/延迟，静音/重采样共享。")}
           </p>
         </div>
       </div>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · 应用音频转发</span>
+        <span>{t("聆境 Auralis · 应用音频转发")}</span>
         <span>LOOPBACK / MULTI-APP / NO CLOUD</span>
       </footer>
     </div>

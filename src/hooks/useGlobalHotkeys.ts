@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import { isRegistered, register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 import { isDesktopRuntime, playSlot } from "../api";
@@ -31,9 +32,9 @@ const initialStatus: GlobalHotkeyStatus = {
 function friendlyError(label: string, reason: unknown): string {
   const message = reason instanceof Error ? reason.message : String(reason);
   if (/already registered|HotKey/i.test(message)) {
-    return `${label} 已被其他应用占用`;
+    return t("{0} 已被其他应用占用", [label]);
   }
-  return `${label} 注册失败：${message}`;
+  return t("{0} 注册失败：{1}", [label, message]);
 }
 
 export function useGlobalHotkeys(
@@ -103,7 +104,7 @@ export function useGlobalHotkeys(
           if (await isRegistered(shortcut)) {
             registered += 1;
           } else {
-            errors.push(`${label} 已被其他应用占用`);
+            errors.push(t("{0} 已被其他应用占用", [label]));
           }
         } catch (reason) {
           errors.push(friendlyError(label, reason));
@@ -114,7 +115,7 @@ export function useGlobalHotkeys(
         if (!active) return;
         const shortcut = effectiveTransport[action];
         if (!shortcut) continue;
-        const label = TRANSPORT_ACTION_LABELS[action] ?? `播放控制 ${action + 1}`;
+        const label = TRANSPORT_ACTION_LABELS[action] ?? t("播放控制 {0}", [action + 1]);
         try {
           await register(shortcut, (event) => {
             if (event.state !== "Pressed") return;
@@ -126,7 +127,7 @@ export function useGlobalHotkeys(
           if (await isRegistered(shortcut)) {
             registered += 1;
           } else {
-            errors.push(`${label} 已被其他应用占用`);
+            errors.push(t("{0} 已被其他应用占用", [label]));
           }
         } catch (reason) {
           errors.push(friendlyError(label, reason));

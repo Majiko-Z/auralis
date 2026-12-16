@@ -8,7 +8,28 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
-## [0.48.0] - 2026-12-16
+## [0.49.0] - 2026-12-16
+
+### Added
+
+- Global cross-page playback queue; queue controls remain available after leaving the music library.
+- Four configurable transport hotkeys: play/pause, next, previous, stop queue.
+- MP3/FLAC metadata: title, artist, album and embedded cover art.
+- Cover art display in the music-library inspector and metadata search.
+- Background file watcher for indexed files; changed files are re-decoded automatically.
+- Video audio-track import for MP4/M4V/MOV/MKV/WebM.
+- English interface with a language selector in Settings.
+- Automated English-text and axe accessibility audits.
+
+### Fixed
+
+- Raised low-contrast sidebar and utility text; added a unique navigation landmark label.
+- Corrected the capture meter ARIA role and value attributes.
+- Improved player state when the window starts hidden to the tray.
+
+### Documentation
+
+- Updated the built-in guide and detailed manual for metadata, video, queue persistence and English support.
 
 ### Added
 

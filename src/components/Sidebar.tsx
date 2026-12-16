@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import type { BootstrapPayload, PageId, ThemeName } from "../types";
 import { NAV_ITEMS } from "../lib/pages";
 import { Icon } from "./Icon";
@@ -15,8 +16,8 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
   const activeMeta = NAV_ITEMS.find((item) => item.id === page);
 
   return (
-    <aside className="sidebar">
-      <button type="button" className="brand" onClick={() => onNavigate("overview")} aria-label="返回概览">
+    <aside className="sidebar" aria-label={t("主导航")}>
+      <button type="button" className="brand" onClick={() => onNavigate("overview")} aria-label={t("返回概览")}>
         <img
           className="brand-mark"
           src={theme === "light" ? "/auralis-mark-inverse.svg" : "/auralis-mark.svg"}
@@ -25,14 +26,14 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
           height={40}
         />
         <span className="brand-copy">
-          <span className="brand-zh">聆境</span>
+          <span className="brand-zh">{t("聆境")}</span>
           <span className="brand-en">AURALIS</span>
         </span>
       </button>
 
       <div className="sidebar-section">
         <span className="sidebar-label">WORKSPACE</span>
-        <nav className="nav" aria-label="主要导航">
+        <nav className="nav" aria-label={t("主要导航")}>
           <button
             type="button"
             className={`nav-item ${page === "overview" ? "is-active" : ""}`}
@@ -40,7 +41,7 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
             aria-current={page === "overview" ? "page" : undefined}
           >
             <Icon name="overview" size={17} />
-            <span>概览</span>
+            <span>{t("概览")}</span>
           </button>
           {items.map((item) => (
             <button
@@ -68,7 +69,7 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
           aria-current={page === "settings" ? "page" : undefined}
         >
           <Icon name="settings" size={17} />
-          <span>设置</span>
+          <span>{t("设置")}</span>
         </button>
       </div>
 
@@ -79,7 +80,7 @@ export function Sidebar({ page, theme, data, onNavigate }: SidebarProps) {
           <Icon name="shield" size={14} />
           <span>LOCAL FIRST</span>
         </div>
-        <p>所有素材与设置只保存在本机。</p>
+        <p>{t("所有素材与设置只保存在本机。")}</p>
         <div className="sidebar-status-meta">
           <span>ID</span>
           <code title={data.installMeta.installId}>

@@ -1,3 +1,4 @@
+import { t } from "./lib/i18n";
 import { invoke } from "@tauri-apps/api/core";
 import type {
   BootstrapPayload,
@@ -27,10 +28,10 @@ function emptyBoard(): SoundboardView {
 function browserAudio(): AudioInfo {
   return {
     available: false,
-    deviceName: "浏览器预览",
+    deviceName: t("浏览器预览"),
     sampleRate: 0,
     channels: 0,
-    error: "浏览器预览不打开音频设备",
+    error: t("浏览器预览不打开音频设备"),
   };
 }
 
@@ -45,31 +46,31 @@ function browserPreview(): BootstrapPayload {
     appVersion: __APP_VERSION__,
     buildProfile: "browser",
     os: {
-      product: "浏览器预览",
+      product: t("浏览器预览"),
       displayVersion: "WebView",
       build: 0,
       architecture: "web",
       supported: true,
-      label: "浏览器预览（非桌面运行时）",
+      label: t("浏览器预览（非桌面运行时）"),
     },
     capabilities: [
       {
         id: "per-application-capture",
-        label: "应用级音频采集",
+        label: t("应用级音频采集"),
         available: false,
         minimum: "Windows 11 22H2（Build 22621）",
-        current: "浏览器预览无法读取 Windows 构建号",
-        reason: "请在桌面应用中检测系统能力",
-        alternative: "系统声音采集",
+        current: t("浏览器预览无法读取 Windows 构建号"),
+        reason: t("请在桌面应用中检测系统能力"),
+        alternative: t("系统声音采集"),
       },
       {
         id: "device-usage",
-        label: "扬声器 / 麦克风占用检测",
+        label: t("扬声器 / 麦克风占用检测"),
         available: false,
         minimum: "Windows 10 22H2（Build 19045）",
-        current: "浏览器预览无法读取 Windows 构建号",
-        reason: "请在桌面应用中检测系统能力",
-        alternative: "Windows 声音设置",
+        current: t("浏览器预览无法读取 Windows 构建号"),
+        reason: t("请在桌面应用中检测系统能力"),
+        alternative: t("Windows 声音设置"),
       },
     ],
     theme: readStoredTheme(),
@@ -96,7 +97,7 @@ function browserPreview(): BootstrapPayload {
     autostart: false,
     startMinimized: false,
     paths: {
-      dataRoot: "浏览器预览不写入本地数据",
+      dataRoot: t("浏览器预览不写入本地数据"),
       database: "—",
       uninstallMeta: "—",
     },
@@ -134,7 +135,7 @@ export function isDesktopRuntime(): boolean {
 
 export async function pickAudioFiles(): Promise<string[]> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持导入音频");
+    throw new Error(t("浏览器预览不支持导入音频"));
   }
   return invoke<string[]>("import_audio_dialog");
 }
@@ -144,19 +145,19 @@ export async function importAudio(
   assignSlots = true,
 ): Promise<ImportResult> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持导入音频");
+    throw new Error(t("浏览器预览不支持导入音频"));
   }
   return invoke<ImportResult>("import_audio", { paths, assignSlots });
 }
 
 export async function resolveDuplicates(keepId: string): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持重复项处理");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持重复项处理"));
   return invoke<LibraryView>("resolve_duplicates", { keepId });
 }
 
 export async function scanDuplicates(): Promise<DuplicateScanResult> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持重复项扫描");
+    throw new Error(t("浏览器预览不支持重复项扫描"));
   }
   return invoke<DuplicateScanResult>("scan_duplicates");
 }
@@ -191,12 +192,12 @@ export async function getLibrary(
 }
 
 export async function createCollection(name: string): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持分区"));
   return invoke<LibraryView>("create_collection", { name });
 }
 
 export async function deleteCollection(id: string): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持分区"));
   return invoke<LibraryView>("delete_collection", { id });
 }
 
@@ -204,7 +205,7 @@ export async function setSoundCollection(
   soundId: string,
   collectionId: string | null,
 ): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持分区");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持分区"));
   return invoke<LibraryView>("set_sound_collection", { soundId, collectionId });
 }
 
@@ -218,7 +219,7 @@ export async function relocateSound(
   id: string,
   path: string,
 ): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持重新定位");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持重新定位"));
   return invoke<LibraryView>("relocate_sound", { id, path });
 }
 
@@ -226,7 +227,7 @@ export async function batchMoveSounds(
   soundIds: string[],
   collectionId: string | null,
 ): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持批量移动");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持批量移动"));
   return invoke<LibraryView>("batch_move_sounds", { soundIds, collectionId });
 }
 
@@ -234,12 +235,12 @@ export async function batchAddTags(
   soundIds: string[],
   tags: string[],
 ): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持批量标签");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持批量标签"));
   return invoke<LibraryView>("batch_add_tags", { soundIds, tags });
 }
 
 export async function batchRemoveSounds(soundIds: string[]): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持批量移除");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持批量移除"));
   return invoke<LibraryView>("batch_remove_sounds", { soundIds });
 }
 
@@ -247,7 +248,7 @@ export async function setSoundTags(
   soundId: string,
   tags: string[],
 ): Promise<LibraryView> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持标签");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持标签"));
   return invoke<LibraryView>("set_sound_tags", { soundId, tags });
 }
 
@@ -256,14 +257,14 @@ export async function assignSoundSlot(
   slot: number,
 ): Promise<LibraryView> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持音乐库");
+    throw new Error(t("浏览器预览不支持音乐库"));
   }
   return invoke<LibraryView>("assign_sound_slot", { soundId, slot });
 }
 
 export async function removeSound(id: string): Promise<LibraryView> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不支持音乐库");
+    throw new Error(t("浏览器预览不支持音乐库"));
   }
   return invoke<LibraryView>("remove_sound", { id });
 }
@@ -275,23 +276,23 @@ export async function getSoundCover(id: string): Promise<string | null> {
 
 export async function playSound(id: string): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不打开音频设备");
+    throw new Error(t("浏览器预览不打开音频设备"));
   }
   return invoke<PlaybackState>("play_sound", { id });
 }
 
 export async function pauseSound(id: string): Promise<PlaybackState> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<PlaybackState>("pause_sound", { id });
 }
 
 export async function resumeSound(id: string): Promise<PlaybackState> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<PlaybackState>("resume_sound", { id });
 }
 
 export async function seekSound(id: string, seconds: number): Promise<PlaybackState> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<PlaybackState>("seek_sound", { id, seconds });
 }
 
@@ -325,13 +326,13 @@ export async function setMasterVolume(volume: number): Promise<PlaybackState> {
 
 export async function playSlot(slot: number): Promise<PlaybackState> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不打开音频设备");
+    throw new Error(t("浏览器预览不打开音频设备"));
   }
   return invoke<PlaybackState>("play_slot", { slot });
 }
 
 export async function getVoiceStatus(): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("get_voice_status");
 }
 
@@ -341,32 +342,32 @@ export async function configureVoice(
   volume: number,
   delayMs = 0,
 ): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("configure_voice", { enabled, device, volume, delayMs });
 }
 
 export async function setSystemVoiceDelay(delayMs: number): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("set_system_voice_delay", { delayMs });
 }
 
 export async function setSystemVoiceMute(muted: boolean): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("set_system_voice_mute", { muted });
 }
 
 export async function setSystemVoiceVolume(volume: number): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("set_system_voice_volume", { volume });
 }
 
 export async function setSystemVoiceRoute(enabled: boolean): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("set_system_voice_route", { enabled });
 }
 
 export async function setSoundboardVoiceSend(enabled: boolean): Promise<VoiceStatus> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不打开音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不打开音频设备"));
   return invoke<VoiceStatus>("set_soundboard_voice_send", { enabled });
 }
 
@@ -428,7 +429,7 @@ const emptyLoopback: LoopbackStatus = {
   rms: 0,
   sampleRate: 48_000,
   channels: 2,
-  error: "浏览器预览不打开系统回环采集",
+  error: t("浏览器预览不打开系统回环采集"),
 };
 
 export async function getLoopbackStatus(): Promise<LoopbackStatus> {
@@ -460,7 +461,7 @@ export async function getAudioDevices(): Promise<AudioDevicesView> {
 
 export async function setOutputDevice(name: string | null): Promise<AudioInfo> {
   if (!isTauriRuntime()) {
-    throw new Error("浏览器预览不打开音频设备");
+    throw new Error(t("浏览器预览不打开音频设备"));
   }
   return invoke<AudioInfo>("set_output_device", { name });
 }
@@ -473,32 +474,32 @@ export async function reconnectAudio(): Promise<AudioInfo> {
 }
 
 export async function setGlobalHotkeyBindings(bindings: string[]): Promise<string[]> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不注册全局快捷键");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不注册全局快捷键"));
   return invoke<string[]>("set_global_hotkey_bindings", { bindings });
 }
 
 export async function installVbCable(): Promise<string> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持安装虚拟音频设备");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持安装虚拟音频设备"));
   return invoke<string>("install_vb_cable");
 }
 
 export async function openVbCablePage(): Promise<void> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持打开 VB-CABLE 页面");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持打开 VB-CABLE 页面"));
   return invoke<void>("open_vb_cable_page");
 }
 
 export async function openUserGuide(): Promise<string> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持打开内置指南");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持打开内置指南"));
   return invoke<string>("open_user_guide");
 }
 
 export async function userGuidePath(): Promise<string> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持内置指南");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持内置指南"));
   return invoke<string>("user_guide_path");
 }
 
 export async function exportDiagnostics(path?: string): Promise<string> {
-  if (!isTauriRuntime()) throw new Error("浏览器预览不支持导出诊断包");
+  if (!isTauriRuntime()) throw new Error(t("浏览器预览不支持导出诊断包"));
   return invoke<string>("export_diagnostics", { path: path ?? null });
 }
 

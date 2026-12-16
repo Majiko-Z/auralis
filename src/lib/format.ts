@@ -1,6 +1,7 @@
+import { t } from "./i18n";
 export function formatUnixDate(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) {
-    return "未知";
+    return t("未知");
   }
   const date = new Date(seconds * 1000);
   return new Intl.DateTimeFormat("zh-CN", {

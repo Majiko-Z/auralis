@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.48.0")
+    run = p.add_run("聆境 AURALIS  /  新手使用指南  /  v0.49.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -694,6 +694,26 @@ bullet(doc, "登录后以 --minimized 启动，窗口隐藏到托盘；托盘图
 bullet(doc, "关闭窗口/Alt+F4 仍会退出；最小化才会后台运行。")
 bullet(doc, "升级或移动程序后重新打开开关即可更新启动路径；卸载会删除该启动项。")
 callout(doc, "什么时候用", "每天开机就要放音效/音乐时用“开机启动”；只是临时后台触发时，最小化窗口 + 全局快捷键就够了。", fill="F5F5F5")
+
+page_break(doc)
+heading(doc, "标签、封面、自动重扫与视频", 1)
+heading(doc, "MP3 / FLAC 标签与封面", 2)
+body(doc, "导入 MP3/FLAC 时会读取标题、艺术家、专辑和封面。")
+bullet(doc, "音乐库检查器显示封面、艺术家与专辑；没有封面时显示占位。")
+bullet(doc, "标题为空时回退到文件名；标签信息不会修改原始文件。")
+bullet(doc, "数据库升级到 schema 5，旧版本地库会自动迁移。")
+heading(doc, "文件变化自动重扫", 2)
+body(doc, "后台每 8 秒检查已索引文件。路径不变但修改时间或大小变化时，会重新解码并刷新时长、标签和封面。")
+bullet(doc, "只处理已经入库的文件；新出现的文件仍需要导入。")
+bullet(doc, "文件缺失会在音乐库标记为缺失；文件恢复后再次扫描可重新读取。")
+bullet(doc, "正在播放的旧缓存会移除，下一次播放使用新内容。")
+heading(doc, "音频 / 视频", 2)
+body(doc, "可导入 mp4、m4v、mov、mkv、webm；只提取第一条音频轨，不播放视频画面。")
+heading(doc, "全局队列、播放快捷键与英文界面", 2)
+bullet(doc, "音乐库队列跨页面保留，页面顶部显示统一播放条。")
+bullet(doc, "播放控制默认快捷键：Ctrl+Alt+F5 播放/暂停、F6 下一首、F7 上一首、F8 停止队列，可在设置中修改。")
+bullet(doc, "设置 → 界面主题 → Interface language 可切换简体中文 / English；切换后界面重新载入。")
+callout(doc, "注意", "视频文件只作为音轨来源；本版本不做视频画面播放、字幕或转码。", fill="F5F5F5")
 
 page_break(doc)
 

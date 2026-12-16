@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { LibraryView, PageId } from "../types";
 import { getLibrary } from "../api";
@@ -6,7 +7,7 @@ import { useFocusTrap } from "../hooks/useFocusTrap";
 
 type Command = {
   id: string;
-  group: "导航" | "操作" | "素材" | "分区";
+  group: string;
   label: string;
   hint: string;
   keywords: string;
@@ -49,25 +50,25 @@ export function CommandPalette({
 
   const commands = useMemo<Command[]>(() => {
     const base: Command[] = [
-      { id: "overview", group: "导航", label: "概览", hint: "工作台状态", keywords: "overview home 概览", icon: "overview", run: () => onNavigate("overview") },
-      { id: "soundboard", group: "导航", label: "音效播放", hint: "选音效、选输出设备、快捷键", keywords: "soundboard pads 音效播放", icon: "soundboard", run: () => onNavigate("soundboard") },
-      { id: "library", group: "导航", label: "音乐库", hint: "导入、整理、预览", keywords: "library 音乐库 导入", icon: "library", run: () => onNavigate("library") },
-      { id: "devices", group: "导航", label: "设备占用", hint: "Windows 音频会话", keywords: "devices sessions 设备占用", icon: "device", run: () => onNavigate("device-usage") },
-      { id: "capture", group: "导航", label: "应用音频转发", hint: "应用 A 的声音送到应用 B", keywords: "capture loopback 采集 回环", icon: "capture", run: () => onNavigate("capture") },
-      { id: "settings", group: "导航", label: "设置", hint: "输出设备、快捷键、安装", keywords: "settings 设置 音频", icon: "settings", run: () => onNavigate("settings") },
-      { id: "theme", group: "操作", label: "切换明暗主题", hint: "白底黑字 / 黑底白字", keywords: "theme dark light 主题", icon: "moon", run: onToggleTheme },
-      { id: "stop", group: "操作", label: "停止所有声音", hint: "清空当前播放", keywords: "stop 停止 播放", icon: "stop", run: onStopAll },
+      { id: "overview", group: t("导航"), label: t("概览"), hint: t("工作台状态"), keywords: t("overview home 概览"), icon: "overview", run: () => onNavigate("overview") },
+      { id: "soundboard", group: t("导航"), label: t("音效播放"), hint: t("选音效、选输出设备、快捷键"), keywords: t("soundboard pads 音效播放"), icon: "soundboard", run: () => onNavigate("soundboard") },
+      { id: "library", group: t("导航"), label: t("音乐库"), hint: t("导入、整理、预览"), keywords: t("library 音乐库 导入"), icon: "library", run: () => onNavigate("library") },
+      { id: "devices", group: t("导航"), label: t("设备占用"), hint: t("Windows 音频会话"), keywords: t("devices sessions 设备占用"), icon: "device", run: () => onNavigate("device-usage") },
+      { id: "capture", group: t("导航"), label: t("应用音频转发"), hint: t("应用 A 的声音送到应用 B"), keywords: t("capture loopback 采集 回环"), icon: "capture", run: () => onNavigate("capture") },
+      { id: "settings", group: t("导航"), label: t("设置"), hint: t("输出设备、快捷键、安装"), keywords: t("settings 设置 音频"), icon: "settings", run: () => onNavigate("settings") },
+      { id: "theme", group: t("操作"), label: t("切换明暗主题"), hint: t("白底黑字 / 黑底白字"), keywords: t("theme dark light 主题"), icon: "moon", run: onToggleTheme },
+      { id: "stop", group: t("操作"), label: t("停止所有声音"), hint: t("清空当前播放"), keywords: t("stop 停止 播放"), icon: "stop", run: onStopAll },
     ];
     if (!library) return base;
     const soundCommands: Command[] = library.sounds.map((entry) => {
       const collection = library.collections.find((item) => item.id === entry.collectionId)?.name;
-      const slot = entry.assignedSlot === null ? "未分配" : `槽位 ${entry.assignedSlot + 1}`;
+      const slot = entry.assignedSlot === null ? t("未分配") : t("槽位 {0}", [entry.assignedSlot + 1]);
       const seconds = (entry.sound.durationMs / 1000).toFixed(1);
       return {
         id: `sound-${entry.sound.id}`,
-        group: "素材",
-        label: entry.sound.title || entry.sound.path.split(/[\\/]/).pop() || "未命名素材",
-        hint: `${slot} · ${seconds}s${collection ? ` · ${collection}` : ""}${entry.sound.missing ? " · 缺失" : ""}`,
+        group: t("素材"),
+        label: entry.sound.title || entry.sound.path.split(/[\\/]/).pop() || t("未命名素材"),
+        hint: t("{0} · {1}s{2}{3}", [slot, seconds, collection ? ` · ${collection}` : "", entry.sound.missing ? " · 缺失" : ""]),
         keywords: `${entry.sound.path} ${entry.tags.join(" ")} ${collection ?? ""}`,
         icon: "soundboard",
         run: () => onPlaySound(entry.sound.id),
@@ -75,10 +76,10 @@ export function CommandPalette({
     });
     const collectionCommands: Command[] = library.collections.map((collection) => ({
       id: `collection-${collection.id}`,
-      group: "分区",
+      group: t("分区"),
       label: collection.name,
-      hint: `${collection.count} 个素材`,
-      keywords: `collection folder 分区 ${collection.name}`,
+      hint: t("{0} 个素材", [collection.count]),
+      keywords: t("collection folder 分区 {0}", [collection.name]),
       icon: "library",
       run: () => onNavigate("library"),
     }));
@@ -86,7 +87,7 @@ export function CommandPalette({
   }, [library, onNavigate, onPlaySound, onStopAll, onToggleTheme]);
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    if (!normalized) return commands.filter((command) => command.group !== "素材");
+    if (!normalized) return commands.filter((command) => command.group !== t("素材"));
     return commands
       .filter((command) =>
         `${command.label} ${command.hint} ${command.keywords}`.toLowerCase().includes(normalized),
@@ -129,7 +130,7 @@ export function CommandPalette({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="命令面板"
+        aria-label={t("命令面板")}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="palette-input">
@@ -142,14 +143,14 @@ export function CommandPalette({
               setIndex(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="搜索素材、分区或页面…"
-            aria-label="全局搜索"
+            placeholder={t("搜索素材、分区或页面…")}
+            aria-label={t("全局搜索")}
           />
           <kbd>ESC</kbd>
         </div>
         <div className="palette-list" ref={listRef}>
           {filtered.length === 0 ? (
-            <p className="palette-empty">没有匹配的素材、分区或命令。</p>
+            <p className="palette-empty">{t("没有匹配的素材、分区或命令。")}</p>
           ) : (
             filtered.map((command, itemIndex) => (
               <button
@@ -172,8 +173,8 @@ export function CommandPalette({
           )}
         </div>
         <footer className="palette-foot">
-          <span>↑↓ 选择</span>
-          <span>↵ 执行</span>
+          <span>{t("↑↓ 选择")}</span>
+          <span>{t("↵ 执行")}</span>
           <span>Ctrl + K</span>
         </footer>
       </div>

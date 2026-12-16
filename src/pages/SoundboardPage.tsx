@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ActiveVoice, AudioDevicesView, BootstrapPayload, PadView, PlaybackState, SoundboardView, SoundView } from "../types";
 import {
@@ -49,7 +50,7 @@ function formatRate(rate: number): string {
 
 function formatChannels(channels: number): string {
   if (!channels) return "—";
-  return channels === 1 ? "单声道" : channels === 2 ? "立体声" : `${channels} 声道`;
+  return channels === 1 ? t("单声道") : channels === 2 ? t("立体声") : t("{0} 声道", [channels]);
 }
 
 function activeMap(voices: ActiveVoice[]): Map<string, ActiveVoice> {
@@ -183,7 +184,7 @@ export function SoundboardPage({
     try {
       const info = await setOutputDevice(name || null);
       setPlayback((current) => ({ ...current, audio: info, audioAvailable: info.available }));
-      setMessage(info.available ? `已切换输出：${info.deviceName}` : info.error ?? "输出设备不可用");
+      setMessage(info.available ? t("已切换输出：{0}", [info.deviceName]) : info.error ?? t("输出设备不可用"));
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -195,10 +196,10 @@ export function SoundboardPage({
     if (!canImport) {
       setMessage(
         !desktop
-          ? "浏览器预览不打开音频设备，请在桌面应用中导入。"
+          ? t("浏览器预览不打开音频设备，请在桌面应用中导入。")
           : !data.storageReady
-            ? data.storageError ?? "音乐库存储不可用。"
-            : "正在处理上一个操作，请稍候。",
+            ? data.storageError ?? t("音乐库存储不可用。")
+            : t("正在处理上一个操作，请稍候。"),
       );
       return;
     }
@@ -208,17 +209,17 @@ export function SoundboardPage({
     try {
       const paths = await pickAudioFiles();
       if (paths.length === 0) return;
-      setMessage("正在解码音频…");
+      setMessage(t("正在解码音频…"));
       const result = await importAudio(paths);
       setBoard(result.board);
       setErrors(result.errors);
       if (result.imported > 0) {
         const suffix = result.unassigned > 0
-          ? `，${result.unassigned} 个已入库但槽位已满`
+          ? t("，{0} 个已入库但槽位已满", [result.unassigned])
           : "";
-        setMessage(`已导入 ${result.imported} 个音频${suffix}。`);
+        setMessage(t("已导入 {0} 个音频{1}。", [result.imported, suffix]));
       } else {
-        setMessage("没有导入新的音频。");
+        setMessage(t("没有导入新的音频。"));
       }
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -238,7 +239,7 @@ export function SoundboardPage({
         setPlayback(next);
         setCurrentId(sound.id);
         endedRef.current = false;
-        announce(`正在播放 ${sound.title}`);
+        announce(t("正在播放 {0}", [sound.title]));
       } catch (reason) {
         setMessage(reason instanceof Error ? reason.message : String(reason));
       } finally {
@@ -254,7 +255,7 @@ export function SoundboardPage({
     try {
       const info = await reconnectAudio();
       setPlayback((current) => ({ ...current, audio: info, audioAvailable: info.available }));
-      setMessage(info.available ? "已重新检测输出设备。" : info.error ?? "仍未找到输出设备。");
+      setMessage(info.available ? t("已重新检测输出设备。") : info.error ?? t("仍未找到输出设备。"));
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -309,7 +310,7 @@ export function SoundboardPage({
         setPlayback(next);
         setCurrentId(target.id);
         endedRef.current = false;
-        announce(`正在播放 ${target.title}`);
+        announce(t("正在播放 {0}", [target.title]));
       } catch (reason) {
         setMessage(reason instanceof Error ? reason.message : String(reason));
       } finally {
@@ -396,8 +397,8 @@ export function SoundboardPage({
       <header className="page-header">
         <div className="page-header-copy">
           <span className="eyebrow">LOCAL PLAYBACK</span>
-          <h1>音效播放</h1>
-          <p>像 Soundpad 一样点按槽位或按全局快捷键播放音效/音乐；在下方选择播放到哪个输出设备。</p>
+          <h1>{t("音效播放")}</h1>
+          <p>{t("像 Soundpad 一样点按槽位或按全局快捷键播放音效/音乐；在下方选择播放到哪个输出设备。")}</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">16 PADS</span>
@@ -412,8 +413,8 @@ export function SoundboardPage({
         <div className="notice-banner is-quiet" role="status">
           <Icon name="info" size={16} />
           <div>
-            <strong>浏览器预览不打开音频设备</strong>
-            <p>这里可以检查布局；请在真实桌面应用中导入和播放。</p>
+            <strong>{t("浏览器预览不打开音频设备")}</strong>
+            <p>{t("这里可以检查布局；请在真实桌面应用中导入和播放。")}</p>
           </div>
         </div>
       ) : null}
@@ -422,8 +423,8 @@ export function SoundboardPage({
         <div className="notice-banner" role="status">
           <Icon name="alert" size={16} />
           <div>
-            <strong>默认输出设备不可用</strong>
-            <p>{audio.error ?? "请检查 Windows 音频输出设备。"}</p>
+            <strong>{t("默认输出设备不可用")}</strong>
+            <p>{audio.error ?? t("请检查 Windows 音频输出设备。")}</p>
           </div>
         </div>
       ) : null}
@@ -432,7 +433,7 @@ export function SoundboardPage({
         <div className="notice-banner" role="status">
           <Icon name="alert" size={16} />
           <div>
-            <strong>音乐库存储不可用</strong>
+            <strong>{t("音乐库存储不可用")}</strong>
             <p>{data.storageError}</p>
           </div>
         </div>
@@ -446,21 +447,21 @@ export function SoundboardPage({
           disabled={!canImport}
         >
           <Icon name="plus" size={15} />
-          {busy ? "处理中…" : "导入音频"}
+          {busy ? t("处理中…") : t("导入音频")}
         </button>
         <button type="button" className="button button-ghost" onClick={() => void handleStopAll()} disabled={!desktop}>
           <Icon name="stop" size={14} />
-          全部停止
+          {t("全部停止")}
         </button>
         <label className="play-to">
-          <span>播放到</span>
+          <span>{t("播放到")}</span>
           <select
             value={selectedOutput}
             onChange={(event) => void changeOutput(event.target.value)}
             disabled={!desktop || savingOutput || devices.outputs.length === 0}
-            aria-label="播放输出设备"
+            aria-label={t("播放输出设备")}
           >
-            <option value="">跟随系统默认</option>
+            <option value="">{t("跟随系统默认")}</option>
             {devices.outputs.map((device) => (
               <option key={device.name} value={device.name}>
                 {device.name}
@@ -480,32 +481,32 @@ export function SoundboardPage({
               volumeTouched.current = true;
               setVolume(Number(event.target.value));
             }}
-            aria-label="主音量"
+            aria-label={t("主音量")}
           />
           <span>{volume}%</span>
         </div>
         <div className="transport-stat">
           <span className={activeCount > 0 ? "live-dot is-active" : "live-dot"} />
-          {activeCount > 0 ? `${activeCount} 路播放中` : "空闲"}
+          {activeCount > 0 ? t("{0} 路播放中", [activeCount]) : t("空闲")}
         </div>
-        <span className="transport-count">{board.soundCount} 个音效</span>
+        <span className="transport-count">{board.soundCount} {t("个音效")}</span>
       </div>
 
-      <section className="now-playing" aria-label="当前播放">
+      <section className="now-playing" aria-label={t("当前播放")}>
         <div className="now-playing-head">
-          <span className="card-index">NOW PLAYING / 当前曲目</span>
-          <strong>{currentSound?.title ?? "未选择曲目"}</strong>
+          <span className="card-index">{t("NOW PLAYING / 当前曲目")}</span>
+          <strong>{currentSound?.title ?? t("未选择曲目")}</strong>
           <small>
             {queue.length > 0
-              ? `${currentId ? Math.max(1, queue.findIndex((sound) => sound.id === currentId) + 1) : 0} / ${queue.length} · 播放队列`
-              : "从音效播放槽位点击一个开始"}
+              ? t("{0} / {1} · 播放队列", [currentId ? Math.max(1, queue.findIndex((sound) => sound.id === currentId) + 1) : 0, queue.length])
+              : t("从音效播放槽位点击一个开始")}
           </small>
         </div>
         <div className="now-playing-controls">
           <button
             type="button"
             className="transport-button"
-            aria-label="上一首"
+            aria-label={t("上一首")}
             onClick={() => void handleAdvance(-1)}
             disabled={!desktop || queue.length === 0}
           >
@@ -514,7 +515,7 @@ export function SoundboardPage({
           <button
             type="button"
             className="transport-button is-primary"
-            aria-label={currentVoice?.paused ? "继续播放" : "暂停播放"}
+            aria-label={currentVoice?.paused ? t("继续播放") : t("暂停播放")}
             onClick={() => void handleTogglePause()}
             disabled={!desktop || !currentVoice}
           >
@@ -523,7 +524,7 @@ export function SoundboardPage({
           <button
             type="button"
             className="transport-button"
-            aria-label="下一首"
+            aria-label={t("下一首")}
             onClick={() => void handleAdvance(1)}
             disabled={!desktop || queue.length === 0}
           >
@@ -532,7 +533,7 @@ export function SoundboardPage({
           <button
             type="button"
             className="transport-button"
-            aria-label="停止当前曲目"
+            aria-label={t("停止当前曲目")}
             onClick={() => void handleStopCurrent()}
             disabled={!desktop || !currentId}
           >
@@ -544,7 +545,7 @@ export function SoundboardPage({
               checked={autoNext}
               onChange={(event) => setAutoNext(event.target.checked)}
             />
-            <span>连续播放</span>
+            <span>{t("连续播放")}</span>
           </label>
         </div>
         <div className="now-playing-seek">
@@ -557,7 +558,7 @@ export function SoundboardPage({
             value={Math.min(currentPosition, Math.max(0.1, currentDuration))}
             onChange={(event) => void handleSeek(Number(event.target.value))}
             disabled={!desktop || !currentVoice}
-            aria-label="播放进度"
+            aria-label={t("播放进度")}
           />
           <span>{formatDuration(Math.round(currentDuration * 1000))}</span>
         </div>
@@ -579,7 +580,7 @@ export function SoundboardPage({
       ) : null}
 
       <div className="soundboard-layout">
-        <section className="pad-grid" aria-label="音效播放槽位">
+        <section className="pad-grid" aria-label={t("音效播放槽位")}>
           {board.slots.map((pad, index) => (
             <PadCard
               key={pad.slot}
@@ -600,13 +601,13 @@ export function SoundboardPage({
             <div className="panel-head">
               <div>
                 <span className="card-index">OUTPUT / DEVICE</span>
-                <h2>输出设备</h2>
+                <h2>{t("输出设备")}</h2>
               </div>
               <Icon name="volume" size={18} />
             </div>
             <div className={`audio-status ${outputAvailable ? "is-available" : "is-offline"}`}>
               <span className="audio-dot" />
-              {outputAvailable ? "设备已就绪" : "设备不可用"}
+              {outputAvailable ? t("设备已就绪") : t("设备不可用")}
             </div>
             <button
               type="button"
@@ -615,20 +616,20 @@ export function SoundboardPage({
               disabled={!desktop || reconnecting}
             >
               <Icon name="refresh" size={12} />
-              {reconnecting ? "正在检测…" : "重新检测输出"}
+              {reconnecting ? t("正在检测…") : t("重新检测输出")}
             </button>
             <dl className="data-list audio-details">
               <div>
-                <dt>设备</dt>
+                <dt>{t("设备")}</dt>
                 <dd title={audio.deviceName}>{audio.deviceName}</dd>
               </div>
               <div>
-                <dt>格式</dt>
+                <dt>{t("格式")}</dt>
                 <dd>{formatRate(audio.sampleRate)} · {formatChannels(audio.channels)}</dd>
               </div>
             </dl>
             <p className="panel-note">
-              选择播放到耳机/扬声器；需要送进游戏或聊天软件时，在设置里启用语音输出并选择 CABLE Input。
+              {t("选择播放到耳机/扬声器；需要送进游戏或聊天软件时，在设置里启用语音输出并选择 CABLE Input。")}
             </p>
           </section>
 
@@ -636,36 +637,36 @@ export function SoundboardPage({
             <div className="panel-head">
               <div>
                 <span className="card-index">QUICK START</span>
-                <h2>怎么用</h2>
+                <h2>{t("怎么用")}</h2>
               </div>
               <Icon name="folder" size={18} />
             </div>
             <ol className="pad-help-list">
-              <li>点击空槽位或“导入音频”选择文件。</li>
-              <li>点击音效槽位播放；再次点击可叠加播放。</li>
-              <li>使用 <kbd>1</kbd>–<kbd>4</kbd>、<kbd>Q</kbd>–<kbd>R</kbd>、<kbd>A</kbd>–<kbd>F</kbd>、<kbd>Z</kbd>–<kbd>V</kbd> 触发。</li>
+              <li>{t("点击空槽位或“导入音频”选择文件。")}</li>
+              <li>{t("点击音效槽位播放；再次点击可叠加播放。")}</li>
+              <li>{t("使用")} <kbd>1</kbd>–<kbd>4</kbd>、<kbd>Q</kbd>–<kbd>R</kbd>、<kbd>A</kbd>–<kbd>F</kbd>、<kbd>Z</kbd>–<kbd>V</kbd> {t("触发。")}</li>
             </ol>
-            <p className="format-note">支持 WAV / MP3 / FLAC / OGG / M4A(AAC)。</p>
+            <p className="format-note">{t("支持 WAV / MP3 / FLAC / OGG / M4A(AAC)。")}</p>
           </section>
 
           <section className="panel global-keys-card">
             <div className="panel-head">
               <div>
                 <span className="card-index">GLOBAL / BACKGROUND</span>
-                <h2>全局热键</h2>
+                <h2>{t("全局热键")}</h2>
               </div>
               <Icon name="hash" size={18} />
             </div>
             <div className="global-toggle-row">
               <div>
-                <strong>Ctrl+Alt + 槽位键</strong>
-                <small>窗口最小化时也能触发</small>
+                <strong>{t("Ctrl+Alt + 槽位键")}</strong>
+                <small>{t("窗口最小化时也能触发")}</small>
               </div>
               <button
                 type="button"
                 role="switch"
                 aria-checked={globalHotkeysEnabled}
-                aria-label="启用全局热键"
+                aria-label={t("启用全局热键")}
                 className={`switch ${globalHotkeysEnabled ? "is-on" : ""}`}
                 disabled={!desktop}
                 onClick={() => onToggleGlobalHotkeys(!globalHotkeysEnabled)}
@@ -676,12 +677,12 @@ export function SoundboardPage({
             <div className="global-status" role="status" aria-live="polite">
               <span className={`live-dot ${globalHotkeyStatus.registered > 0 ? "is-active" : ""}`} />
               {!desktop
-                ? "仅桌面应用可用"
+                ? t("仅桌面应用可用")
                 : globalHotkeyStatus.loading
-                  ? "正在注册全局热键…"
+                  ? t("正在注册全局热键…")
                   : globalHotkeysEnabled
-                    ? `${globalHotkeyStatus.registered}/${globalHotkeyStatus.total} 已注册`
-                    : "已关闭"}
+                    ? t("{0}/{1} 已注册", [globalHotkeyStatus.registered, globalHotkeyStatus.total])
+                    : t("已关闭")}
             </div>
             {globalHotkeysEnabled && globalHotkeyStatus.errors.length > 0 ? (
               <div className="hotkey-errors">
@@ -689,7 +690,7 @@ export function SoundboardPage({
                   <p key={`${index}-${error}`}>{error}</p>
                 ))}
                 {globalHotkeyStatus.errors.length > 3 ? (
-                  <p>另有 {globalHotkeyStatus.errors.length - 3} 项组合被其他应用占用。</p>
+                  <p>{t("另有")} {globalHotkeyStatus.errors.length - 3} {t("项组合被其他应用占用。")}</p>
                 ) : null}
               </div>
             ) : null}
@@ -701,7 +702,7 @@ export function SoundboardPage({
       </div>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · 音效播放</span>
+        <span>{t("聆境 Auralis · 音效播放")}</span>
         <span>LOCAL FILE / NO CLOUD / NO DRIVER</span>
       </footer>
     </div>
@@ -733,11 +734,11 @@ function PadCard({ pad, hotkey, activeVoice, preparing, disabled, onPlay, onClea
           className="pad-empty-button"
           onClick={onImport}
           disabled={disabled}
-          aria-label={`导入音频到槽位 ${pad.slot + 1}`}
+          aria-label={t("导入音频到槽位 {0}", [pad.slot + 1])}
         >
           <span className="pad-plus"><Icon name="plus" size={18} /></span>
-          <span>空槽位</span>
-          <small>点击导入</small>
+          <span>{t("空槽位")}</span>
+          <small>{t("点击导入")}</small>
         </button>
       </article>
     );
@@ -759,8 +760,8 @@ function PadCard({ pad, hotkey, activeVoice, preparing, disabled, onPlay, onClea
           type="button"
           className="pad-clear"
           onClick={onClear}
-          aria-label={`清空槽位 ${pad.slot + 1}`}
-          title="清空槽位（保留音乐库记录）"
+          aria-label={t("清空槽位 {0}", [pad.slot + 1])}
+          title={t("清空槽位（保留音乐库记录）")}
         >
           <Icon name="close" size={12} />
         </button>
@@ -770,7 +771,7 @@ function PadCard({ pad, hotkey, activeVoice, preparing, disabled, onPlay, onClea
         className="pad-trigger"
         onClick={onPlay}
         disabled={sound.missing}
-        title={sound.missing ? `文件缺失：${sound.path}` : `播放 ${sound.title}`}
+        title={sound.missing ? t("文件缺失：{0}", [sound.path]) : t("播放 {0}", [sound.title])}
       >
         <span className="pad-wave" aria-hidden="true">
           {peaks.map((peak, index) => (
@@ -779,7 +780,7 @@ function PadCard({ pad, hotkey, activeVoice, preparing, disabled, onPlay, onClea
         </span>
         <span className="pad-title">{sound.title}</span>
         <span className={`pad-state ${sound.missing ? "is-missing" : ""}`}>
-          {sound.missing ? "文件缺失" : preparing ? "准备中…" : activeVoice ? "播放中" : "点击播放"}
+          {sound.missing ? t("文件缺失") : preparing ? t("准备中…") : activeVoice ? t("播放中") : t("点击播放")}
         </span>
       </button>
       {activeVoice ? (

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import type { BootstrapPayload, PageId } from "../types";
 import type { MilestonePage } from "../lib/pages";
 import { CapabilityNotice } from "../components/CapabilityNotice";
@@ -30,13 +31,13 @@ export function PlaceholderPage({ meta, data, onNavigate }: PlaceholderProps) {
         <span className="placeholder-milestone">{meta.milestone}</span>
         <div className="placeholder-content">
           <span className="card-index">MODULE / NOT YET CONNECTED</span>
-          <h2>这个模块还没有接入音频引擎。</h2>
+          <h2>{t("这个模块还没有接入音频引擎。")}</h2>
           <p>
-            M0 只交付桌面基座，不伪造可播放状态。{meta.title} 会在 {meta.milestone}
-            按垂直切片实现，并与当前主题、版本和安装机制保持一致。
+            {t("M0 只交付桌面基座，不伪造可播放状态。")}{meta.title} {t("会在")} {meta.milestone}
+            {t("按垂直切片实现，并与当前主题、版本和安装机制保持一致。")}
           </p>
           <button type="button" className="button button-primary" onClick={() => onNavigate("overview")}>
-            返回概览
+            {t("返回概览")}
             <Icon name="arrow-right" size={15} />
           </button>
         </div>
@@ -47,15 +48,15 @@ export function PlaceholderPage({ meta, data, onNavigate }: PlaceholderProps) {
           <div className="panel-head">
             <div>
               <span className="card-index">SYSTEM CAPABILITY</span>
-              <h2>系统能力检查</h2>
+              <h2>{t("系统能力检查")}</h2>
             </div>
             <Icon name={gate.available ? "check" : "alert"} size={18} />
           </div>
           <CapabilityNotice gate={gate} />
           <p className="panel-note">
             {gate.available
-              ? "当前系统满足功能要求；音频链路将在对应里程碑接入。"
-              : "入口保持可见，并给出最低版本、当前系统与替代方案；不会用灰按钮隐藏原因。"}
+              ? t("当前系统满足功能要求；音频链路将在对应里程碑接入。")
+              : t("入口保持可见，并给出最低版本、当前系统与替代方案；不会用灰按钮隐藏原因。")}
           </p>
         </section>
       ) : null}
@@ -64,7 +65,7 @@ export function PlaceholderPage({ meta, data, onNavigate }: PlaceholderProps) {
         <div className="panel-head">
           <div>
             <span className="card-index">PLANNED SCOPE</span>
-            <h2>里程碑范围</h2>
+            <h2>{t("里程碑范围")}</h2>
           </div>
           <span className="panel-meta">{meta.milestone}</span>
         </div>
@@ -79,7 +80,7 @@ export function PlaceholderPage({ meta, data, onNavigate }: PlaceholderProps) {
       </section>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · 按里程碑接入</span>
+        <span>{t("聆境 Auralis · 按里程碑接入")}</span>
         <span>NO FAKE AUDIO STATE</span>
       </footer>
     </div>

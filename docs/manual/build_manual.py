@@ -115,7 +115,7 @@ def add_header_footer(section):
     header = section.header
     p = header.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    run = p.add_run("聆境 AURALIS  /  使用手册  /  v0.48.0")
+    run = p.add_run("聆境 AURALIS  /  使用手册  /  v0.49.0")
     set_run_font(run, size=7.5, color=GRAY, mono=True)
     p.paragraph_format.space_after = Pt(0)
 
@@ -343,7 +343,7 @@ set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 p = doc.add_paragraph()
 p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = p.add_run("版本 0.48.0  ·  2026-12-16")
+run = p.add_run("版本 0.49.0  ·  2026-12-16")
 set_run_font(run, size=8.5, color=GRAY, mono=True)
 
 page_break(doc)
@@ -759,7 +759,8 @@ numbered(doc, 3, "整理：建立分区、添加标签，批量移动或打标�
 numbered(doc, 4, "预览：选中素材后点击“播放预览”，使用当前输出设备。")
 numbered(doc, 5, "分配：选择槽位 01–16，把素材分配到音效播放。")
 numbered(doc, 6, "队列：音乐库顶部“播放全部”按当前筛选结果建立队列，支持上一首/暂停/下一首/停止/连续播放，不占用 16 个槽位。")
-numbered(doc, 7, "清理：移除索引不会删除原始文件；重新定位用于文件被移动后的恢复。")
+numbered(doc, 7, "跨页面：队列在音乐库以外的页面继续播放；播放控制默认 Ctrl+Alt+F5/F6/F7/F8，可在设置中修改。")
+numbered(doc, 8, "清理：移除索引不会删除原始文件；重新定位用于文件被移动后的恢复。")
 heading(doc, "筛选与批量操作", 2)
 table(doc, ["功能", "说明"], [
     ("分区", "扁平分区，可批量移动；不是多级目录树"),
@@ -821,6 +822,7 @@ table(doc, ["区域", "做什么", "常见操作"], [
     ("Windows 兼容性", "系统版本与功能可用性", "确认 Win11 22H2 才能应用级采集"),
     ("安装与卸载", "安装包信息、卸载保留数据", "决定是否保留音乐库和设置"),
     ("启动与后台", "开机启动、最小化到托盘", "当前用户启动项；卸载自动移除"),
+    ("界面语言", "简体中文 / English", "切换后重新载入界面"),
     ("本地数据", "数据、数据库、卸载元信息路径", "备份或迁移前查看"),
     ("版本与诊断", "版本、诊断、新手指南", "导出诊断包；打开 PDF 手册"),
 ], widths=[3.4, 7.0, 6.2])
@@ -874,12 +876,14 @@ callout(doc, "统一原则", "先把链路缩到最小：一条音效、一个�
 heading(doc, "文件格式、性能与容量", 1)
 body(doc, "Auralis 以本地文件路径为基础工作。导入时解码一次生成播放缓冲和峰值；后续播放不依赖原文件仍在原路径时才可播放。")
 table(doc, ["项目", "当前值", "说明"], [
-    ("支持格式", "WAV / MP3 / FLAC / OGG / M4A(AAC)", "视频音轨与扩展格式未做"),
+    ("支持格式", "WAV / MP3 / FLAC / OGG / M4A(AAC) / MP4 / MOV / MKV / WebM", "视频只取音频轨"),
     ("音效槽位", "16 个", "全局快捷键按槽位绑定"),
     ("并发播放", "32 路混音", "同一音效可叠加触发"),
     ("长音频", "解码内存 512 MB", "48 kHz 立体声约 20–25 分钟"),
     ("应用级采集", "Windows 11 22H2+", "Win10 可用系统回环/音效播放"),
     ("素材存储", "只引用路径", "不会复制原音频到数据目录"),
+    ("标签与封面", "MP3/FLAC 内嵌标题/艺术家/专辑/封面", "封面显示在检查器"),
+    ("文件变化", "后台约 8 秒检查已入库文件", "新文件仍须手动导入"),
     ("文件指纹", "SHA-256", "用于重复项识别"),
 ], widths=[3.6, 7.2, 5.8])
 body(doc, "如果一首歌接近 20–25 分钟，建议检查采样率和声道；更长的整场录音需要后续流式解码版本。")
@@ -949,8 +953,6 @@ for item in [
     "确认 Auralis 语音输出为 CABLE Input",
     "确认目标应用麦克风为 CABLE Output",
     "确认没有打开“监听此设备”",
-    "需要后台播放时，确认全局快捷键已开启、窗口最小化而非关闭",
-    "需要应用 A→B 固化时，确认已添加并显示保存配置",
 ]:
     p = doc.add_paragraph()
     p.paragraph_format.left_indent = Cm(0.4)

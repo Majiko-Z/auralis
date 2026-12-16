@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import type { ThemeMode, ThemeName } from "../types";
 import { THEME_LABELS, THEME_MODES } from "../lib/theme";
 import { Icon } from "./Icon";
@@ -16,7 +17,7 @@ const icons: Record<ThemeMode, "monitor" | "sun" | "moon"> = {
 
 export function ThemePicker({ mode, resolved, onChange }: ThemePickerProps) {
   return (
-    <div className="theme-picker" role="radiogroup" aria-label="界面主题">
+    <div className="theme-picker" role="radiogroup" aria-label={t("界面主题")}>
       {THEME_MODES.map((item) => {
         const active = mode === item;
         const previewTheme: ThemeName = item === "system" ? resolved : item;
@@ -60,7 +61,7 @@ export function ThemePicker({ mode, resolved, onChange }: ThemePickerProps) {
 
 export function ThemeSwitch({ mode, onChange }: Omit<ThemePickerProps, "resolved">) {
   return (
-    <div className="theme-switch" role="group" aria-label="主题快速切换">
+    <div className="theme-switch" role="group" aria-label={t("主题快速切换")}>
       {THEME_MODES.map((item) => (
         <button
           key={item}

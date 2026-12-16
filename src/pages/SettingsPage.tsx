@@ -1,3 +1,4 @@
+import { getLanguage, setLanguage, t, type Language } from "../lib/i18n";
 import { useEffect, useState } from "react";
 import type { AudioDevicesView, AudioInfo, BootstrapPayload, ThemeMode, ThemeName, VoiceStatus } from "../types";
 import type { GlobalHotkeyStatus } from "../hooks/useGlobalHotkeys";
@@ -62,6 +63,7 @@ export function SettingsPage({
   onTransportHotkeyBindingsChange,
 }: SettingsProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [language, setLanguageState] = useState<Language>(getLanguage());
   const [keepData, setKeepData] = useState(data.uninstallKeepData);
   const [savingKeepData, setSavingKeepData] = useState(false);
   const [autostart, setAutostartValue] = useState(data.autostart);
@@ -141,7 +143,7 @@ export function SettingsPage({
       if (HOTKEY_MODIFIERS.has(event.key)) return;
       const accelerator = acceleratorFromKeyEvent(event);
       if (!accelerator) {
-        setHotkeyError("请按 Ctrl/Alt/Meta 或 F1–F12；可再加 Shift。");
+        setHotkeyError(t("请按 Ctrl/Alt/Meta 或 F1–F12；可再加 Shift。"));
         return;
       }
       const next = hotkeyBindings.map((binding, index) =>
@@ -167,7 +169,7 @@ export function SettingsPage({
       if (HOTKEY_MODIFIERS.has(event.key)) return;
       const accelerator = acceleratorFromKeyEvent(event);
       if (!accelerator) {
-        setHotkeyError("请按 Ctrl/Alt/Meta 或 F1–F12；可再加 Shift。");
+        setHotkeyError(t("请按 Ctrl/Alt/Meta 或 F1–F12；可再加 Shift。"));
         return;
       }
       const next = transportHotkeyBindings.map((binding, index) =>
@@ -181,6 +183,13 @@ export function SettingsPage({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onTransportHotkeyBindingsChange, recordingTransport, transportHotkeyBindings]);
 
+  function changeLanguage(next: Language) {
+    if (next === language) return;
+    setLanguage(next);
+    setLanguageState(next);
+    window.location.reload();
+  }
+
   async function changeOutput(name: string) {
     setSelectedOutput(name);
     setSavingDevice(true);
@@ -188,7 +197,7 @@ export function SettingsPage({
     try {
       const info = await setOutputDevice(name || null);
       setAudioInfo(info);
-      if (!info.available) setDeviceError(info.error ?? "输出设备不可用");
+      if (!info.available) setDeviceError(info.error ?? t("输出设备不可用"));
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -213,7 +222,7 @@ export function SettingsPage({
       setSystemVolume(status.systemVolume);
       setSystemDelay(status.systemDelayMs);
       if (enabled && !status.audio.available) {
-        setDeviceError(status.audio.error ?? "语音输出不可用");
+        setDeviceError(status.audio.error ?? t("语音输出不可用"));
       }
     } catch (reason) {
       setDeviceError(reason instanceof Error ? reason.message : String(reason));
@@ -400,8 +409,8 @@ export function SettingsPage({
       <header className="page-header">
         <div className="page-header-copy">
           <span className="eyebrow">SETTINGS / LOCAL CONTROL</span>
-          <h1>设置</h1>
-          <p>主题、音频设备、兼容性、数据位置与版本信息集中在这里。</p>
+          <h1>{t("设置")}</h1>
+          <p>{t("主题、音频设备、兼容性、数据位置与版本信息集中在这里。")}</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">v{data.appVersion}</span>
@@ -416,8 +425,8 @@ export function SettingsPage({
         <div className="notice-banner" role="status">
           <Icon name="alert" size={16} />
           <div>
-            <strong>设置存储需要处理</strong>
-            <p>{data.storageError} 主题仍会在当前会话与浏览器存储中生效。</p>
+            <strong>{t("设置存储需要处理")}</strong>
+            <p>{data.storageError} {t("主题仍会在当前会话与浏览器存储中生效。")}</p>
           </div>
         </div>
       ) : null}
@@ -426,64 +435,84 @@ export function SettingsPage({
         <div className="panel-head">
           <div>
             <span className="card-index">01 / APPEARANCE</span>
-            <h2>界面主题</h2>
+            <h2>{t("界面主题")}</h2>
           </div>
           <span className="panel-meta">INSTANT / PERSISTENT</span>
         </div>
         <p className="panel-copy">
-          选择白底黑字或黑底白字，或跟随 Windows 系统外观。桌面端会写入本地 SQLite 设置；
-          主题切换不重启应用。
+          {t("选择白底黑字或黑底白字，或跟随 Windows 系统外观。桌面端会写入本地 SQLite 设置； 主题切换不重启应用。")}
         </p>
         <ThemePicker mode={themeMode} resolved={resolvedTheme} onChange={onThemeChange} />
         {themeError ? <p className="inline-error">{themeError}</p> : null}
+        <div className="language-picker" role="group" aria-label={t("界面语言")}>
+          <span className="tiny-label">{t("界面语言")}</span>
+          <div className="filter-chips">
+            <button
+              type="button"
+              className={language === "zh-CN" ? "is-active" : ""}
+              aria-pressed={language === "zh-CN"}
+              onClick={() => changeLanguage("zh-CN")}
+            >
+              {t("简体中文")}
+            </button>
+            <button
+              type="button"
+              className={language === "en" ? "is-active" : ""}
+              aria-pressed={language === "en"}
+              onClick={() => changeLanguage("en")}
+            >
+              English
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="panel settings-section settings-audio">
         <div className="panel-head">
           <div>
             <span className="card-index">02 / AUDIO DEVICES</span>
-            <h2>音频设备</h2>
+            <h2>{t("音频设备")}</h2>
           </div>
           <Icon name="volume" size={18} />
         </div>
         <p className="panel-copy">
-          主输出可跟随 Windows 默认设备，或固定到某个扬声器/虚拟音频线。设备变化时音频线程会重建。
+          {t("主输出可跟随 Windows 默认设备，或固定到某个扬声器/虚拟音频线。设备变化时音频线程会重建。")}
         </p>
         <div className="audio-device-grid">
           <label className="device-field">
-            <span>主输出</span>
+            <span>{t("主输出")}</span>
             <select
               value={selectedOutput}
               onChange={(event) => void changeOutput(event.target.value)}
               disabled={browser || savingDevice}
-              aria-label="主输出设备"
+              aria-label={t("主输出设备")}
             >
-              <option value="">跟随系统默认</option>
+              <option value="">{t("跟随系统默认")}</option>
               {devices.outputs.map((device) => (
                 <option key={device.name} value={device.name}>
                   {device.name}
-                  {device.isVirtual ? " · 虚拟" : ""}
-                  {device.isDefault ? " · 默认" : ""}
+                  {device.isVirtual ? t(" · 虚拟") : ""}
+                  {device.isDefault ? t(" · 默认") : ""}
                 </option>
               ))}
             </select>
             <small>
-              当前：{audioInfo.available ? audioInfo.deviceName : "不可用"}
+              {t("当前：")}{audioInfo.available ? audioInfo.deviceName : t("不可用")}
               {audioInfo.available ? ` · ${audioInfo.sampleRate / 1000} kHz` : ""}
             </small>
           </label>
           <div className="device-field">
-            <span>输入设备</span>
+            <span>{t("输入设备")}</span>
             <div className="device-chip-list">
               {devicesLoading ? (
-                <small>正在枚举设备…</small>
+                <small>{t("正在枚举设备…")}</small>
               ) : devices.inputs.length === 0 ? (
-                <small>{browser ? "浏览器预览不枚举设备" : "未检测到输入设备"}</small>
+                <small>{browser ? t("浏览器预览不枚举设备") : t("未检测到输入设备")}</small>
               ) : (
                 devices.inputs.map((device) => (
                   <span key={device.name} className={`device-chip ${device.isVirtual ? "is-virtual" : ""}`}>
                     {device.name}
-                    {device.isVirtual ? " · 虚拟" : ""}
+                    {device.isVirtual ? t(" · 虚拟") : ""}
                   </span>
                 ))
               )}
@@ -494,14 +523,14 @@ export function SettingsPage({
           <div className="voice-output-head">
             <div>
               <span className="tiny-label">SECOND OUTPUT / ROUTING</span>
-              <strong>语音输出</strong>
-              <small>同一混音并行送到第二个设备；独立音量，不修改主输出。</small>
+              <strong>{t("语音输出")}</strong>
+              <small>{t("同一混音并行送到第二个设备；独立音量，不修改主输出。")}</small>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={voice.enabled}
-              aria-label="启用语音输出"
+              aria-label={t("启用语音输出")}
               className={`switch ${voice.enabled ? "is-on" : ""}`}
               disabled={browser || savingVoice}
               onClick={() => void changeVoice(!voice.enabled)}
@@ -511,7 +540,7 @@ export function SettingsPage({
           </div>
           <div className="voice-output-controls">
             <label>
-              <span>语音设备</span>
+              <span>{t("语音设备")}</span>
               <select
                 value={voiceDevice}
                 onChange={(event) => {
@@ -520,17 +549,17 @@ export function SettingsPage({
                 }}
                 disabled={browser || savingVoice}
               >
-                <option value="">跟随系统默认</option>
+                <option value="">{t("跟随系统默认")}</option>
                 {devices.outputs.map((device) => (
                   <option key={device.name} value={device.name}>
                     {device.name}
-                    {device.isVirtual ? " · 虚拟" : ""}
+                    {device.isVirtual ? t(" · 虚拟") : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              <span>语音音量 {Math.round(voiceVolume * 100)}%</span>
+              <span>{t("语音音量")} {Math.round(voiceVolume * 100)}%</span>
               <input
                 type="range"
                 min="0"
@@ -544,7 +573,7 @@ export function SettingsPage({
               />
             </label>
             <label>
-              <span>延迟补偿 {Math.round(voiceDelay)} ms</span>
+              <span>{t("延迟补偿")} {Math.round(voiceDelay)} ms</span>
               <input
                 type="range"
                 min="0"
@@ -561,14 +590,14 @@ export function SettingsPage({
           <div className="voice-route-row">
             <div>
               <span className="tiny-label">SOURCE ROUTE</span>
-              <strong>音效播放 → 语音输出</strong>
-              <small>关闭时音效仍从主输出播放，只是不再发送到语音设备。</small>
+              <strong>{t("音效播放 → 语音输出")}</strong>
+              <small>{t("关闭时音效仍从主输出播放，只是不再发送到语音设备。")}</small>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={voice.soundboardSend}
-              aria-label="音效播放发送到语音输出"
+              aria-label={t("音效播放发送到语音输出")}
               className={`switch ${voice.soundboardSend ? "is-on" : ""}`}
               disabled={browser || savingVoice}
               onClick={() => void changeSoundboardSend(!voice.soundboardSend)}
@@ -579,16 +608,16 @@ export function SettingsPage({
           <div className="voice-route-row">
             <div>
               <span className="tiny-label">SYSTEM SOURCE</span>
-              <strong>系统声音 → 语音输出</strong>
+              <strong>{t("系统声音 → 语音输出")}</strong>
               <small>
-                从默认输出设备回环采集系统混音，送到语音设备；需要固定语音设备，不能跟随系统默认。
+                {t("从默认输出设备回环采集系统混音，送到语音设备；需要固定语音设备，不能跟随系统默认。")}
               </small>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={voice.systemRoute}
-              aria-label="系统声音发送到语音输出"
+              aria-label={t("系统声音发送到语音输出")}
               className={`switch ${voice.systemRoute ? "is-on" : ""}`}
               disabled={browser || savingVoice || !voice.enabled || !voice.device}
               onClick={() => void changeSystemRoute(!voice.systemRoute)}
@@ -597,7 +626,7 @@ export function SettingsPage({
             </button>
           </div>
           <label className="voice-system-gain">
-            <span>系统声音音量 {Math.round(systemVolume * 100)}%</span>
+            <span>{t("系统声音音量")} {Math.round(systemVolume * 100)}%</span>
             <input
               type="range"
               min="0"
@@ -613,7 +642,7 @@ export function SettingsPage({
               type="button"
               role="switch"
               aria-checked={voice.systemMuted}
-              aria-label="静音系统声音"
+              aria-label={t("静音系统声音")}
               className={`switch ${voice.systemMuted ? "" : "is-on"}`}
               disabled={browser || savingVoice || !voice.enabled}
               onClick={() => void changeSystemMute(!voice.systemMuted)}
@@ -622,7 +651,7 @@ export function SettingsPage({
             </button>
           </label>
           <label className="voice-system-gain">
-            <span>系统声音延迟 {Math.round(systemDelay)} ms</span>
+            <span>{t("系统声音延迟")} {Math.round(systemDelay)} ms</span>
             <input
               type="range"
               min="0"
@@ -637,15 +666,15 @@ export function SettingsPage({
           </label>
           <p className="panel-note">
             {voice.systemRoute
-              ? "系统声音正在送入语音输出；回环采集已自动启动。"
-              : "系统声音路由关闭时，回环采集只做电平监测。"}
+              ? t("系统声音正在送入语音输出；回环采集已自动启动。")
+              : t("系统声音路由关闭时，回环采集只做电平监测。")}
           </p>
           <p className="panel-note">
             {voice.enabled
               ? voice.audio.available
-                ? `已启用：${voice.audio.deviceName} · ${voice.audio.sampleRate / 1000} kHz`
-                : `语音输出不可用：${voice.audio.error ?? "未知错误"}`
-              : "未启用。启用后同一音效会同时送到主输出与语音输出。"}
+                ? t("已启用：{0} · {1} kHz", [voice.audio.deviceName, voice.audio.sampleRate / 1000])
+                : t("语音输出不可用：{0}", [voice.audio.error ?? "未知错误"])
+              : t("未启用。启用后同一音效会同时送到主输出与语音输出。")}
           </p>
         </div>
         <div className={`virtual-cable-status ${virtualMicReady ? "is-found" : virtualInputs.length + virtualOutputs.length > 0 ? "is-found" : ""}`}>
@@ -653,23 +682,23 @@ export function SettingsPage({
           <div>
             <strong>
               {devicesLoading
-                ? "正在检测虚拟音频线…"
+                ? t("正在检测虚拟音频线…")
                 : virtualMicReady
-                  ? "虚拟麦克风链路已就绪"
+                  ? t("虚拟麦克风链路已就绪")
                   : virtualInputs.length + virtualOutputs.length > 0
-                    ? `检测到 ${virtualInputs.length + virtualOutputs.length} 个虚拟音频设备`
-                    : "未检测到虚拟音频线"}
+                    ? t("检测到 {0} 个虚拟音频设备", [virtualInputs.length + virtualOutputs.length])
+                    : t("未检测到虚拟音频线")}
             </strong>
             <span>
               {devicesLoading
-                ? "枚举 Windows 输出与输入设备。"
+                ? t("枚举 Windows 输出与输入设备。")
                 : virtualMicReady
-                  ? `在 Discord/游戏/会议中选择“${virtualInput?.name}”作为麦克风；语音输出正在送往“${voice.device}”。`
+                  ? t("在 Discord/游戏/会议中选择“{0}”作为麦克风；语音输出正在送往“{1}”。", [virtualInput?.name, voice.device])
                   : virtualOutput && virtualInput
-                    ? `把语音输出设为“${virtualOutput.name}”，再到应用里选择“${virtualInput.name}”作为麦克风。`
+                    ? t("把语音输出设为“{0}”，再到应用里选择“{1}”作为麦克风。", [virtualOutput.name, virtualInput.name])
                     : hasVbCable
-                      ? "检测到 VB-CABLE，但语音链路还未就绪。请把语音输出设为 CABLE Input，并在目标应用选择 CABLE Output。"
-                      : "安装官方 VB-CABLE 后，Auralis 的语音输出就能作为目标应用的麦克风输入。"}
+                      ? t("检测到 VB-CABLE，但语音链路还未就绪。请把语音输出设为 CABLE Input，并在目标应用选择 CABLE Output。")
+                      : t("安装官方 VB-CABLE 后，Auralis 的语音输出就能作为目标应用的麦克风输入。")}
             </span>
             <div className="vb-cable-actions">
               {!hasVbCable ? (
@@ -680,11 +709,11 @@ export function SettingsPage({
                   disabled={browser || installingVbCable}
                 >
                   <Icon name="download" size={13} />
-                  {installingVbCable ? "正在启动安装…" : "安装 VB-CABLE"}
+                  {installingVbCable ? t("正在启动安装…") : t("安装 VB-CABLE")}
                 </button>
               ) : (
                 <span className="vb-cable-installed">
-                  <Icon name="check" size={12} /> 已安装
+                  <Icon name="check" size={12} /> {t("已安装")}
                 </span>
               )}
               <button
@@ -693,11 +722,11 @@ export function SettingsPage({
                 onClick={() => void openVbCablePage().catch((reason) => setDeviceError(reason instanceof Error ? reason.message : String(reason)))}
                 disabled={browser}
               >
-                官方页面 / 捐赠
+                {t("官方页面 / 捐赠")}
               </button>
             </div>
             <span className="vb-cable-attribution">
-              VB-CABLE by VB-Audio · Donationware · vb-cable.com · 安装需要管理员权限并重启
+              {t("VB-CABLE by VB-Audio · Donationware · vb-cable.com · 安装需要管理员权限并重启")}
             </span>
             {vbCableNotice ? (
               <span className="vb-cable-notice" role="status">{vbCableNotice}</span>
@@ -711,7 +740,7 @@ export function SettingsPage({
         <div className="panel-head">
           <div>
             <span className="card-index">02.5 / GLOBAL HOTKEYS</span>
-            <h2>全局快捷键</h2>
+            <h2>{t("全局快捷键")}</h2>
           </div>
           <div className="hotkey-head-actions">
             <button
@@ -723,13 +752,13 @@ export function SettingsPage({
               }}
               disabled={browser}
             >
-              恢复默认
+              {t("恢复默认")}
             </button>
             <button
               type="button"
               role="switch"
               aria-checked={globalHotkeysEnabled}
-              aria-label="启用全局快捷键"
+              aria-label={t("启用全局快捷键")}
               className={`switch ${globalHotkeysEnabled ? "is-on" : ""}`}
               onClick={() => onToggleGlobalHotkeys(!globalHotkeysEnabled)}
               disabled={browser}
@@ -739,7 +768,7 @@ export function SettingsPage({
           </div>
         </div>
         <p className="panel-note">
-          给每个音效槽位和音乐库播放队列设置全局快捷键。窗口最小化或失去焦点后仍可触发；关闭窗口/Alt+F4 会退出程序。
+          {t("给每个音效槽位和音乐库播放队列设置全局快捷键。窗口最小化或失去焦点后仍可触发；关闭窗口/Alt+F4 会退出程序。")}
         </p>
         <div className="hotkey-grid">
           {data.soundboard.slots.map((pad, index) => {
@@ -748,11 +777,11 @@ export function SettingsPage({
             return (
               <div className={`hotkey-row ${recording ? "is-recording" : ""}`} key={pad.slot}>
                 <span className="hotkey-index">{String(index + 1).padStart(2, "0")}</span>
-                <span className="hotkey-title" title={pad.sound?.title ?? "空槽位"}>
-                  {pad.sound?.title ?? "空槽位"}
+                <span className="hotkey-title" title={pad.sound?.title ?? t("空槽位")}>
+                  {pad.sound?.title ?? t("空槽位")}
                 </span>
                 <code className="hotkey-value">
-                  {recording ? "按下组合键…" : binding ? shortcutLabel(binding) : "未设置"}
+                  {recording ? t("按下组合键…") : binding ? shortcutLabel(binding) : t("未设置")}
                 </code>
                 <button
                   type="button"
@@ -763,13 +792,13 @@ export function SettingsPage({
                   }}
                   disabled={browser}
                 >
-                  {recording ? "取消" : "录制"}
+                  {recording ? t("取消") : t("录制")}
                 </button>
                 <button
                   type="button"
                   className="hotkey-clear"
-                  aria-label={`清除槽位 ${index + 1} 的全局快捷键`}
-                  title="清除快捷键"
+                  aria-label={t("清除槽位 {0} 的全局快捷键", [index + 1])}
+                  title={t("清除快捷键")}
                   onClick={() => {
                     setHotkeyError(null);
                     void onHotkeyBindingsChange(
@@ -790,9 +819,9 @@ export function SettingsPage({
             return (
               <div className={`hotkey-row ${recording ? "is-recording" : ""}`} key={`transport-${index}`}>
                 <span className="hotkey-index">♪</span>
-                <span className="hotkey-title">{TRANSPORT_ACTION_LABELS[index] ?? `播放控制 ${index + 1}`}</span>
+                <span className="hotkey-title">{TRANSPORT_ACTION_LABELS[index] ?? t("播放控制 {0}", [index + 1])}</span>
                 <code className="hotkey-value">
-                  {recording ? "按下组合键…" : binding ? shortcutLabel(binding) : "未设置"}
+                  {recording ? t("按下组合键…") : binding ? shortcutLabel(binding) : t("未设置")}
                 </code>
                 <button
                   type="button"
@@ -803,13 +832,13 @@ export function SettingsPage({
                   }}
                   disabled={browser}
                 >
-                  {recording ? "取消" : "录制"}
+                  {recording ? t("取消") : t("录制")}
                 </button>
                 <button
                   type="button"
                   className="hotkey-clear"
-                  aria-label={`清除${TRANSPORT_ACTION_LABELS[index] ?? "播放控制"}快捷键`}
-                  title="清除快捷键"
+                  aria-label={t("清除{0}快捷键", [TRANSPORT_ACTION_LABELS[index] ?? "播放控制"])}
+                  title={t("清除快捷键")}
                   onClick={() => {
                     setHotkeyError(null);
                     void onTransportHotkeyBindingsChange(
@@ -826,16 +855,16 @@ export function SettingsPage({
             );
           })}
         </div>
-        <p className="panel-note">播放控制快捷键作用于音乐库“播放全部”的全局队列，可在任意页面使用。</p>
+        <p className="panel-note">{t("播放控制快捷键作用于音乐库“播放全部”的全局队列，可在任意页面使用。")}</p>
         <div className="hotkey-status" role="status" aria-live="polite">
           <span className={`live-dot ${hotkeyStatus.registered > 0 ? "is-active" : ""}`} />
           {browser
-            ? "浏览器预览不注册全局快捷键"
+            ? t("浏览器预览不注册全局快捷键")
             : !globalHotkeysEnabled
-              ? "全局快捷键已关闭"
+              ? t("全局快捷键已关闭")
               : hotkeyStatus.loading
-                ? "正在注册快捷键…"
-                : `已注册 ${hotkeyStatus.registered}/${hotkeyStatus.total}`}
+                ? t("正在注册快捷键…")
+                : t("已注册 {0}/{1}", [hotkeyStatus.registered, hotkeyStatus.total])}
         </div>
         {hotkeyError ? <p className="inline-error">{hotkeyError}</p> : null}
         {hotkeySettingError ? <p className="inline-error">{hotkeySettingError}</p> : null}
@@ -845,7 +874,7 @@ export function SettingsPage({
               <p key={`${index}-${error}`}>{error}</p>
             ))}
             {hotkeyStatus.errors.length > 4 ? (
-              <p>另有 {hotkeyStatus.errors.length - 4} 项注册失败。</p>
+              <p>{t("另有")} {hotkeyStatus.errors.length - 4} {t("项注册失败。")}</p>
             ) : null}
           </div>
         ) : null}
@@ -856,7 +885,7 @@ export function SettingsPage({
           <div className="panel-head">
             <div>
               <span className="card-index">03 / COMPATIBILITY</span>
-              <h2>Windows 兼容性</h2>
+              <h2>{t("Windows 兼容性")}</h2>
             </div>
             <Icon name="shield" size={18} />
           </div>
@@ -865,13 +894,13 @@ export function SettingsPage({
             <strong>{data.os.label}</strong>
             <span className="settings-os-note">
               {browser
-                ? "浏览器预览不执行系统兼容性判断"
+                ? t("浏览器预览不执行系统兼容性判断")
                 : data.os.supported
-                  ? "核心功能在支持范围内"
-                  : "低于当前版本的最低支持要求"}
+                  ? t("核心功能在支持范围内")
+                  : t("低于当前版本的最低支持要求")}
             </span>
             <span className="settings-os-note">
-              音频输出：{audioInfo.available ? audioInfo.deviceName : "当前不可用"}
+              {t("音频输出：")}{audioInfo.available ? audioInfo.deviceName : t("当前不可用")}
             </span>
           </div>
           <div className="settings-capabilities">
@@ -885,35 +914,35 @@ export function SettingsPage({
           <div className="panel-head">
             <div>
               <span className="card-index">04 / INSTALL</span>
-              <h2>安装与卸载</h2>
+              <h2>{t("安装与卸载")}</h2>
             </div>
             <Icon name="download" size={18} />
           </div>
           <dl className="settings-list">
             <div>
-              <dt>安装包格式</dt>
+              <dt>{t("安装包格式")}</dt>
               <dd>MSI · NSIS</dd>
             </div>
             <div>
-              <dt>安装模式</dt>
-              <dd>NSIS / MSI 当前用户 · 不安装驱动或服务</dd>
+              <dt>{t("安装模式")}</dt>
+              <dd>{t("NSIS / MSI 当前用户 · 不安装驱动或服务")}</dd>
             </div>
             <div>
-              <dt>卸载行为</dt>
+              <dt>{t("卸载行为")}</dt>
               <dd>
                 {keepData
-                  ? "保留音乐库、分区、标签与设置；清理缓存/日志"
-                  : "删除应用数据；仅保留一个 uninstall-meta.json"}
+                  ? t("保留音乐库、分区、标签与设置；清理缓存/日志")
+                  : t("删除应用数据；仅保留一个 uninstall-meta.json")}
               </dd>
             </div>
             <div>
-              <dt>卸载时保留数据</dt>
+              <dt>{t("卸载时保留数据")}</dt>
               <dd>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={keepData}
-                  aria-label="卸载时保留音乐库与设置"
+                  aria-label={t("卸载时保留音乐库与设置")}
                   className={`switch ${keepData ? "is-on" : ""}`}
                   disabled={browser || savingKeepData}
                   onClick={() => void changeKeepData(!keepData)}
@@ -921,41 +950,41 @@ export function SettingsPage({
                   <span />
                 </button>
                 <span className="settings-os-note">
-                  {browser ? "浏览器预览不写入卸载偏好" : "默认关闭；开启后重装可继承音乐库与设置"}
+                  {browser ? t("浏览器预览不写入卸载偏好") : t("默认关闭；开启后重装可继承音乐库与设置")}
                 </span>
               </dd>
             </div>
             <div>
-              <dt>重复安装</dt>
-              <dd>同一用户安装目录与卸载项，不叠加系统级服务</dd>
+              <dt>{t("重复安装")}</dt>
+              <dd>{t("同一用户安装目录与卸载项，不叠加系统级服务")}</dd>
             </div>
             <div>
-              <dt>首次安装</dt>
-              <dd>{browser ? "浏览器预览不写入安装元信息" : formatUnixDate(data.installMeta.firstInstalledAtUnix)}</dd>
+              <dt>{t("首次安装")}</dt>
+              <dd>{browser ? t("浏览器预览不写入安装元信息") : formatUnixDate(data.installMeta.firstInstalledAtUnix)}</dd>
             </div>
           </dl>
           <p className="panel-note">
-            卸载清理由安装器在移除程序文件前调用本应用的
-            <code>--uninstall-cleanup</code>命令完成。用户媒体文件不会被删除或移动。
+            {t("卸载清理由安装器在移除程序文件前调用本应用的")}
+            <code>--uninstall-cleanup</code>{t("命令完成。用户媒体文件不会被删除或移动。")}
           </p>
         </section>
         <section className="panel">
           <div className="panel-head">
             <div>
               <span className="card-index">04.5 / STARTUP</span>
-              <h2>启动与后台</h2>
+              <h2>{t("启动与后台")}</h2>
             </div>
             <Icon name="refresh" size={18} />
           </div>
           <dl className="settings-list">
             <div>
-              <dt>开机启动</dt>
+              <dt>{t("开机启动")}</dt>
               <dd>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={autostart}
-                  aria-label="开机启动并最小化到托盘"
+                  aria-label={t("开机启动并最小化到托盘")}
                   className={`switch ${autostart ? "is-on" : ""}`}
                   disabled={browser || savingAutostart}
                   onClick={() => void changeAutostart(!autostart)}
@@ -964,19 +993,19 @@ export function SettingsPage({
                 </button>
                 <span className="settings-os-note">
                   {browser
-                    ? "浏览器预览不写入 Windows 启动项"
-                    : "登录 Windows 后自动启动，并隐藏到托盘；关闭窗口仍会退出"}
+                    ? t("浏览器预览不写入 Windows 启动项")
+                    : t("登录 Windows 后自动启动，并隐藏到托盘；关闭窗口仍会退出")}
                 </span>
               </dd>
             </div>
             <div>
-              <dt>后台播放</dt>
-              <dd>最小化窗口后音频继续，全局快捷键继续生效；托盘图标可恢复主窗口。</dd>
+              <dt>{t("后台播放")}</dt>
+              <dd>{t("最小化窗口后音频继续，全局快捷键继续生效；托盘图标可恢复主窗口。")}</dd>
             </div>
           </dl>
           <p className="panel-note">
-            开机启动使用当前用户的 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>
-            项，不需要管理员权限。升级/移动程序路径后，重新打开此开关即可修正启动路径。
+            {t("开机启动使用当前用户的")} <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code>
+            {t("项，不需要管理员权限。升级/移动程序路径后，重新打开此开关即可修正启动路径。")}
           </p>
         </section>
       </div>
@@ -985,7 +1014,7 @@ export function SettingsPage({
         <div className="panel-head">
           <div>
             <span className="card-index">05 / DATA</span>
-            <h2>本地数据</h2>
+            <h2>{t("本地数据")}</h2>
           </div>
           <span className="panel-meta">NO CLOUD</span>
         </div>
@@ -1008,7 +1037,7 @@ export function SettingsPage({
           </div>
         </div>
         <p className="panel-note">
-          原始音视频文件只以路径引用，Auralis 不会把它们复制到应用数据目录。卸载后不会留下媒体副本或缓存。
+          {t("原始音视频文件只以路径引用，Auralis 不会把它们复制到应用数据目录。卸载后不会留下媒体副本或缓存。")}
         </p>
       </section>
 
@@ -1016,7 +1045,7 @@ export function SettingsPage({
         <div className="panel-head">
           <div>
             <span className="card-index">05 / VERSION</span>
-            <h2>版本与诊断</h2>
+            <h2>{t("版本与诊断")}</h2>
           </div>
           <span className="version-orbit">v{data.appVersion}</span>
         </div>
@@ -1041,7 +1070,7 @@ export function SettingsPage({
         <div className="version-actions">
           <button type="button" className="button button-primary" onClick={copyDiagnostics}>
             <Icon name="copy" size={15} />
-            {copyState === "copied" ? "已复制" : "复制诊断信息"}
+            {copyState === "copied" ? t("已复制") : t("复制诊断信息")}
           </button>
           <button
             type="button"
@@ -1050,7 +1079,7 @@ export function SettingsPage({
             disabled={browser}
           >
             <Icon name="info" size={15} />
-            打开新手指南
+            {t("打开新手指南")}
           </button>
           <button
             type="button"
@@ -1059,7 +1088,7 @@ export function SettingsPage({
             disabled={browser || exportingDiagnostics}
           >
             <Icon name="download" size={15} />
-            {exportingDiagnostics ? "导出中…" : "导出诊断包"}
+            {exportingDiagnostics ? t("导出中…") : t("导出诊断包")}
           </button>
           <button
             type="button"
@@ -1068,20 +1097,20 @@ export function SettingsPage({
             disabled={browser}
           >
             <Icon name="info" size={14} />
-            重看首启引导
+            {t("重看首启引导")}
           </button>
           <span className="copy-status" role="status" aria-live="polite">
             {copyState === "failed"
-              ? "复制失败，请检查系统剪贴板权限。"
+              ? t("复制失败，请检查系统剪贴板权限。")
               : copyState === "copied"
-                ? "诊断信息已复制，不含音频内容。"
-                : "包含版本、系统、能力与路径，不含音频内容。"}
+                ? t("诊断信息已复制，不含音频内容。")
+                : t("包含版本、系统、能力与路径，不含音频内容。")}
           </span>
         </div>
       </section>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · 本地优先</span>
+        <span>{t("聆境 Auralis · 本地优先")}</span>
         <span>SEMVER {data.appVersion} / SCHEMA {data.schemaVersion ?? "—"} / WINDOWS 10–11</span>
       </footer>
     </div>

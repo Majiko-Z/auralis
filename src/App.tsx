@@ -1,3 +1,4 @@
+import { t } from "./lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { BootstrapPayload, PageId } from "./types";
@@ -66,12 +67,12 @@ export default function App() {
         <div className="boot-card">
           <img src="/auralis-mark.svg" width={76} height={76} alt="" className="boot-mark" />
           <span className="eyebrow">BOOTSTRAP ERROR</span>
-          <h1>无法载入桌面基座</h1>
-          <p>应用未能读取本地启动信息。数据不会被删除；可以先重试，或检查安装是否完整。</p>
+          <h1>{t("无法载入桌面基座")}</h1>
+          <p>{t("应用未能读取本地启动信息。数据不会被删除；可以先重试，或检查安装是否完整。")}</p>
           <pre>{state.message}</pre>
           <button type="button" className="button button-primary" onClick={() => void load()}>
             <Icon name="refresh" size={15} />
-            重新载入
+            {t("重新载入")}
           </button>
         </div>
       </main>
@@ -163,14 +164,14 @@ function Workspace({ data }: { data: BootstrapPayload }) {
   );
 
   useEffect(() => {
-    const title = page === "settings" ? "设置" : pageMeta(page)?.title ?? "概览";
-    document.title = `${title} · 聆境 Auralis`;
-    setAnnouncement(`${title}页面已打开`);
+    const title = page === "settings" ? t("设置") : pageMeta(page)?.title ?? t("概览");
+    document.title = t("{0} · 聆境 Auralis", [title]);
+    setAnnouncement(t("{0}页面已打开", [title]));
     scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
   }, [page]);
 
   useEffect(() => {
-    if (paletteOpen) setAnnouncement("全局搜索已打开，输入素材、分区或页面名称");
+    if (paletteOpen) setAnnouncement(t("全局搜索已打开，输入素材、分区或页面名称"));
   }, [paletteOpen]);
 
   useEffect(() => {
@@ -200,7 +201,7 @@ function Workspace({ data }: { data: BootstrapPayload }) {
     <AnnouncerProvider announce={setAnnouncement}>
       <div className="app-shell">
       <a className="skip-link" href="#main-content">
-        跳到主要内容
+        {t("跳到主要内容")}
       </a>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}
@@ -289,9 +290,9 @@ function LoadingScreen() {
       <div className="boot-card boot-loading">
         <img src="/auralis-mark.svg" width={72} height={72} alt="" className="boot-mark" />
         <span className="eyebrow">AURALIS / LOCAL WORKSPACE</span>
-        <h1>正在准备本地基座</h1>
-        <p>读取系统能力、安装信息与本地设置。</p>
-        <span className="boot-progress" aria-label="正在载入" />
+        <h1>{t("正在准备本地基座")}</h1>
+        <p>{t("读取系统能力、安装信息与本地设置。")}</p>
+        <span className="boot-progress" aria-label={t("正在载入")} />
       </div>
     </main>
   );

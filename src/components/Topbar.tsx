@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import type { BootstrapPayload, PageId, ThemeMode } from "../types";
 import { pageMeta } from "../lib/pages";
 import { Icon } from "./Icon";
@@ -13,7 +14,7 @@ interface TopbarProps {
 
 export function Topbar({ page, data, themeMode, onThemeChange }: TopbarProps) {
   const meta = pageMeta(page);
-  const title = page === "settings" ? "设置" : meta?.title ?? "概览";
+  const title = page === "settings" ? t("设置") : meta?.title ?? t("概览");
 
   return (
     <header className="topbar">
@@ -31,8 +32,8 @@ export function Topbar({ page, data, themeMode, onThemeChange }: TopbarProps) {
           <button
             type="button"
             className="icon-button topbar-guide"
-            aria-label="打开新手使用指南"
-            title="打开新手使用指南"
+            aria-label={t("打开新手使用指南")}
+            title={t("打开新手使用指南")}
             onClick={() => void openUserGuide().catch(() => undefined)}
           >
             <Icon name="info" size={14} />

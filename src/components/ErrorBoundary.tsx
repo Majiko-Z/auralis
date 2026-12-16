@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface Props {
@@ -25,11 +26,11 @@ export class ErrorBoundary extends Component<Props, State> {
         <main className="fatal-screen">
           <div className="fatal-card">
             <span className="eyebrow">UI ERROR</span>
-            <h1>界面遇到问题</h1>
-            <p>界面渲染失败，但本地数据不会被删除。请重新打开应用；若持续出现，请复制诊断信息。</p>
+            <h1>{t("界面遇到问题")}</h1>
+            <p>{t("界面渲染失败，但本地数据不会被删除。请重新打开应用；若持续出现，请复制诊断信息。")}</p>
             <pre>{this.state.error.message}</pre>
             <button type="button" className="button button-primary" onClick={() => window.location.reload()}>
-              重新加载
+              {t("重新加载")}
             </button>
           </div>
         </main>

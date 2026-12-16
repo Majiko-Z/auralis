@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { ThemeMode, ThemeName } from "../types";
 
 export const THEME_STORAGE_KEY = "auralis.theme";
@@ -53,7 +54,7 @@ export function cycleThemeMode(mode: ThemeMode): ThemeMode {
 }
 
 export const THEME_LABELS: Record<ThemeMode, { title: string; description: string }> = {
-  system: { title: "跟随系统", description: "根据 Windows 外观自动切换" },
-  light: { title: "白底黑字", description: "纸张式浅色界面" },
-  dark: { title: "黑底白字", description: "低光环境深色界面" },
+  system: { title: t("跟随系统"), description: t("根据 Windows 外观自动切换") },
+  light: { title: t("白底黑字"), description: t("纸张式浅色界面") },
+  dark: { title: t("黑底白字"), description: t("低光环境深色界面") },
 };

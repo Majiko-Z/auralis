@@ -26,7 +26,7 @@
   --text: #f4f4ef;
   --text-soft: #d6d6ce;
   --muted: #9d9d94;
-  --faint: #707068;
+  --faint: #96968d;
   --line: #252522;
   --line-strong: #3a3a34;
   --invert-bg: #f4f4ef;
@@ -52,7 +52,7 @@
   --text: #10100e;
   --text-soft: #32322d;
   --muted: #5f5f57;
-  --faint: #8a8a80;
+  --faint: #66665e;
   --line: #deded4;
   --line-strong: #c5c5ba;
   --invert-bg: #11110f;
@@ -242,7 +242,7 @@ pre,
   font-size: 8px;
   font-weight: 600;
   letter-spacing: 0.27em;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .sidebar-section {
@@ -254,7 +254,7 @@ pre,
 .sidebar-label {
   padding: 0 10px;
   margin-bottom: 2px;
-  color: var(--faint);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.15em;
@@ -347,7 +347,7 @@ pre,
 
 .sidebar-status p {
   margin: 8px 0 10px;
-  color: var(--faint);
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.55;
 }
@@ -359,7 +359,7 @@ pre,
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  color: var(--faint);
+  color: var(--muted);
   font-size: 8px;
 }
 
@@ -377,7 +377,7 @@ pre,
   justify-content: space-between;
   gap: 8px;
   padding: 0 8px;
-  color: var(--faint);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
 }
@@ -418,7 +418,7 @@ pre,
 
 .topbar-root,
 .topbar-slash {
-  color: var(--faint);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.08em;
@@ -497,7 +497,7 @@ pre,
 }
 
 .topbar-version {
-  color: var(--faint);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
   white-space: nowrap;
@@ -538,7 +538,7 @@ pre,
 .card-index,
 .tiny-label,
 .panel-meta {
-  color: var(--faint);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 8px;
   font-weight: 500;
@@ -603,7 +603,7 @@ pre,
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--faint);
+  color: var(--muted);
   font-family: var(--font-mono);
   font-size: 7px;
   letter-spacing: 0.08em;
@@ -4014,6 +4014,14 @@ pre,
   margin: 0;
   accent-color: var(--text);
   cursor: pointer;
+}
+
+.language-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .library-play-all {

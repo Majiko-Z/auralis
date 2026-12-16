@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import type {
@@ -36,11 +37,11 @@ import { useAnnounce } from "../lib/announcer";
 import { playbackQueue } from "../lib/playbackQueue";
 
 const FILTERS = [
-  { id: "all", label: "全部" },
-  { id: "unassigned", label: "未分配" },
-  { id: "assigned", label: "已分配" },
-  { id: "missing", label: "文件缺失" },
-  { id: "duplicates", label: "重复项" },
+  { id: "all", label: t("全部") },
+  { id: "unassigned", label: t("未分配") },
+  { id: "assigned", label: t("已分配") },
+  { id: "missing", label: t("文件缺失") },
+  { id: "duplicates", label: t("重复项") },
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["id"];
@@ -68,7 +69,7 @@ function formatRate(rate: number): string {
 }
 
 function formatChannels(channels: number): string {
-  return channels === 1 ? "单声道" : channels === 2 ? "立体声" : `${channels} 声道`;
+  return channels === 1 ? t("单声道") : channels === 2 ? t("立体声") : t("{0} 声道", [channels]);
 }
 
 function waveform(peaks: number[]): number[] {
@@ -235,7 +236,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
   const runImport = useCallback(async (paths: string[]) => {
     if (!desktop || paths.length === 0) return;
     if (!data.storageReady) {
-      setMessage(data.storageError ?? "音乐库不可用");
+      setMessage(data.storageError ?? t("音乐库不可用"));
       return;
     }
     importCancelledRef.current = false;
@@ -251,12 +252,12 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       );
       const cancelled = importCancelledRef.current;
       if (cancelled) {
-        setMessage(`已取消导入；此前已导入 ${result.imported} 个音频。`);
+        setMessage(t("已取消导入；此前已导入 {0} 个音频。", [result.imported]));
       } else {
         setMessage(
           result.imported > 0
-            ? `导入 ${result.imported} 个音频到音乐库${result.errors.length ? `，${result.errors.length} 个失败` : ""}。`
-            : `没有导入新的音频${result.errors.length ? `：${result.errors[0]}` : "。"}`,
+            ? t("导入 {0} 个音频到音乐库{1}。", [result.imported, result.errors.length ? `，${result.errors.length} 个失败` : ""])
+            : t("没有导入新的音频{0}", [result.errors.length ? `：${result.errors[0]}` : "。"]),
         );
       }
       refresh();
@@ -302,7 +303,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handleImport = useCallback(async () => {
     if (!desktop || !data.storageReady) {
-      setMessage(desktop ? data.storageError ?? "音乐库不可用" : "浏览器预览不支持导入音频。");
+      setMessage(desktop ? data.storageError ?? t("音乐库不可用") : t("浏览器预览不支持导入音频。"));
       return;
     }
     try {
@@ -320,7 +321,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       const path = await pickRelocationFile();
       if (!path) return;
       await relocateSound(selected.sound.id, path);
-      setMessage("已重新定位并重新解码，分区/标签/槽位保持不变。");
+      setMessage(t("已重新定位并重新解码，分区/标签/槽位保持不变。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -351,18 +352,18 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       .filter((item) => !item.sound.missing)
       .map((item) => item.sound);
     if (items.length === 0) {
-      setMessage("没有可播放的素材；先导入音频或换一个筛选条件。");
+      setMessage(t("没有可播放的素材；先导入音频或换一个筛选条件。"));
       return;
     }
     await playbackQueue.playAll(items, true);
-    setMessage(`播放队列：${items.length} 个素材。`);
+    setMessage(t("播放队列：{0} 个素材。", [items.length]));
   }, [desktop, library.sounds]);
 
   const handleAssign = useCallback(async () => {
     if (!selected) return;
     try {
       await assignSoundSlot(selected.sound.id, slotToAssign);
-      setMessage(`已分配到槽位 ${String(slotToAssign + 1).padStart(2, "0")}。`);
+      setMessage(t("已分配到槽位 {0}。", [String(slotToAssign + 1).padStart(2, "0")]));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -371,11 +372,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handleRemove = useCallback(async () => {
     if (!selected) return;
-    if (!window.confirm(`从音乐库移除“${selected.sound.title}”？原始文件不会被删除。`)) return;
+    if (!window.confirm(t("从音乐库移除“{0}”？原始文件不会被删除。", [selected.sound.title]))) return;
     try {
       await removeSound(selected.sound.id);
       setSelectedId(null);
-      setMessage("已从音乐库移除，原始文件保持不变。");
+      setMessage(t("已从音乐库移除，原始文件保持不变。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -389,7 +390,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     try {
       await createCollection(name);
       setNewCollection("");
-      setMessage(`已创建分区“${name}”。`);
+      setMessage(t("已创建分区“{0}”。", [name]));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -402,11 +403,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (!collectionFilter || collectionFilter === "unfiled") return;
     const collection = library.collections.find((item) => item.id === collectionFilter);
     if (!collection) return;
-    if (!window.confirm(`删除分区“${collection.name}”？素材会回到未分类，不会被删除。`)) return;
+    if (!window.confirm(t("删除分区“{0}”？素材会回到未分类，不会被删除。", [collection.name]))) return;
     try {
       await deleteCollection(collection.id);
       setCollectionFilter(null);
-      setMessage("分区已删除，素材回到未分类。");
+      setMessage(t("分区已删除，素材回到未分类。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -419,8 +420,8 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
       const result = await scanDuplicates();
       setMessage(
         result.library.duplicateGroups > 0
-          ? `发现 ${result.library.duplicateGroups} 组重复，共 ${result.library.duplicateFiles} 个文件${result.errors.length ? `；${result.errors.length} 个无法读取` : ""}。`
-          : `没有发现重复文件${result.errors.length ? `；${result.errors.length} 个无法读取` : ""}。`,
+          ? t("发现 {0} 组重复，共 {1} 个文件{2}。", [result.library.duplicateGroups, result.library.duplicateFiles, result.errors.length ? `；${result.errors.length} 个无法读取` : ""])
+          : t("没有发现重复文件{0}。", [result.errors.length ? `；${result.errors.length} 个无法读取` : ""]),
       );
       refresh();
     } catch (reason) {
@@ -434,14 +435,14 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (!selected || !selected.duplicateGroup) return;
     if (
       !window.confirm(
-        `保留“${selected.sound.title}”，从音乐库移除同内容的其他 ${selected.duplicateCount - 1} 个索引？原始文件不会被删除。`,
+        t("保留“{0}”，从音乐库移除同内容的其他 {1} 个索引？原始文件不会被删除。", [selected.sound.title, selected.duplicateCount - 1]),
       )
     ) {
       return;
     }
     try {
       await resolveDuplicates(selected.sound.id);
-      setMessage("已保留当前素材，同内容的其他索引已移除；原文件保持不变。");
+      setMessage(t("已保留当前素材，同内容的其他索引已移除；原文件保持不变。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -452,7 +453,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (!selected) return;
     try {
       await setSoundCollection(selected.sound.id, collectionId || null);
-      setMessage("分区已更新。");
+      setMessage(t("分区已更新。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -465,7 +466,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     try {
       await setSoundTags(selected.sound.id, next);
       setTagDraft("");
-      setMessage("标签已更新。");
+      setMessage(t("标签已更新。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -480,7 +481,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         selected.tags.filter((item) => item !== tag),
       );
       if (tagFilter === tag) setTagFilter(null);
-      setMessage("标签已更新。");
+      setMessage(t("标签已更新。"));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -508,7 +509,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     if (selectedIds.size === 0) return;
     try {
       await batchMoveSounds([...selectedIds], batchCollection || null);
-      setMessage(`已移动 ${selectedIds.size} 个素材。`);
+      setMessage(t("已移动 {0} 个素材。", [selectedIds.size]));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -524,7 +525,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
     try {
       await batchAddTags([...selectedIds], tags);
       setBatchTag("");
-      setMessage(`已为 ${selectedIds.size} 个素材添加标签。`);
+      setMessage(t("已为 {0} 个素材添加标签。", [selectedIds.size]));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -533,11 +534,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
 
   const handleBatchRemove = useCallback(async () => {
     if (selectedIds.size === 0) return;
-    if (!window.confirm(`从音乐库移除 ${selectedIds.size} 个素材？原始文件不会被删除。`)) return;
+    if (!window.confirm(t("从音乐库移除 {0} 个素材？原始文件不会被删除。", [selectedIds.size]))) return;
     try {
       await batchRemoveSounds([...selectedIds]);
       setSelectedIds(new Set());
-      setMessage(`已移除 ${selectedIds.size} 个素材，原始文件保持不变。`);
+      setMessage(t("已移除 {0} 个素材，原始文件保持不变。", [selectedIds.size]));
       refresh();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : String(reason));
@@ -556,16 +557,16 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         <div className="drop-overlay" role="status">
           <div className="drop-overlay-card">
             <Icon name="library" size={26} />
-            <strong>释放以导入音乐库</strong>
-            <span>支持音频文件与文件夹；原文件只被引用，不会复制或修改。</span>
+            <strong>{t("释放以导入音乐库")}</strong>
+            <span>{t("支持音频文件与文件夹；原文件只被引用，不会复制或修改。")}</span>
           </div>
         </div>
       ) : null}
       <header className="page-header">
         <div className="page-header-copy">
           <span className="eyebrow">MUSIC LIBRARY</span>
-          <h1>音乐库</h1>
-          <p>所有导入过的素材都在这里；搜索、筛选，再决定它属于哪个音效槽位。</p>
+          <h1>{t("音乐库")}</h1>
+          <p>{t("所有导入过的素材都在这里；搜索、筛选，再决定它属于哪个音效槽位。")}</p>
         </div>
         <div className="page-header-aside">
           <span className="version-stamp">{library.total} FILES</span>
@@ -580,8 +581,8 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
         <div className="notice-banner is-quiet" role="status">
           <Icon name="info" size={16} />
           <div>
-            <strong>浏览器预览不读取本地音乐库</strong>
-            <p>这里只检查布局；真实素材索引在桌面应用中使用 SQLite。</p>
+            <strong>{t("浏览器预览不读取本地音乐库")}</strong>
+            <p>{t("这里只检查布局；真实素材索引在桌面应用中使用 SQLite。")}</p>
           </div>
         </div>
       ) : null}
@@ -599,16 +600,16 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索标题或文件路径…"
-            aria-label="搜索音乐库"
+            placeholder={t("搜索标题或文件路径…")}
+            aria-label={t("搜索音乐库")}
           />
           {query ? (
-            <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label="清除搜索">
+            <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t("清除搜索")}>
               <Icon name="close" size={12} />
             </button>
           ) : null}
         </div>
-        <div className="filter-chips" role="group" aria-label="音乐库筛选">
+        <div className="filter-chips" role="group" aria-label={t("音乐库筛选")}>
           {FILTERS.map((item) => (
             <button
               key={item.id}
@@ -622,21 +623,21 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           ))}
         </div>
         <label className="library-sort">
-          <span>排序</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="音乐库排序">
-            <option value="recent">最近加入</option>
-            <option value="title">标题 A–Z</option>
-            <option value="duration">时长</option>
+          <span>{t("排序")}</span>
+          <select value={sort} onChange={(event) => setSort(event.target.value)} aria-label={t("音乐库排序")}>
+            <option value="recent">{t("最近加入")}</option>
+            <option value="title">{t("标题 A–Z")}</option>
+            <option value="duration">{t("时长")}</option>
           </select>
         </label>
-        <div className="view-toggle" role="group" aria-label="音乐库视图">
+        <div className="view-toggle" role="group" aria-label={t("音乐库视图")}>
           <button
             type="button"
             className={viewMode === "list" ? "is-active" : ""}
             aria-pressed={viewMode === "list"}
             onClick={() => setViewMode("list")}
           >
-            列表
+            {t("列表")}
           </button>
           <button
             type="button"
@@ -644,7 +645,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             aria-pressed={viewMode === "table"}
             onClick={() => setViewMode("table")}
           >
-            表格
+            {t("表格")}
           </button>
           <button
             type="button"
@@ -652,7 +653,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             aria-pressed={viewMode === "grid"}
             onClick={() => setViewMode("grid")}
           >
-            卡片
+            {t("卡片")}
           </button>
         </div>
         <button
@@ -660,27 +661,27 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           className="button button-ghost library-play-all"
           onClick={() => void handlePlayAll()}
           disabled={!desktop || busy || library.sounds.length === 0}
-          title="按当前筛选结果连续播放"
+          title={t("按当前筛选结果连续播放")}
         >
           <Icon name="play" size={14} />
-          <span>播放全部</span>
+          <span>{t("播放全部")}</span>
         </button>
         <button
           type="button"
           className="button button-primary library-import"
           onClick={() => void handleImport()}
           disabled={!desktop || busy || !data.storageReady}
-          title="导入到音乐库"
+          title={t("导入到音乐库")}
         >
           <Icon name="plus" size={15} />
-          <span>{busy ? "导入中…" : "导入到库"}</span>
+          <span>{busy ? t("导入中…") : t("导入到库")}</span>
         </button>
       </div>
 
       {importProgress ? (
         <div className="import-progress" role="status" aria-live="polite">
           <span>
-            导入 {importProgress.done}/{importProgress.total}
+            {t("导入")} {importProgress.done}/{importProgress.total}
           </span>
           <div className="import-progress-track">
             <i
@@ -695,26 +696,26 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
               importCancelledRef.current = true;
             }}
           >
-            取消
+            {t("取消")}
           </button>
         </div>
       ) : null}
 
-      <div className="collection-bar" role="group" aria-label="音乐库分区">
+      <div className="collection-bar" role="group" aria-label={t("音乐库分区")}>
         <span className="collection-caption">COLLECTIONS</span>
         <button
           type="button"
           className={collectionFilter === null ? "is-active" : ""}
           onClick={() => setCollectionFilter(null)}
         >
-          全部
+          {t("全部")}
         </button>
         <button
           type="button"
           className={collectionFilter === "unfiled" ? "is-active" : ""}
           onClick={() => setCollectionFilter("unfiled")}
         >
-          未分类
+          {t("未分类")}
         </button>
         {library.collections.map((collection) => (
           <button
@@ -732,7 +733,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
             type="button"
             className="collection-delete"
             onClick={() => void handleDeleteCollection()}
-            aria-label="删除当前分区"
+            aria-label={t("删除当前分区")}
           >
             <Icon name="close" size={10} />
           </button>
@@ -747,18 +748,18 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           <input
             value={newCollection}
             onChange={(event) => setNewCollection(event.target.value)}
-            placeholder="新分区…"
-            aria-label="新分区名称"
+            placeholder={t("新分区…")}
+            aria-label={t("新分区名称")}
             maxLength={32}
           />
-          <button type="submit" disabled={!newCollection.trim() || creatingCollection} aria-label="创建分区">
+          <button type="submit" disabled={!newCollection.trim() || creatingCollection} aria-label={t("创建分区")}>
             <Icon name="plus" size={12} />
           </button>
         </form>
       </div>
 
       {library.tags.length > 0 ? (
-        <div className="tag-filter-bar" role="group" aria-label="音乐库标签">
+        <div className="tag-filter-bar" role="group" aria-label={t("音乐库标签")}>
           <span className="collection-caption">TAGS</span>
           {library.tags.map((tag) => (
             <button
@@ -773,31 +774,31 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           ))}
           {tagFilter ? (
             <button type="button" className="collection-delete" onClick={() => setTagFilter(null)}>
-              清除
+              {t("清除")}
             </button>
           ) : null}
         </div>
       ) : null}
 
       {selectedIds.size > 0 ? (
-        <div className="batch-bar" role="region" aria-label="批量操作">
+        <div className="batch-bar" role="region" aria-label={t("批量操作")}>
           <div className="batch-count">
             <strong>{selectedIds.size}</strong>
-            <span>已选</span>
+            <span>{t("已选")}</span>
             <button type="button" onClick={toggleAllVisible}>
-              {allVisibleSelected ? "取消全选" : "全选可见"}
+              {allVisibleSelected ? t("取消全选") : t("全选可见")}
             </button>
             <button type="button" onClick={() => setSelectedIds(new Set())}>
-              清除
+              {t("清除")}
             </button>
           </div>
           <div className="batch-actions">
             <select
               value={batchCollection}
               onChange={(event) => setBatchCollection(event.target.value)}
-              aria-label="批量移动到分区"
+              aria-label={t("批量移动到分区")}
             >
-              <option value="">未分类</option>
+              <option value="">{t("未分类")}</option>
               {library.collections.map((collection) => (
                 <option key={collection.id} value={collection.id}>
                   {collection.name}
@@ -805,7 +806,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
               ))}
             </select>
             <button type="button" className="button button-ghost" onClick={() => void handleBatchMove()}>
-              移动
+              {t("移动")}
             </button>
             <form
               className="batch-tag-form"
@@ -817,27 +818,27 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
               <input
                 value={batchTag}
                 onChange={(event) => setBatchTag(event.target.value)}
-                placeholder="批量标签，逗号分隔"
-                aria-label="批量标签"
+                placeholder={t("批量标签，逗号分隔")}
+                aria-label={t("批量标签")}
               />
               <button type="submit" className="button button-ghost" disabled={!batchTag.trim()}>
-                加标签
+                {t("加标签")}
               </button>
             </form>
             <button type="button" className="button button-ghost batch-remove" onClick={() => void handleBatchRemove()}>
-              移除
+              {t("移除")}
             </button>
           </div>
         </div>
       ) : null}
 
       <div className="library-stats">
-        <span>{library.total} 个素材</span>
-        <span>{library.assigned} 个已分配</span>
-        <span>{library.unassigned} 个未分配</span>
-        <span className={library.missing > 0 ? "has-warning" : ""}>{library.missing} 个缺失</span>
+        <span>{library.total} {t("个素材")}</span>
+        <span>{library.assigned} {t("个已分配")}</span>
+        <span>{library.unassigned} {t("个未分配")}</span>
+        <span className={library.missing > 0 ? "has-warning" : ""}>{library.missing} {t("个缺失")}</span>
         <span className={library.duplicateFiles > 0 ? "has-warning" : ""}>
-          {library.duplicateGroups} 组重复 / {library.duplicateFiles} 个文件
+          {library.duplicateGroups} {t("组重复 /")} {library.duplicateFiles} {t("个文件")}
         </span>
         <button
           type="button"
@@ -845,31 +846,31 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
           onClick={() => void handleScanDuplicates()}
           disabled={!desktop || scanning}
         >
-          {scanning ? "扫描中…" : "扫描重复"}
+          {scanning ? t("扫描中…") : t("扫描重复")}
         </button>
         <button
           type="button"
           className="stats-action"
           onClick={() => {
             refresh();
-            setMessage("已刷新素材文件状态。");
+            setMessage(t("已刷新素材文件状态。"));
           }}
           disabled={!desktop}
         >
-          检查文件
+          {t("检查文件")}
         </button>
       </div>
 
       <div className="library-layout">
-        <section className="library-list" aria-label="音乐库素材">
+        <section className="library-list" aria-label={t("音乐库素材")}>
           {empty ? (
             <div className="library-empty">
               <span className="library-empty-mark"><Icon name="library" size={24} /></span>
-              <h2>{query || filter !== "all" ? "没有匹配的素材" : "音乐库还是空的"}</h2>
-              <p>{query || filter !== "all" ? "换一个关键词或筛选条件。" : "导入本地音频；文件只被引用，不会复制到应用目录。"}</p>
+              <h2>{query || filter !== "all" ? t("没有匹配的素材") : t("音乐库还是空的")}</h2>
+              <p>{query || filter !== "all" ? t("换一个关键词或筛选条件。") : t("导入本地音频；文件只被引用，不会复制到应用目录。")}</p>
               {!query && filter === "all" ? (
                 <button type="button" className="button button-ghost" onClick={() => void handleImport()} disabled={!desktop || busy}>
-                  选择音频文件
+                  {t("选择音频文件")}
                 </button>
               ) : null}
             </div>
@@ -878,12 +879,12 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
               {viewMode === "table" ? (
                 <div className="library-table-head" aria-hidden="true">
                   <span />
-                  <span>标题</span>
-                  <span>时长</span>
-                  <span>格式</span>
-                  <span>分区</span>
-                  <span>标签</span>
-                  <span>槽位</span>
+                  <span>{t("标题")}</span>
+                  <span>{t("时长")}</span>
+                  <span>{t("格式")}</span>
+                  <span>{t("分区")}</span>
+                  <span>{t("标签")}</span>
+                  <span>{t("槽位")}</span>
                 </div>
               ) : null}
               <div
@@ -927,7 +928,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                                 <LibraryCard
                                   key={item.sound.id}
                                   item={item}
-                                  collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? "未分类" : "未分类"}
+                                  collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? t("未分类") : t("未分类")}
                                   selected={item.sound.id === selectedId}
                                   batchSelected={selectedIds.has(item.sound.id)}
                                   active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
@@ -951,7 +952,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                           {viewMode === "table" ? (
                             <LibraryTableRow
                               item={item}
-                              collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? "未分类" : "未分类"}
+                              collectionName={item.collectionId ? collectionNames.get(item.collectionId) ?? t("未分类") : t("未分类")}
                               selected={item.sound.id === selectedId}
                               batchSelected={selectedIds.has(item.sound.id)}
                               active={Boolean(playback?.voices.some((voice) => voice.soundId === item.sound.id))}
@@ -989,11 +990,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                 </div>
                 <div className="library-cover">
                   {cover ? (
-                    <img src={cover} alt={`${selected.sound.title} 封面`} />
+                    <img src={cover} alt={t("{0} 封面", [selected.sound.title])} />
                   ) : (
                     <span className="library-cover-empty">
                       <Icon name="library" size={24} />
-                      <small>{selected.sound.hasCover ? "读取封面…" : "无封面"}</small>
+                      <small>{selected.sound.hasCover ? t("读取封面…") : t("无封面")}</small>
                     </span>
                   )}
                 </div>
@@ -1003,12 +1004,12 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   ))}
                 </div>
                 <dl className="data-list library-meta">
-                  {selected.sound.artist ? <div><dt>艺术家</dt><dd>{selected.sound.artist}</dd></div> : null}
-                  {selected.sound.album ? <div><dt>专辑</dt><dd>{selected.sound.album}</dd></div> : null}
-                  <div><dt>时长</dt><dd>{formatDuration(selected.sound.durationMs)}</dd></div>
-                  <div><dt>格式</dt><dd>{formatRate(selected.sound.sampleRate)} · {formatChannels(selected.sound.channels)}</dd></div>
-                  <div><dt>加入时间</dt><dd>{formatUnixDate(selected.sound.addedAt)}</dd></div>
-                  <div><dt>状态</dt><dd>{selected.sound.missing ? "文件缺失" : "文件可用"}</dd></div>
+                  {selected.sound.artist ? <div><dt>{t("艺术家")}</dt><dd>{selected.sound.artist}</dd></div> : null}
+                  {selected.sound.album ? <div><dt>{t("专辑")}</dt><dd>{selected.sound.album}</dd></div> : null}
+                  <div><dt>{t("时长")}</dt><dd>{formatDuration(selected.sound.durationMs)}</dd></div>
+                  <div><dt>{t("格式")}</dt><dd>{formatRate(selected.sound.sampleRate)} · {formatChannels(selected.sound.channels)}</dd></div>
+                  <div><dt>{t("加入时间")}</dt><dd>{formatUnixDate(selected.sound.addedAt)}</dd></div>
+                  <div><dt>{t("状态")}</dt><dd>{selected.sound.missing ? t("文件缺失") : t("文件可用")}</dd></div>
                 </dl>
                 <div className="library-path">
                   <span className="tiny-label">SOURCE PATH</span>
@@ -1018,25 +1019,25 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   <div className="duplicate-notice">
                     <Icon name="hash" size={15} />
                     <div>
-                      <strong>内容重复：{selected.duplicateCount} 个索引</strong>
-                      <span>只删除音乐库索引/槽位引用，不删除任何原始文件。</span>
+                      <strong>{t("内容重复：")}{selected.duplicateCount} {t("个索引")}</strong>
+                      <span>{t("只删除音乐库索引/槽位引用，不删除任何原始文件。")}</span>
                     </div>
                     <button type="button" className="button button-ghost" onClick={() => void handleResolveDuplicates()}>
-                      保留此文件
+                      {t("保留此文件")}
                     </button>
                   </div>
                 ) : null}
                 <div className="library-tags">
                   <span className="tiny-label">TAGS</span>
                   <div className="library-tag-list">
-                    {selected.tags.length === 0 ? <span className="library-tag-empty">未添加标签</span> : null}
+                    {selected.tags.length === 0 ? <span className="library-tag-empty">{t("未添加标签")}</span> : null}
                     {selected.tags.map((tag) => (
                       <span key={tag} className="library-tag">
                         #{tag}
                         <button
                           type="button"
                           onClick={() => void handleRemoveTag(tag)}
-                          aria-label={`移除标签 ${tag}`}
+                          aria-label={t("移除标签 {0}", [tag])}
                         >
                           <Icon name="close" size={9} />
                         </button>
@@ -1051,9 +1052,9 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                       <input
                         value={tagDraft}
                         onChange={(event) => setTagDraft(event.target.value)}
-                        placeholder="添加标签…"
+                        placeholder={t("添加标签…")}
                         maxLength={32}
-                        aria-label="添加标签"
+                        aria-label={t("添加标签")}
                       />
                     </form>
                   </div>
@@ -1062,7 +1063,7 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   {selected.sound.missing ? (
                     <button type="button" className="button button-primary" onClick={() => void handleRelocate()}>
                       <Icon name="folder" size={14} />
-                      重新定位
+                      {t("重新定位")}
                     </button>
                   ) : (
                     <button
@@ -1072,11 +1073,11 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                       disabled={selected.sound.missing}
                     >
                       <Icon name={activeVoice ? "stop" : "overview"} size={14} />
-                      {activeVoice ? "停止预览" : "播放预览"}
+                      {activeVoice ? t("停止预览") : t("播放预览")}
                     </button>
                   )}
                   <button type="button" className="button button-ghost" onClick={() => void handleRemove()}>
-                    从库移除
+                    {t("从库移除")}
                   </button>
                 </div>
               </section>
@@ -1085,18 +1086,18 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                 <div className="panel-head">
                   <div>
                     <span className="card-index">ROUTE TO SOUNDBOARD</span>
-                    <h2>分配到槽位</h2>
+                    <h2>{t("分配到槽位")}</h2>
                   </div>
                   <Icon name="soundboard" size={18} />
                 </div>
-                <p className="panel-copy">同一个音效只保留一个槽位；分配后会替换原槽位。</p>
+                <p className="panel-copy">{t("同一个音效只保留一个槽位；分配后会替换原槽位。")}</p>
                 <label className="collection-select">
-                  <span>分区</span>
+                  <span>{t("分区")}</span>
                   <select
                     value={selected.collectionId ?? ""}
                     onChange={(event) => void handleMoveCollection(event.target.value)}
                   >
-                    <option value="">未分类</option>
+                    <option value="">{t("未分类")}</option>
                     {library.collections.map((collection) => (
                       <option key={collection.id} value={collection.id}>
                         {collection.name}
@@ -1108,34 +1109,34 @@ export function LibraryPage({ data }: { data: BootstrapPayload }) {
                   <select
                     value={slotToAssign}
                     onChange={(event) => setSlotToAssign(Number(event.target.value))}
-                    aria-label="目标音效槽位"
+                    aria-label={t("目标音效槽位")}
                   >
                     {Array.from({ length: 16 }, (_, index) => (
                       <option key={index} value={index}>
-                        槽位 {String(index + 1).padStart(2, "0")} · {String.fromCharCode(65 + index)}
+                        {t("槽位")} {String(index + 1).padStart(2, "0")} · {String.fromCharCode(65 + index)}
                       </option>
                     ))}
                   </select>
                   <button type="button" className="button button-primary" onClick={() => void handleAssign()}>
-                    绑定
+                    {t("绑定")}
                   </button>
                 </div>
                 {selected.assignedSlot !== null ? (
-                  <p className="panel-note">当前在槽位 {String(selected.assignedSlot + 1).padStart(2, "0")}。</p>
+                  <p className="panel-note">{t("当前在槽位")} {String(selected.assignedSlot + 1).padStart(2, "0")}。</p>
                 ) : null}
               </section>
             </>
           ) : (
             <section className="panel library-empty-inspector">
               <Icon name="info" size={18} />
-              <p>选择左侧素材查看详情、预览或分配到播放槽位。</p>
+              <p>{t("选择左侧素材查看详情、预览或分配到播放槽位。")}</p>
             </section>
           )}
         </aside>
       </div>
 
       <footer className="page-foot">
-        <span>聆境 Auralis · 本地音乐库</span>
+        <span>{t("聆境 Auralis · 本地音乐库")}</span>
         <span>PATH REFERENCES ONLY / NO FILE COPIES</span>
       </footer>
     </div>
@@ -1177,7 +1178,7 @@ function LibraryRow({
           type="checkbox"
           checked={batchSelected}
           onChange={onToggleBatch}
-          aria-label={`选择 ${item.sound.title}`}
+          aria-label={t("选择 {0}", [item.sound.title])}
         />
       </label>
       <span className="library-row-wave" aria-hidden="true">
@@ -1189,11 +1190,11 @@ function LibraryRow({
         <strong title={item.sound.title}>{item.sound.title}</strong>
         <small>{formatDuration(item.sound.durationMs)} · {formatRate(item.sound.sampleRate)}</small>
       </span>
-      {item.duplicateGroup ? <span className="duplicate-badge">重复</span> : null}
+      {item.duplicateGroup ? <span className="duplicate-badge">{t("重复")}</span> : null}
       <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
-        {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
+        {item.assignedSlot === null ? t("未分配") : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
       </span>
-      {active ? <span className="library-row-live" aria-label="正在播放" /> : null}
+      {active ? <span className="library-row-live" aria-label={t("正在播放")} /> : null}
     </div>
   );
 }
@@ -1234,15 +1235,15 @@ function LibraryTableRow({
           type="checkbox"
           checked={batchSelected}
           onChange={onToggleBatch}
-          aria-label={`选择 ${item.sound.title}`}
+          aria-label={t("选择 {0}", [item.sound.title])}
         />
       </label>
       <span className="library-table-title" title={item.sound.path}>
         <strong>
           {item.sound.title}
-          {item.duplicateGroup ? <em className="duplicate-badge">重复</em> : null}
+          {item.duplicateGroup ? <em className="duplicate-badge">{t("重复")}</em> : null}
         </strong>
-        <small>{item.sound.missing ? "文件缺失" : item.sound.path}</small>
+        <small>{item.sound.missing ? t("文件缺失") : item.sound.path}</small>
       </span>
       <span className="library-table-meta">{formatDuration(item.sound.durationMs)}</span>
       <span className="library-table-meta">{formatRate(item.sound.sampleRate)}</span>
@@ -1295,14 +1296,14 @@ function LibraryCard({
             type="checkbox"
             checked={batchSelected}
             onChange={onToggleBatch}
-            aria-label={`选择 ${item.sound.title}`}
+            aria-label={t("选择 {0}", [item.sound.title])}
           />
         </label>
-        {item.duplicateGroup ? <span className="duplicate-badge">重复</span> : null}
+        {item.duplicateGroup ? <span className="duplicate-badge">{t("重复")}</span> : null}
         <span className={`library-row-slot ${item.assignedSlot === null ? "is-unassigned" : ""}`}>
-          {item.assignedSlot === null ? "未分配" : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
+          {item.assignedSlot === null ? t("未分配") : `PAD ${String(item.assignedSlot + 1).padStart(2, "0")}`}
         </span>
-        {active ? <span className="library-row-live" aria-label="正在播放" /> : null}
+        {active ? <span className="library-row-live" aria-label={t("正在播放")} /> : null}
       </div>
       <span className="library-card-wave" aria-hidden="true">
         {peaks.map((peak, index) => (
@@ -1314,7 +1315,7 @@ function LibraryCard({
       </strong>
       <small className="library-card-meta">
         {formatDuration(item.sound.durationMs)} · {formatRate(item.sound.sampleRate)}
-        {item.sound.missing ? " · 文件缺失" : ""}
+        {item.sound.missing ? t(" · 文件缺失") : ""}
       </small>
       <div className="library-card-foot">
         <span>{collectionName}</span>
