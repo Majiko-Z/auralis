@@ -8,6 +8,11 @@ scope changes; patch versions are reserved for fixes and compatibility work.
 
 ## [Unreleased]
 
+### Documentation
+
+- Add a 29-page detailed Auralis user manual covering UI, playback, music library, global hotkeys, app A→B forwarding, troubleshooting and data/uninstall.
+
+
 ## [0.47.0] - 2026-12-16
 
 ### Changed
